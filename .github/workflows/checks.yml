@@ -32,6 +32,21 @@ jobs:
   test:
     # The Ubuntu image has been downgraded and pinned for the `test` and `generated` jobs as they are broken on 24.04
     runs-on: ubuntu-22.04
+    services:
+      # Postgres for internal/testutil/pgtest-backed tests (they skip when BITMAGNET_TEST_DSN is unset)
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      BITMAGNET_TEST_DSN: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,7 +58,7 @@ jobs:
           nix develop --ignore-environment --command task install-webui
       - name: Run tests
         run: |
-          nix develop --ignore-environment --keep HOME . --command task test
+          nix develop --ignore-environment --keep HOME --keep BITMAGNET_TEST_DSN . --command task test
 
   # This job runs all code generations and builds the WebUI, to check that everything is correctly committed
   generated:
