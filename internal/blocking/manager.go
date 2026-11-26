@@ -103,6 +103,17 @@ func (m *manager) flush(ctx context.Context) error {
 		_ = tx.Rollback(ctx)
 	}()
 
+	// Serialize flushes across every process sharing this database (the main
+	// instance and the DHT sidecar each run their own manager). Without it, two
+	// concurrent flushes read the same filter, each add their own hashes, and
+	// the later commit either fails with "tuple concurrently updated" or
+	// silently drops the other's hashes; on first run both also try to insert
+	// the bloom_filters row. The lock is released when the transaction ends.
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))",
+		"bloom_filters:"+blockedTorrentsBloomFilterKey); err != nil {
+		return fmt.Errorf("failed to acquire bloom filter lock: %w", err)
+	}
+
 	if len(hashes) > 0 {
 		_, err = tx.Exec(ctx, "DELETE FROM torrents WHERE info_hash = any($1)", hashes)
 		if err != nil {
