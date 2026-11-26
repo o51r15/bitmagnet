@@ -9,7 +9,7 @@ COPY webui/ ./
 RUN npm run build
 
 # build app
-FROM --platform=$BUILDPLATFORM golang:1.23.6-alpine3.20 AS app-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24 AS app-builder
 RUN apk add --no-cache git tzdata
 
 ENV SERVICE=bitmagnet
@@ -48,11 +48,11 @@ go build -ldflags "-s -w \
   -o /build/bitmagnet main.go
 
 # build runner
-FROM alpine:3.20 AS runner
+FROM alpine:3.24 AS runner
 
 LABEL org.opencontainers.image.source = "https://github.com/bitmagnet-io/bitmagnet"
 LABEL org.opencontainers.image.licenses = "MIT"
-LABEL org.opencontainers.image.base.name = "alpine:3.20"
+LABEL org.opencontainers.image.base.name = "alpine:3.24"
 
 RUN apk --no-cache add ca-certificates curl tzdata jq iproute2-ss
 
