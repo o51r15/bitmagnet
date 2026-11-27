@@ -174,7 +174,7 @@ func (h *serverHandler) start(ctx context.Context) {
 
 			go func() {
 				defer h.sem.Release(1)
-				_, _, _ = h.handleJob(ctx, h.query.QueueJob.ID.Eq(notification.Payload))
+				_, _, _ = h.handleJob(ctx, nil, h.query.QueueJob.ID.Eq(notification.Payload))
 			}()
 		case <-reschedule:
 			checkTicker.Reset(1)
@@ -187,15 +187,17 @@ func (h *serverHandler) start(ctx context.Context) {
 
 			go func() {
 				defer h.sem.Release(1)
-				jobID, _, err := h.handleJob(ctx)
-				// if a job was found, ask the main loop to check straight away for
-				// another job, otherwise we wait for the check interval
-				if err == nil && jobID != "" {
+				// As soon as a job is claimed (not when it finishes), ask the main
+				// loop to look for another one, so up to Concurrency jobs run in
+				// parallel. Signalling only after completion made every queue
+				// effectively serial regardless of its Concurrency setting.
+				// If no job is found we wait for the check interval.
+				_, _, _ = h.handleJob(ctx, func() {
 					select {
 					case reschedule <- struct{}{}:
 					default:
 					}
-				}
+				})
 			}()
 		}
 	}
@@ -203,6 +205,7 @@ func (h *serverHandler) start(ctx context.Context) {
 
 func (h *serverHandler) handleJob(
 	ctx context.Context,
+	onClaimed func(),
 	conds ...gen.Condition,
 ) (jobID string, processed bool, err error) {
 	err = h.query.Transaction(func(tx *dao.Query) error {
@@ -233,6 +236,10 @@ func (h *serverHandler) handleJob(
 		}
 
 		jobID = job.ID
+
+		if onClaimed != nil {
+			onClaimed()
+		}
 
 		var jobErr error
 		if job.Deadline.Valid && job.Deadline.Time.Before(time.Now()) {
