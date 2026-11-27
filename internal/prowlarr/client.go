@@ -36,12 +36,39 @@ func newClient(baseURL, apiKey string) *prowlarrClient {
 }
 
 // Indexer represents a Prowlarr indexer from GET /api/v1/indexer.
+// Field names verified against Prowlarr 3.0.1 (see testdata/indexers.json).
 type Indexer struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	Protocol string `json:"protocol"`
-	Enable   bool   `json:"enable"`
-	Priority int    `json:"priority"`
+	ID             int            `json:"id"`
+	Name           string         `json:"name"`
+	Protocol       string         `json:"protocol"` // "torrent" | "usenet"
+	Enable         bool           `json:"enable"`
+	Priority       int            `json:"priority"`
+	Implementation string         `json:"implementation"` // e.g. "Cardigann", "Torznab", "Newznab"
+	DefinitionName string         `json:"definitionName"` // e.g. "yts", "Torznab", "bitmagnet"
+	Privacy        string         `json:"privacy"`        // "public" | "semiPrivate" | "private"
+	Fields         []IndexerField `json:"fields"`
+}
+
+// IndexerField is one entry of an indexer's settings (fields[] in the API).
+type IndexerField struct {
+	Name  string          `json:"name"`
+	Value json.RawMessage `json:"value"`
+}
+
+// StringField returns the named field's value when it is a JSON string.
+func (i Indexer) StringField(name string) string {
+	for _, f := range i.Fields {
+		if f.Name != name {
+			continue
+		}
+
+		var s string
+		if json.Unmarshal(f.Value, &s) == nil {
+			return s
+		}
+	}
+
+	return ""
 }
 
 // Category is a Newznab category returned in search results.

@@ -49,6 +49,8 @@ type crawler struct {
 	// scheduled tick and an on-demand trigger racing). Access under inflightMu.
 	inflightMu sync.Mutex
 	inflight   map[int]bool
+
+	self selfDetector
 }
 
 func (c *crawler) start(ctx context.Context) {
@@ -86,6 +88,11 @@ func (c *crawler) start(ctx context.Context) {
 		}
 		ic, ok := configured[idx.ID]
 		if !ok || !ic.Enabled {
+			continue
+		}
+		if self, how := c.self.isSelf(ctx, idx); self {
+			c.logger.Warnw("prowlarr: skipping indexer that points back at bitmagnet (would re-import our own results)",
+				"indexer_id", idx.ID, "name", idx.Name, "detected_by", how)
 			continue
 		}
 		c.knownIndexers[idx.ID] = indexerMeta{name: idx.Name, categories: ic.Categories}

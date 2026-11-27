@@ -16,6 +16,10 @@ type Config struct {
 	Indexers              []IndexerConfig `yaml:"indexers"`
 	SeedRefreshEnabled    bool            `yaml:"seed_refresh_enabled"`
 	SeedRefreshMaxAgeDays int             `yaml:"seed_refresh_max_age_days"`
+	// SelfURL is this bitmagnet's address as Prowlarr sees it (e.g.
+	// "http://192.168.1.10:3333"). Optional: Prowlarr indexers pointing back
+	// at bitmagnet are also recognised by definition and Torznab caps.
+	SelfURL string `yaml:"self_url"`
 }
 
 // IndexerConfig defines crawl settings for one Prowlarr indexer.

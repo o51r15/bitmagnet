@@ -3,6 +3,7 @@ package prowlarr
 import (
 	"context"
 
+	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
 	"github.com/bitmagnet-io/bitmagnet/internal/importer"
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
 	"github.com/bitmagnet-io/bitmagnet/internal/worker"
@@ -13,10 +14,11 @@ import (
 
 type Params struct {
 	fx.In
-	Config        Config
-	DB            lazy.Lazy[*gorm.DB]
-	Importer      lazy.Lazy[importer.Importer]
-	Logger        *zap.SugaredLogger
+	Config     Config
+	HTTPConfig httpserver.Config
+	DB         lazy.Lazy[*gorm.DB]
+	Importer   lazy.Lazy[importer.Importer]
+	Logger     *zap.SugaredLogger
 }
 
 type Result struct {
@@ -35,6 +37,7 @@ func New(p Params) Result {
 		triggerChan:  make(chan int, 10),
 		stopped:      make(chan struct{}),
 		inflight:     make(map[int]bool),
+		self:         newSelfDetector(p.Config.SelfURL, p.HTTPConfig.LocalAddress),
 	}
 
 	return Result{
