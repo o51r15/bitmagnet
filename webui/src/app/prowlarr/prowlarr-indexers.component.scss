@@ -30,7 +30,11 @@
 .rows {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid
+    var(
+      --mat-sys-outline-variant,
+      var(--mat-table-row-item-outline-color, rgb(128 128 128 / 30%))
+    );
   border-radius: 8px;
   overflow: hidden;
 }
@@ -41,14 +45,22 @@
   align-items: center;
   gap: 8px 16px;
   padding: 8px 12px;
-  border-top: 1px solid var(--mat-sys-outline-variant);
+  border-top: 1px solid
+    var(
+      --mat-sys-outline-variant,
+      var(--mat-table-row-item-outline-color, rgb(128 128 128 / 30%))
+    );
 
   &:first-child {
     border-top: none;
   }
 
   &.selected {
-    background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--mat-sys-primary, #6f7fd0) 8%,
+      transparent
+    );
   }
 
   &.unusable .title {
@@ -85,15 +97,23 @@
   gap: 4px;
   padding: 1px 8px;
   border-radius: 10px;
-  background: var(--mat-sys-surface-variant);
+  background: var(--mat-sys-surface-variant, rgb(128 128 128 / 20%));
 
   &[data-status="compatible"] {
-    background: color-mix(in srgb, var(--mat-sys-primary) 25%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--mat-sys-primary, #6f7fd0) 25%,
+      transparent
+    );
   }
 
   &[data-status="error"],
   &[data-status="no_hashes"] {
-    background: color-mix(in srgb, var(--mat-sys-error) 25%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--mat-sys-error, #e05a5a) 25%,
+      transparent
+    );
   }
 }
 
@@ -144,7 +164,10 @@
   margin-top: 16px;
   padding: 12px 16px;
   border-radius: 8px;
-  background: var(--mat-sys-surface-container-high);
+  background: var(
+    --mat-sys-surface-container-high,
+    var(--mat-app-background-color)
+  );
   box-shadow: 0 -2px 8px rgb(0 0 0 / 20%);
 
   span {

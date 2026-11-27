@@ -31,6 +31,9 @@
             [placeholder]="info().hasApiKey ? t('api_key_stored') : ''"
           />
           <mat-hint>{{ t("api_key_hint") }}</mat-hint>
+          @if (form.controls.apiKey.hasError("required")) {
+            <mat-error>{{ t("api_key_required") }}</mat-error>
+          }
         </mat-form-field>
       </form>
 

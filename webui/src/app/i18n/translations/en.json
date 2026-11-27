@@ -233,6 +233,7 @@
     "connect": {
       "api_key": "API key",
       "api_key_hint": "In Prowlarr: Settings > General > Security > API Key",
+      "api_key_required": "Enter the API key",
       "api_key_stored": "Saved key (leave blank to keep it)",
       "cancel": "Cancel",
       "env_locked": "This connection is set by environment variables (PROWLARR_URL, PROWLARR_API_KEY), so it can't be changed here.",
@@ -244,7 +245,7 @@
       "testing": "Testing…",
       "title": "Connect to Prowlarr",
       "url": "Prowlarr address",
-      "url_hint": "For example http://192.168.1.10:9696. A missing URL base like /prowlarr is added automatically.",
+      "url_hint": "Usually http://<host>:9696; a URL base like /prowlarr is added for you",
       "url_invalid": "Start the address with http:// or https://"
     },
     "errors": {
