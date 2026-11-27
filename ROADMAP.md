@@ -514,7 +514,7 @@ Tier 4 — Prowlarr lookup (V2 Road 1)
 
 ---
 
-## V3 — DB Size Management (Planned)
+## V3 — DB Size Management (Partly shipped: Features 1 and 4 in dbtrim; Features 2 and 3 still planned)
 
 > Addresses a common community concern about database growth under sustained DHT crawling.
 > Not a blocker for most users but important for long-running deployments on limited storage.
@@ -634,7 +634,7 @@ Controlled by `protect_prowlarr_sources: true` (default) in the trim config.
 
 ---
 
-## V4 — Bulk Import (Planned)
+## V4 — Bulk Import (Shipped: web UI import of CSV, NDJSON, SQL dump and SQLite with category filter and trim protection; duplicate merge strategies still planned)
 
 > Enables backfilling the database from external torrent database dumps (TPB, RARBG, etc.).
 > Transforms bitmagnet from a pure crawler into a digital hoarding platform — import once,

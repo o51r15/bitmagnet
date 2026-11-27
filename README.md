@@ -116,7 +116,7 @@ For VPN-protected crawling, Prowlarr integration, or advanced Postgres tuning, s
 
 See the [Wiki](https://github.com/o51r15/bitmagnet/wiki) for all options. Key settings:
 
-| Setting | Default | Description |
+| Setting | Recommended | Description |
 | --- | --- | --- |
 | `dht_crawler.scaling_factor` | `1` | Pipeline concurrency multiplier; raise on capable hardware |
 | `dht_crawler.save_files_threshold` | `50` | Max files saved per torrent, limits DB write storms |
