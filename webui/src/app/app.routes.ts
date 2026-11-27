@@ -145,6 +145,13 @@ export const routes: Routes = [
       import("./auth/login.component").then((c) => c.LoginComponent),
   },
   {
+    // Phase 5 design review: sample data only, shown without the app chrome.
+    path: "design",
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import("./design/design.component").then((c) => c.DesignComponent),
+  },
+  {
     path: "setup",
     canActivate: [authGuard],
     loadComponent: () =>

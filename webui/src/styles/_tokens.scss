@@ -1,0 +1,180 @@
+// ==========================================================================
+// _tokens.scss — the only place colours, sizes and fonts are defined for the
+// new UI. Components use these custom properties; never hard-code a colour.
+//
+// Scope: everything hangs off the `.bm` class. During the Phase 5.0 review
+// only the /design page carries it, so existing screens cannot change. In
+// 5.1 the class moves to <html> and every page picks the tokens up.
+//
+// Theme:  data-theme="dark" (default) | "light"
+// Accent: data-accent="indigo" (default) | "teal"
+//
+// Contrast, measured (WCAG 2.1 relative luminance; AA body text = 4.5):
+//   dark  text/card 14.5  muted/card 6.8  dim/card 4.7  dim/bg 5.2
+//   dark  indigo #8b93ff: on card 6.5, on bg 7.1, ink #0c0d0f on it 7.1
+//   dark  teal   #2dd4bf: on card 9.5, ink #04201c on it 9.2
+//   light text/white 15.7  muted 5.8  dim 4.8  dim/bg 4.5
+//   light indigo #4f46e5: white ink 6.3, on bg 5.9
+//   light teal   #0f766e: white ink 5.5
+//   tone badges (fg on tinted card) all >= 4.6 in both themes
+// ==========================================================================
+
+@use "fonts";
+
+.bm {
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 28px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "Cascadia Code", monospace;
+
+  --sidebar-w: 232px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h: 64px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 150ms;
+  --t: 200ms;
+}
+
+// Dark is the default.
+.bm,
+.bm[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c0d0f;
+  --surface: #121418;
+  --card: #16191e;
+  --card-hover: #1b1f25;
+  --inset: #0f1114;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --topbar-bg: rgba(12, 13, 15, 0.78);
+
+  --text: #e6e9ee;
+  --text-muted: #9aa1ab;
+  --text-dim: #7d8590;
+
+  --accent: #8b93ff;
+  --accent-hover: #a5acff;
+  --accent-ink: #0c0d0f;
+  --accent-soft: rgba(139, 147, 255, 0.14);
+
+  --ok-fg: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.1);
+  --ok-border: rgba(74, 222, 128, 0.28);
+  --warn-fg: #f0a54a;
+  --warn-bg: rgba(240, 165, 74, 0.1);
+  --warn-border: rgba(240, 165, 74, 0.3);
+  --danger-fg: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.1);
+  --danger-border: rgba(248, 113, 113, 0.3);
+  --info-fg: #60a5fa;
+  --info-bg: rgba(96, 165, 250, 0.1);
+  --info-border: rgba(96, 165, 250, 0.3);
+  --neutral-fg: #9aa1ab;
+  --neutral-bg: rgba(255, 255, 255, 0.05);
+  --neutral-border: rgba(255, 255, 255, 0.12);
+  --violet-fg: #c4b5fd;
+  --violet-bg: rgba(167, 139, 250, 0.12);
+  --violet-border: rgba(167, 139, 250, 0.3);
+
+  --danger-solid: #dc2626;
+  --danger-ink: #ffffff;
+  --warn-solid: #f0a54a;
+  --warn-ink: #241300;
+  --ok-solid: #22c55e;
+  --ok-ink: #04210f;
+}
+
+.bm[data-theme="dark"][data-accent="teal"] {
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-ink: #04201c;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+}
+
+.bm[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-hover: #f9fafb;
+  --inset: #f3f4f6;
+  --border: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.2);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --topbar-bg: rgba(246, 247, 249, 0.82);
+
+  --text: #1b2430;
+  --text-muted: #5b6776;
+  --text-dim: #6b7280;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+
+  --ok-fg: #15803d;
+  --ok-bg: rgba(22, 163, 74, 0.08);
+  --ok-border: rgba(22, 163, 74, 0.3);
+  --warn-fg: #92400e;
+  --warn-bg: rgba(202, 138, 4, 0.1);
+  --warn-border: rgba(202, 138, 4, 0.35);
+  --danger-fg: #b91c1c;
+  --danger-bg: rgba(220, 38, 38, 0.07);
+  --danger-border: rgba(220, 38, 38, 0.3);
+  --info-fg: #1d4ed8;
+  --info-bg: rgba(37, 99, 235, 0.07);
+  --info-border: rgba(37, 99, 235, 0.28);
+  --neutral-fg: #5b6776;
+  --neutral-bg: rgba(15, 23, 42, 0.05);
+  --neutral-border: rgba(15, 23, 42, 0.14);
+  --violet-fg: #6d28d9;
+  --violet-bg: rgba(109, 40, 217, 0.07);
+  --violet-border: rgba(109, 40, 217, 0.28);
+
+  --danger-solid: #b91c1c;
+  --danger-ink: #ffffff;
+  --warn-solid: #b45309;
+  --warn-ink: #ffffff;
+  --ok-solid: #15803d;
+  --ok-ink: #ffffff;
+}
+
+.bm[data-theme="light"][data-accent="teal"] {
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(15, 118, 110, 0.1);
+}
+
+// Angular Material inside .bm follows the tokens.
+.bm {
+  --mat-sys-primary: var(--accent);
+  --mat-sys-on-primary: var(--accent-ink);
+  --mat-sys-surface: var(--card);
+  --mat-sys-on-surface: var(--text);
+  --mat-sys-on-surface-variant: var(--text-muted);
+  --mat-sys-outline: var(--border-strong);
+  --mat-sys-outline-variant: var(--border);
+  --mat-sys-surface-container: var(--surface);
+  --mat-sys-surface-container-high: var(--card-hover);
+  --mat-sys-error: var(--danger-fg);
+}

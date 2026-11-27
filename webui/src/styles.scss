@@ -15,6 +15,9 @@
 @use "app/themes/neon-theme";
 @use "app/themes/tundra-theme";
 
+// Phase 5 design system (scoped to .bm; only the /design page uses it yet).
+@use "styles/ui";
+
 @import "@fontsource/roboto";
 @import "@fontsource/material-icons";
 @import "@fontsource/material-icons-outlined";

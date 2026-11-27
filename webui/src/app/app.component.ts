@@ -16,13 +16,13 @@ import { initializeIcons } from "./app.icons";
 export class AppComponent {
   title = "bitmagnet";
   private router = inject(Router);
-  /** Pages shown without the app chrome (the login page). */
+  /** Pages shown without the app chrome (login, design review). */
   bare = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
-      map((e) => e.urlAfterRedirects.startsWith("/login")),
+      map((e) => /^\/(login|design)(\/|\?|$)/.test(e.urlAfterRedirects)),
     ),
-    { initialValue: location.pathname.endsWith("/login") },
+    { initialValue: /\/(login|design)\/?$/.test(location.pathname) },
   );
   constructor(iconRegistry: MatIconRegistry, domSanitizer: DomSanitizer) {
     initializeIcons(iconRegistry, domSanitizer);
