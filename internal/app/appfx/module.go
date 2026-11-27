@@ -23,7 +23,9 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver/httpserverfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/importer/importerfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/ingeststatus/ingeststatusfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/settings/settingsfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/storageguard/storageguardfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/system"
 	"github.com/bitmagnet-io/bitmagnet/internal/logging/loggingfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metrics/metricsfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/processor/processorfx"
@@ -68,6 +70,8 @@ func New() fx.Option {
 		rssfeedfx.New(),
 		queuefx.New(),
 		storageguardfx.New(),
+		settingsfx.New(),
+		fx.Provide(system.New),
 		telemetryfx.New(),
 		tmdbfx.New(),
 		tpdbfx.New(),

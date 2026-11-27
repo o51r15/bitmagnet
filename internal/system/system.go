@@ -1,0 +1,113 @@
+// Package system exposes process-level controls to the web UI: version and
+// worker information, and a self-restart used after settings change.
+package system
+
+import (
+	"net/http"
+	"os"
+	"syscall"
+	"time"
+
+	"github.com/bitmagnet-io/bitmagnet/internal/config"
+	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
+	"github.com/bitmagnet-io/bitmagnet/internal/version"
+	"github.com/bitmagnet-io/bitmagnet/internal/worker"
+	"github.com/gin-gonic/gin"
+	"go.uber.org/fx"
+	"go.uber.org/zap"
+)
+
+type Params struct {
+	fx.In
+	Workers  worker.Registry
+	Resolved config.ResolvedConfig
+	Logger   *zap.SugaredLogger
+}
+
+type Result struct {
+	fx.Out
+	Option httpserver.Option `group:"http_server_options"`
+}
+
+func New(p Params) Result {
+	return Result{Option: builder{p: p, startedAt: time.Now(), signal: signalSelf}}
+}
+
+type builder struct {
+	p         Params
+	startedAt time.Time
+	signal    func() error
+}
+
+func (builder) Key() string { return "system_api" }
+
+type workerInfo struct {
+	Key     string `json:"key"`
+	Enabled bool   `json:"enabled"`
+	Started bool   `json:"started"`
+}
+
+type info struct {
+	Version       string       `json:"version"`
+	StartedAt     time.Time    `json:"startedAt"`
+	Workers       []workerInfo `json:"workers"`
+	WorkersSource string       `json:"workersSource"`
+}
+
+// restartDelay lets the HTTP response reach the browser before shutdown.
+const restartDelay = 500 * time.Millisecond
+
+func (b builder) Apply(e *gin.Engine) error {
+	g := e.Group("/api/system")
+
+	g.GET("/info", func(c *gin.Context) {
+		out := info{Version: version.GitTag, StartedAt: b.startedAt, WorkersSource: workersSource(b.p.Resolved)}
+		for _, w := range b.p.Workers.Workers() {
+			out.Workers = append(out.Workers, workerInfo{Key: w.Key(), Enabled: w.Enabled(), Started: w.Started()})
+		}
+		c.JSON(http.StatusOK, out)
+	})
+
+	g.POST("/restart", func(c *gin.Context) {
+		b.p.Logger.Warnw("restart requested from the web UI")
+		c.JSON(http.StatusAccepted, gin.H{
+			"status":  "restarting",
+			"message": "bitmagnet is shutting down; Docker's restart policy starts it again",
+		})
+		go func() {
+			time.Sleep(restartDelay)
+			if err := b.signal(); err != nil {
+				b.p.Logger.Errorw("restart failed", "error", err)
+			}
+		}()
+	})
+
+	return nil
+}
+
+// signalSelf sends SIGTERM to this process: the same graceful shutdown path
+// as `docker stop`.
+func signalSelf() error {
+	proc, err := os.FindProcess(os.Getpid())
+	if err != nil {
+		return err
+	}
+
+	return proc.Signal(syscall.SIGTERM)
+}
+
+func workersSource(r config.ResolvedConfig) string {
+	root, ok := r.NodeMap["workers"]
+	if !ok {
+		return "default"
+	}
+
+	switch key := root.ChildMap["enabled"].ResolverKey; key {
+	case "":
+		return "default"
+	case "env", "database":
+		return key
+	default:
+		return "config.yml"
+	}
+}
