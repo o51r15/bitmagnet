@@ -8,6 +8,7 @@ import {
 } from "rxjs";
 import { CollectionViewer, DataSource } from "@angular/cdk/collections";
 import { map } from "rxjs/operators";
+import { requireData } from "../../graphql/require-data";
 import * as generated from "../../graphql/generated";
 import { ErrorsService } from "../../errors/errors.service";
 
@@ -80,7 +81,7 @@ export class QueueJobsDatasource implements DataSource<generated.QueueJob> {
         variables,
         fetchPolicy: "no-cache",
       })
-      .pipe(map((r) => r.data.queue.jobs))
+      .pipe(map((r) => requireData(r).queue.jobs))
       .pipe(
         catchError((err: Error) => {
           this.errorsService.addError(

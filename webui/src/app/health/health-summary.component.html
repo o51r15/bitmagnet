@@ -1,6 +1,9 @@
 <ng-container *transloco="let t">
   @if (health.result.error) {
-    <p>{{ t("health.check_failed_with_error") }}: {{ health.result.error }}</p>
+    <p>
+      {{ t("health.check_failed_with_error") }}:
+      {{ health.result.error.message }}
+    </p>
   } @else {
     <table class="table-health">
       <thead>

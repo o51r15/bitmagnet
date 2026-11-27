@@ -14,7 +14,7 @@ import { provideTransloco } from "@jsverse/transloco";
 import { provideCharts, withDefaultRegisterables } from "ng2-charts";
 import { provideApollo } from "apollo-angular";
 import { HttpLink } from "apollo-angular/http";
-import { InMemoryCache } from "@apollo/client/core";
+import { InMemoryCache } from "@apollo/client";
 import { graphqlEndpoint } from "../environments/environment";
 import { TranslocoImportLoader } from "./i18n/transloco.loader";
 import { routes } from "./app.routes";
@@ -29,6 +29,17 @@ export const appConfig: ApplicationConfig = {
     provideApollo(() => {
       const httpLink = inject(HttpLink);
       return {
+        // errorPolicy "none" matches graphql/apollo.d.ts (keep in sync).
+        // notifyOnNetworkStatusChange: Apollo Client 4 turned it on by
+        // default, adding a loading emission to every poll; keep v3 behavior.
+        defaultOptions: {
+          watchQuery: {
+            errorPolicy: "none",
+            notifyOnNetworkStatusChange: false,
+          },
+          query: { errorPolicy: "none" },
+          mutate: { errorPolicy: "none" },
+        },
         link: httpLink.create({ uri: graphqlEndpoint }),
         cache: new InMemoryCache({
           typePolicies: {

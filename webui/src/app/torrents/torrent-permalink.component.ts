@@ -1,6 +1,7 @@
 import { Component, inject, OnInit } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { Apollo } from "apollo-angular";
+import { requireData } from "../graphql/require-data";
 import * as generated from "../graphql/generated";
 import { GraphQLModule } from "../graphql/graphql.module";
 import { AppModule } from "../app.module";
@@ -47,7 +48,7 @@ export class TorrentPermalinkComponent implements OnInit {
           fetchPolicy: "no-cache",
         })
         .subscribe((result) => {
-          const items = result.data.torrentContent.search.items;
+          const items = requireData(result).torrentContent.search.items;
           if (items.length === 0) {
             return this.notFound();
           }

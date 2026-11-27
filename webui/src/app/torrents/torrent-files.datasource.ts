@@ -8,6 +8,7 @@ import {
   Subscription,
 } from "rxjs";
 import { map } from "rxjs/operators";
+import { requireData } from "../graphql/require-data";
 import { ErrorsService } from "../errors/errors.service";
 import * as generated from "../graphql/generated";
 
@@ -21,8 +22,7 @@ const emptyResult = {
   },
 };
 
-export interface ITorrentFilesDatasource
-  extends DataSource<generated.TorrentFile> {
+export interface ITorrentFilesDatasource extends DataSource<generated.TorrentFile> {
   loading$: Observable<boolean>;
   result$: Observable<generated.TorrentFilesQueryResult>;
   result: generated.TorrentFilesQueryResult;
@@ -82,7 +82,7 @@ export class TorrentFilesDatasource implements ITorrentFilesDatasource {
           fetchPolicy: "no-cache",
         },
       )
-      .pipe(map((r) => r.data.torrent.files))
+      .pipe(map((r) => requireData(r).torrent.files))
       .pipe(
         catchError((err: Error) => {
           this.errorsService.addError(

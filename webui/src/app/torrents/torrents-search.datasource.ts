@@ -9,6 +9,7 @@ import {
 } from "rxjs";
 import { map } from "rxjs/operators";
 import { Apollo } from "apollo-angular";
+import { requireData } from "../graphql/require-data";
 import * as generated from "../graphql/generated";
 import { ErrorsService } from "../errors/errors.service";
 
@@ -24,9 +25,7 @@ type BudgetedCount = {
   isEstimate: boolean;
 };
 
-export class TorrentsSearchDatasource
-  implements DataSource<generated.TorrentContent>
-{
+export class TorrentsSearchDatasource implements DataSource<generated.TorrentContent> {
   private input: generated.TorrentContentSearchQueryInput;
 
   private currentRequest = new BehaviorSubject(0);
@@ -144,7 +143,7 @@ export class TorrentsSearchDatasource
         variables,
         fetchPolicy: "no-cache",
       })
-      .pipe(map((r) => r.data.torrentContent.search))
+      .pipe(map((r) => requireData(r).torrentContent.search))
       .pipe(
         catchError((err: Error) => {
           this.errorsService.addError(

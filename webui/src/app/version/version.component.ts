@@ -1,6 +1,7 @@
 import { Component, inject, OnInit } from "@angular/core";
 import { Apollo } from "apollo-angular";
 import { map } from "rxjs";
+import { requireData } from "../graphql/require-data";
 import * as generated from "../graphql/generated";
 import { GraphQLModule } from "../graphql/graphql.module";
 import { AppModule } from "../app.module";
@@ -23,7 +24,7 @@ export class VersionComponent implements OnInit {
       .query<generated.VersionQuery, generated.VersionQueryVariables>({
         query: generated.VersionDocument,
       })
-      .pipe(map((r) => r.data.version))
+      .pipe(map((r) => requireData(r).version))
       .subscribe({
         next: (version: string) => {
           if (version) {

@@ -1,6 +1,7 @@
 import { Injectable } from "@angular/core";
 import { map, Observable } from "rxjs";
 import { Apollo } from "apollo-angular";
+import { requireData } from "./require-data";
 import * as generated from "./generated";
 
 @Injectable()
@@ -79,7 +80,7 @@ export class GraphQLService {
         variables: input,
         fetchPolicy,
       })
-      .pipe(map((r) => r.data.torrent.suggestTags));
+      .pipe(map((r) => requireData(r).torrent.suggestTags));
   }
 }
 

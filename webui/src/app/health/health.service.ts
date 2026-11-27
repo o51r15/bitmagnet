@@ -1,13 +1,10 @@
 import { inject } from "@angular/core";
 import { Apollo } from "apollo-angular";
-import { BehaviorSubject, map } from "rxjs";
+import { BehaviorSubject, filter, map } from "rxjs";
 import * as generated from "../graphql/generated";
 
 export type HealthStatus =
-  | generated.HealthStatus
-  | "started"
-  | "error"
-  | "degraded";
+  generated.HealthStatus | "started" | "error" | "degraded";
 
 const icons: Record<HealthStatus, string> = {
   error: "error",
@@ -72,37 +69,67 @@ export class HealthService {
         pollInterval,
       })
       .valueChanges.pipe(
-        map(
-          (r): Result => ({
+        // Apollo Client 4 delivers network and GraphQL errors through `next`
+        // (the observable keeps polling), and may emit an initial result with
+        // no data while loading. Skip the empty emission; map the others.
+        map((r): Result | null => {
+          if (r.error) {
+            return errorResult(r.error);
+          }
+          if (r.dataState !== "complete") {
+            return null;
+          }
+          const data = r.data;
+          return {
             status:
-              r.data.health.status === "down"
-                ? "degraded"
-                : r.data.health.status,
-            checks: r.data.health.checks.map((c) => ({
+              data.health.status === "down" ? "degraded" : data.health.status,
+            checks: data.health.checks.map((c) => ({
               ...c,
               icon: icons[c.status],
             })),
-            workers: r.data.workers.listAll.workers.map((w) => ({
+            workers: data.workers.listAll.workers.map((w) => ({
               ...w,
               icon: icons[w.started ? "started" : "inactive"],
             })),
-            icon: icons[r.data.health.status],
+            icon: icons[data.health.status],
             error: null,
-          }),
-        ),
+          };
+        }),
+        filter((r): r is Result => r !== null),
       )
       .subscribe({
         next: (result) => this.resultSubject.next(result),
+        // Only non-recoverable failures end the observable now; start over.
         error: (error: Error) => {
-          this.resultSubject.next({
-            status: "error",
-            checks: [],
-            workers: [],
-            error,
-            icon: icons.error,
-          });
+          this.resultSubject.next(errorResult(error));
           setTimeout(this.watchQuery.bind(this), pollInterval);
         },
       });
   }
+}
+
+function errorResult(error: unknown): Result {
+  return {
+    status: "error",
+    checks: [],
+    workers: [],
+    error: toError(error),
+    icon: icons.error,
+  };
+}
+
+// Apollo Client 4 passes network failures through as-is (for HttpLink that is
+// an Angular HttpErrorResponse, not an Error), so normalize for display.
+function toError(error: unknown): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    typeof (error as { message?: unknown }).message === "string"
+  ) {
+    return new Error((error as { message: string }).message);
+  }
+  return new Error(String(error));
 }

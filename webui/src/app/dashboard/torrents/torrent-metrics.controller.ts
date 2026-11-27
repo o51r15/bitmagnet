@@ -7,6 +7,7 @@ import {
 } from "rxjs";
 import { Apollo } from "apollo-angular";
 import { map } from "rxjs/operators";
+import { requireData } from "../../graphql/require-data";
 import * as generated from "../../graphql/generated";
 import { ErrorsService } from "../../errors/errors.service";
 import {
@@ -182,7 +183,7 @@ export class TorrentMetricsController {
         map((r) => {
           if (r) {
             this.loadingSubject.next(false);
-            this.rawResultSubject.next(r.data);
+            this.rawResultSubject.next(requireData(r));
           }
         }),
       )
