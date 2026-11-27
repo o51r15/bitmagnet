@@ -20,7 +20,16 @@ type Params struct {
 	fx.In
 	Config  Config
 	Options []Option `group:"http_server_options"`
+	Guard   Guard    `optional:"true"`
 	Logger  *zap.Logger
+}
+
+// Guard protects every route. Its middleware runs before any option is applied
+// and its own routes (login and friends) are registered whatever
+// http_server.options lists, so a custom options list cannot lock users out.
+type Guard interface {
+	Middleware() gin.HandlerFunc
+	Register(engine *gin.Engine) error
 }
 
 type Result struct {
@@ -44,6 +53,12 @@ func New(p Params) Result {
 						return fmt.Errorf("http_server.trusted_proxies: %w", tpErr)
 					}
 					g.Use(ginzap.Ginzap(p.Logger.Named("gin"), time.RFC3339, true), gin.Recovery())
+					if p.Guard != nil {
+						g.Use(p.Guard.Middleware())
+						if guardErr := p.Guard.Register(g); guardErr != nil {
+							return guardErr
+						}
+					}
 					options, optionsErr := resolveOptions(p.Config.Options, p.Options)
 					if optionsErr != nil {
 						return optionsErr
