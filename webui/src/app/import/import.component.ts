@@ -5,9 +5,10 @@ import {
   signal,
   OnDestroy,
 } from "@angular/core";
-import { HttpClient } from "@angular/common/http";
+import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { AppModule } from "../app.module";
 import { DocumentTitleComponent } from "../layout/document-title.component";
+import { apiErrorMessage } from "../util/api-error";
 
 interface AnalysisResult {
   format: string;
@@ -42,7 +43,6 @@ interface CategoryOption {
 
 @Component({
   selector: "app-import",
-  standalone: true,
   imports: [AppModule, DocumentTitleComponent],
   templateUrl: "./import.component.html",
   styleUrl: "./import.component.scss",
@@ -52,9 +52,9 @@ export class ImportComponent implements OnDestroy {
   private http = inject(HttpClient);
 
   // State
-  phase = signal<
-    "upload" | "analyze" | "configure" | "importing" | "done"
-  >("upload");
+  phase = signal<"upload" | "analyze" | "configure" | "importing" | "done">(
+    "upload",
+  );
   analyzing = signal(false);
   importing = signal(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -122,38 +122,30 @@ export class ImportComponent implements OnDestroy {
     const formData = new FormData();
     formData.append("file", file);
 
-    this.http
-      .post<AnalysisResult>("/api/import/analyze", formData)
-      .subscribe({
-        next: (result) => {
-          this.analysis.set(result);
-          const cats = Object.entries(result.categories).map(
-            ([key, count]) => ({
-              key,
-              count,
-              selected: true,
-            }),
-          );
-          cats.sort((a, b) => b.count - a.count);
-          this.categories.set(cats);
-          this.analyzing.set(false);
-          this.phase.set("configure");
-        },
-        error: (err) => {
-          this.error.set(
-            err.error?.error || "Failed to analyze file",
-          );
-          this.analyzing.set(false);
-          this.phase.set("upload");
-        },
-      });
+    this.http.post<AnalysisResult>("/api/import/analyze", formData).subscribe({
+      next: (result) => {
+        this.analysis.set(result);
+        const cats = Object.entries(result.categories).map(([key, count]) => ({
+          key,
+          count,
+          selected: true,
+        }));
+        cats.sort((a, b) => b.count - a.count);
+        this.categories.set(cats);
+        this.analyzing.set(false);
+        this.phase.set("configure");
+      },
+      error: (err: HttpErrorResponse) => {
+        this.error.set(apiErrorMessage(err, "Failed to analyze file"));
+        this.analyzing.set(false);
+        this.phase.set("upload");
+      },
+    });
   }
 
   toggleCategory(key: string): void {
     this.categories.update((cats) =>
-      cats.map((c) =>
-        c.key === key ? { ...c, selected: !c.selected } : c,
-      ),
+      cats.map((c) => (c.key === key ? { ...c, selected: !c.selected } : c)),
     );
   }
 
@@ -178,8 +170,7 @@ export class ImportComponent implements OnDestroy {
       .filter((c) => c.selected)
       .map((c) => c.key);
 
-    const allSelected =
-      selectedCats.length === this.categories().length;
+    const allSelected = selectedCats.length === this.categories().length;
 
     this.importing.set(true);
     this.error.set(null);
@@ -196,18 +187,14 @@ export class ImportComponent implements OnDestroy {
     );
 
     this.http
-      .post<{ status: string; job: ImportJob }>(
-        "/api/import/execute",
-        formData,
-      )
+      .post<{ status: string; job: ImportJob }>("/api/import/execute", formData)
       .subscribe({
         next: (result) => {
           this.currentJob.set(result.job);
           this.startPolling();
         },
-        error: (err) => {
-          const errorMsg =
-            err.error?.error || "Failed to start import";
+        error: (err: HttpErrorResponse) => {
+          const errorMsg = apiErrorMessage(err, "Failed to start import");
           this.error.set(errorMsg);
           this.importing.set(false);
           this.phase.set("configure");

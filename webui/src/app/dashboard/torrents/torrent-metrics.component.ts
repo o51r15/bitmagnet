@@ -17,7 +17,6 @@ import { TorrentChartAdapterTimeline } from "./torrent-chart-adapter.timeline";
 
 @Component({
   selector: "app-torrent-metrics",
-  standalone: true,
   templateUrl: "./torrent-metrics.component.html",
   styleUrl: "./torrent-metrics.component.scss",
   imports: [AppModule, ChartComponent, GraphQLModule],

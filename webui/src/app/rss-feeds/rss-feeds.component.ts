@@ -59,7 +59,6 @@ const RSS_SOURCES_QUERY = gql`
 
 @Component({
   selector: "app-rss-feeds",
-  standalone: true,
   imports: [AppModule, DocumentTitleComponent],
   templateUrl: "./rss-feeds.component.html",
   styleUrl: "./rss-feeds.component.scss",

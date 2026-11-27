@@ -7,7 +7,6 @@ import { QueuePurgeJobsDialogComponent } from "./queue-purge-jobs-dialog.compone
 
 @Component({
   selector: "app-queue-admin",
-  standalone: true,
   imports: [AppModule, DocumentTitleComponent],
   templateUrl: "./queue-admin.component.html",
   styleUrl: "./queue-admin.component.scss",

@@ -11,7 +11,6 @@ import { availableQueueNames, statusNames } from "./queue.constants";
 
 @Component({
   selector: "app-queue-purge-jobs-dialog",
-  standalone: true,
   imports: [AppModule, GraphQLModule],
   templateUrl: "./queue-purge-jobs-dialog.component.html",
   styleUrl: "./queue-purge-jobs-dialog.component.scss",
@@ -39,7 +38,7 @@ export class QueuePurgeJobsDialogComponent {
     }
     if (event.checked) {
       let queues = this.queues ?? [];
-      if (!queues.includes(event.source.value as generated.QueueJobStatus)) {
+      if (!queues.includes(event.source.value)) {
         queues = [...queues, event.source.value];
       }
       if (queues.length === this.availableQueueNames.length) {

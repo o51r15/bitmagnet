@@ -46,7 +46,6 @@ const PROWLARR_SOURCES_QUERY = gql`
 
 @Component({
   selector: "app-prowlarr",
-  standalone: true,
   imports: [AppModule, DocumentTitleComponent],
   templateUrl: "./prowlarr.component.html",
   styleUrl: "./prowlarr.component.scss",
@@ -122,23 +121,21 @@ export class ProwlarrComponent implements OnInit {
     // Mark as in-flight
     this.crawling.update((s) => new Set([...s, sourceKey]));
 
-    this.http
-      .post("/api/prowlarr/crawl", { indexerIds: [id] })
-      .subscribe({
-        complete: () =>
-          this.crawling.update((s) => {
-            const next = new Set(s);
-            next.delete(sourceKey);
-            return next;
-          }),
-        error: () => {
-          this.errors.addError("Prowlarr crawl request failed");
-          this.crawling.update((s) => {
-            const next = new Set(s);
-            next.delete(sourceKey);
-            return next;
-          });
-        },
-      });
+    this.http.post("/api/prowlarr/crawl", { indexerIds: [id] }).subscribe({
+      complete: () =>
+        this.crawling.update((s) => {
+          const next = new Set(s);
+          next.delete(sourceKey);
+          return next;
+        }),
+      error: () => {
+        this.errors.addError("Prowlarr crawl request failed");
+        this.crawling.update((s) => {
+          const next = new Set(s);
+          next.delete(sourceKey);
+          return next;
+        });
+      },
+    });
   }
 }

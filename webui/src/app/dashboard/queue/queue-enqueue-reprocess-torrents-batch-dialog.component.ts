@@ -11,7 +11,6 @@ import { QueuePurgeJobsDialogComponent } from "./queue-purge-jobs-dialog.compone
 
 @Component({
   selector: "app-queue-enqueue-reprocess-torrents-batch-dialog",
-  standalone: true,
   imports: [AppModule],
   templateUrl: "./queue-enqueue-reprocess-torrents-batch-dialog.component.html",
   styleUrl: "./queue-enqueue-reprocess-torrents-batch-dialog.component.scss",

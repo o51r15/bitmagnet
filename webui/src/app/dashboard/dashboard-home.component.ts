@@ -7,7 +7,6 @@ import { DocumentTitleComponent } from "../layout/document-title.component";
   selector: "app-dashboard",
   templateUrl: "./dashboard-home.component.html",
   styleUrl: "./dashboard-home.component.scss",
-  standalone: true,
   imports: [AppModule, HealthModule, DocumentTitleComponent],
 })
 export class DashboardHomeComponent {}

@@ -14,7 +14,6 @@ import { ThemeManager } from "./theme-manager.service";
 
 @Component({
   selector: "app-theme-emitter",
-  standalone: true,
   templateUrl: "./theme-emitter.component.html",
   imports: [ThemeEmitterColorComponent],
   styleUrl: "./theme-emitter.component.scss",
