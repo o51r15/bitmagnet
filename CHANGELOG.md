@@ -23,6 +23,19 @@ Modernization phases 0–1: safety net, toolchain, and zero-config boot.
 
 ### Added
 
+- **First-run setup wizard** (phase 4). A new install opens a short wizard: create a login (optional
+  local-network bypass), test and save a TMDB key, pick a storage mode ("Recent cache": DHT torrents
+  kept for N days with a dry-run first day, or "Keep everything", plus a database size limit),
+  connect Prowlarr and choose indexers, then add bitmagnet to Prowlarr in one click. Existing installs
+  never see it (migration 00030). Skipped steps stay on the Overview page until done or dismissed.
+- **Add bitmagnet to Prowlarr from the UI** (`POST /api/prowlarr/register`). Uses Prowlarr's Generic
+  Torznab template with bitmagnet's API key, updates an existing indexer at the same address instead
+  of duplicating it, and records it so bitmagnet never crawls itself. A brand-new, empty instance is
+  added paused and switched on automatically once Prowlarr's test search finds torrents.
+- `db_trim.live_after`: trim runs before this time only log what they would remove.
+- `scripts/fresh-install-test.sh`: brings up an empty instance, sets it up through the wizard API and
+  checks that searches through Prowlarr return results.
+
 - **Optional login and API key** (phase 3, `8cbbab6`). Set a password in Settings › Security and every
   page and API needs a session or the API key; Torznab takes `?apikey=` (what Prowlarr sends).
   With no password set nothing changes, so upgrades never lock anyone out. `AUTH_METHOD=none` turns
