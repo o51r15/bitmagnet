@@ -1,5 +1,5 @@
 # build webui (Angular frontend)
-FROM --platform=$BUILDPLATFORM node:20-alpine AS webui-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS webui-builder
 WORKDIR /webui
 # Cache npm deps
 COPY webui/package.json webui/package-lock.json ./
