@@ -19,7 +19,7 @@
   }
 
   .file-name {
-    color: var(--mdc-theme-text-secondary-on-background, #666);
+    color: var(--mat-theme-text-secondary-on-background, #666);
     font-size: 0.9em;
   }
 }
@@ -44,7 +44,10 @@
     transition: background-color 0.15s;
 
     &:hover {
-      background-color: var(--mdc-theme-text-hint-on-background, rgba(0, 0, 0, 0.04));
+      background-color: var(
+        --mat-theme-text-hint-on-background,
+        rgba(0, 0, 0, 0.04)
+      );
     }
   }
 
@@ -61,11 +64,11 @@
 
   .resource-desc {
     font-size: 0.85em;
-    color: var(--mdc-theme-text-secondary-on-background, #666);
+    color: var(--mat-theme-text-secondary-on-background, #666);
   }
 
   .resource-link-icon {
-    color: var(--mdc-theme-text-secondary-on-background, #666);
+    color: var(--mat-theme-text-secondary-on-background, #666);
     font-size: 18px;
     width: 18px;
     height: 18px;
@@ -160,13 +163,13 @@
 
   .stat-label {
     font-size: 0.85em;
-    color: var(--mdc-theme-text-secondary-on-background, #666);
+    color: var(--mat-theme-text-secondary-on-background, #666);
   }
 
   .progress-note {
     margin-top: 16px;
     font-size: 0.85em;
-    color: var(--mdc-theme-text-secondary-on-background, #666);
+    color: var(--mat-theme-text-secondary-on-background, #666);
     font-style: italic;
   }
 }
