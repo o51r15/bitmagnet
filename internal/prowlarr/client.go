@@ -3,6 +3,7 @@ package prowlarr
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -47,6 +48,9 @@ type Indexer struct {
 	DefinitionName string         `json:"definitionName"` // e.g. "yts", "Torznab", "bitmagnet"
 	Privacy        string         `json:"privacy"`        // "public" | "semiPrivate" | "private"
 	Fields         []IndexerField `json:"fields"`
+	Capabilities   struct {
+		Categories []Category `json:"categories"`
+	} `json:"capabilities"`
 }
 
 // IndexerField is one entry of an indexer's settings (fields[] in the API).
@@ -106,10 +110,18 @@ func (c *prowlarrClient) get(ctx context.Context, path string, params url.Values
 	req.Header.Set("X-Api-Key", c.apiKey)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		if ctx.Err() != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return nil, fmt.Errorf("%w (status %d)", ErrUnauthorized, resp.StatusCode)
+	case resp.StatusCode == http.StatusNotFound:
+		return nil, fmt.Errorf("%w: %s returned 404", ErrNotProwlarr, path)
+	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("prowlarr: API returned status %d for %s", resp.StatusCode, path)
 	}
 	// Cap response body to prevent memory exhaustion from large or adversarial payloads.
@@ -126,14 +138,68 @@ func (c *prowlarrClient) getIndexers(ctx context.Context) ([]Indexer, error) {
 	return indexers, json.Unmarshal(body, &indexers)
 }
 
+// Errors the UI turns into plain-language messages.
+var (
+	ErrUnreachable  = errors.New("prowlarr is unreachable")
+	ErrUnauthorized = errors.New("prowlarr rejected the API key")
+	ErrNotProwlarr  = errors.New("the address does not look like Prowlarr")
+)
+
+// SystemStatus is the part of GET /api/v1/system/status bitmagnet uses.
+type SystemStatus struct {
+	Version string `json:"version"`
+	URLBase string `json:"urlBase"`
+}
+
+func (c *prowlarrClient) systemStatus(ctx context.Context) (SystemStatus, error) {
+	body, err := c.get(ctx, "system/status", nil)
+	if err != nil {
+		return SystemStatus{}, err
+	}
+
+	var st SystemStatus
+	if err := json.Unmarshal(body, &st); err != nil || st.Version == "" {
+		return SystemStatus{}, fmt.Errorf("%w: system/status did not return Prowlarr JSON", ErrNotProwlarr)
+	}
+
+	return st, nil
+}
+
+// canonicalURL returns base with Prowlarr's URL base (e.g. "/prowlarr") added
+// when the user left it off; Prowlarr redirects such requests, which works but
+// costs a round trip on every call.
+func canonicalURL(base, urlBase string) string {
+	base = strings.TrimRight(base, "/")
+	urlBase = "/" + strings.Trim(urlBase, "/")
+
+	if urlBase == "/" {
+		return base
+	}
+
+	u, err := url.Parse(base)
+	if err != nil || strings.HasSuffix(strings.TrimRight(u.Path, "/"), urlBase) {
+		return base
+	}
+
+	u.Path = strings.TrimRight(u.Path, "/") + urlBase
+
+	return u.String()
+}
+
+const defaultSearchLimit = 100
+
 func (c *prowlarrClient) search(ctx context.Context, indexerID int, categories []int) ([]SearchResult, error) {
+	return c.searchLimit(ctx, indexerID, categories, defaultSearchLimit)
+}
+
+func (c *prowlarrClient) searchLimit(ctx context.Context, indexerID int, categories []int, limit int) ([]SearchResult, error) {
 	params := url.Values{}
 	// Prowlarr requires plain "indexerIds" and "categories" — bracket form
 	// (indexerIds[]) gets percent-encoded by url.Values and is silently ignored,
 	// causing all indexers to be searched instead of the specified one.
 	params.Add("indexerIds", strconv.Itoa(indexerID))
 	params.Set("query", "")
-	params.Set("limit", "100")
+	params.Set("limit", strconv.Itoa(limit))
 	for _, cat := range categories {
 		params.Add("categories", strconv.Itoa(cat))
 	}
