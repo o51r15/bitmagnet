@@ -116,14 +116,17 @@ For VPN-protected crawling, Prowlarr integration, or advanced Postgres tuning, s
 
 See the [Wiki](https://github.com/o51r15/bitmagnet/wiki) for all options. Key settings:
 
-| Setting | Recommended | Description |
+| Setting | Default | Description |
 | --- | --- | --- |
 | `dht_crawler.scaling_factor` | `1` | Pipeline concurrency multiplier; raise on capable hardware |
 | `dht_crawler.save_files_threshold` | `50` | Max files saved per torrent, limits DB write storms |
 | `dht_crawler.rescrape_threshold` | `720h` | Age before a torrent's seeder/leecher counts are refreshed |
-| `processor.concurrency` | `2` | Queue processor workers; safe at 2 with the queue index fix |
+| `processor.concurrency` | `1` | Classification jobs run at once. `2` measured ~40% faster with no errors on a 4-core host; capped at half of `postgres.max_conns` |
+| `postgres.max_conns` | `0` | Database connection pool size; `0` = max(4, CPU count). Raise it before raising `processor.concurrency` above 2 |
 | `tmdb.enabled` | `true` | Classify movies and TV against TMDB |
-| `log.level` | `warn` | Reduce log I/O under sustained crawl load |
+| `log.level` | `warn` | Reduce log I/O under sustained crawl load; set `info` when troubleshooting |
+
+Unknown keys in `config.yml` are ignored and logged as a warning at startup (with a "did you mean" hint for typos).
 
 Environment variables set in the compose file:
 

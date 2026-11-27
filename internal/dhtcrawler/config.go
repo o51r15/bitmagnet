@@ -6,9 +6,9 @@ import (
 
 type Config struct {
 	// ScalingFactor is a rough proxy for resource usage of the crawler; concurrency and buffer size of the various
-	// pipeline channels are multiplied by this value. Diminishing returns may result from exceeding the
-	// default value of 10. Since the software has not been tested on a wide variety of hardware and network
-	// conditions; your mileage may vary here...
+	// pipeline channels are multiplied by this value. This fork defaults to 1 (upstream: 10): the DHT server has a
+	// global UDP semaphore that bounds in-flight queries regardless of this value, so higher factors mostly add
+	// memory and Postgres write pressure. Raise it only on hosts with spare RAM and disk I/O.
 	ScalingFactor                uint
 	BootstrapNodes               []string
 	ReseedBootstrapNodesInterval time.Duration
@@ -38,10 +38,10 @@ type Config struct {
 
 func NewDefaultConfig() Config {
 	return Config{
-		ScalingFactor:                10,
+		ScalingFactor:                1,
 		BootstrapNodes:               defaultBootstrapNodes,
 		ReseedBootstrapNodesInterval: time.Minute,
-		SaveFilesThreshold:           100,
+		SaveFilesThreshold:           50,
 		SavePieces:                   false,
 		RescrapeThreshold:            time.Hour * 24 * 30,
 		MaxQueueDepth:                50000,

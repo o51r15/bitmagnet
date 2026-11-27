@@ -29,7 +29,7 @@ type FileRotatorConfig struct {
 
 func NewDefaultConfig() Config {
 	return Config{
-		Level:       "info",
+		Level:       "warn",
 		Development: false,
 		JSON:        false,
 		FileRotator: FileRotatorConfig{
@@ -99,7 +99,7 @@ func levelToZapLevel(s string) zapcore.Level {
 		return zapcore.DebugLevel
 	case levelInfo:
 		return zapcore.InfoLevel
-	case levelWarning:
+	case levelWarning, "WARN":
 		return zapcore.WarnLevel
 	case levelError:
 		return zapcore.ErrorLevel
