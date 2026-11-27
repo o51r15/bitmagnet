@@ -66,12 +66,30 @@ type Store interface {
 	Connection(ctx context.Context) (Connection, bool, error)
 	SaveConnection(ctx context.Context, c Connection) error
 	Indexers(ctx context.Context) ([]IndexerState, error)
+	SelectionManaged(ctx context.Context) (bool, error)
 	SaveSelections(ctx context.Context, sel []IndexerSelection) error
 	SaveProbe(ctx context.Context, id int, name string, status CompatStatus, reason string) error
 	RecordCrawl(ctx context.Context, id int, imported int, crawlErr error) error
 }
 
-const connectionKey = "prowlarr.connection"
+const (
+	connectionKey = "prowlarr.connection"
+	managedKey    = "prowlarr.selection_managed"
+)
+
+// SelectionManaged reports whether indexer selections have been saved from
+// the UI (or imported), i.e. whether the database owns the selection.
+func (s gormStore) SelectionManaged(ctx context.Context) (bool, error) {
+	d, err := s.get(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	var n int64
+	err = d.Raw(`SELECT count(*) FROM settings WHERE key = ?`, managedKey).Scan(&n).Error
+
+	return n > 0, err
+}
 
 type gormStore struct {
 	db lazy.Lazy[*gorm.DB]
@@ -198,6 +216,13 @@ func (s gormStore) SaveSelections(ctx context.Context, sel []IndexerSelection) e
 	}
 
 	return d.Transaction(func(tx *gorm.DB) error {
+		// From the first save on, the database owns the indexer selection and
+		// any config.yml indexer list is ignored.
+		if err := tx.Exec(`INSERT INTO settings (key, value) VALUES (?, 'true'::jsonb)
+			ON CONFLICT (key) DO NOTHING`, managedKey).Error; err != nil {
+			return err
+		}
+
 		for _, x := range sel {
 			if err := tx.Exec(`INSERT INTO prowlarr_indexer_state (indexer_id, name, enabled, interval_secs, categories)
 				VALUES (?, NULLIF(?, ''), ?, ?, ?::int[])
