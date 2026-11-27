@@ -228,6 +228,81 @@
     "x_to_y": "{{x}} to {{y}}",
     "x_to_y_of_z": "{{x}} to {{y}} of {{z}}"
   },
+  "prowlarr": {
+    "change_connection": "Change",
+    "connect": {
+      "api_key": "API key",
+      "api_key_hint": "In Prowlarr: Settings > General > Security > API Key",
+      "api_key_stored": "Saved key (leave blank to keep it)",
+      "cancel": "Cancel",
+      "env_locked": "This connection is set by environment variables (PROWLARR_URL, PROWLARR_API_KEY), so it can't be changed here.",
+      "ok": "Connected to Prowlarr {{version}}",
+      "save": "Save",
+      "saving": "Saving…",
+      "subtitle": "bitmagnet imports torrents from the indexers you pick in Prowlarr",
+      "test": "Test",
+      "testing": "Testing…",
+      "title": "Connect to Prowlarr",
+      "url": "Prowlarr address",
+      "url_hint": "For example http://192.168.1.10:9696. A missing URL base like /prowlarr is added automatically.",
+      "url_invalid": "Start the address with http:// or https://"
+    },
+    "errors": {
+      "crawl": "Could not start the crawl",
+      "import": "Could not import from config.yml",
+      "load_connection": "Could not load the Prowlarr connection",
+      "load_indexers": "Could not load indexers from Prowlarr",
+      "save": "Could not save your changes",
+      "test": "Could not start the test"
+    },
+    "import": "Import",
+    "import_banner": "{{count}} indexers are set in config.yml. Import them to manage them here.",
+    "importing": "Importing…",
+    "indexers": {
+      "categories": "Categories (none ticked = all)",
+      "crawl_now": "Crawl now",
+      "discard": "Discard",
+      "groups": {
+        "compatible": "Compatible",
+        "incompatible": "Can't be used",
+        "untested": "Not tested yet"
+      },
+      "interval": "Check every",
+      "last_crawl": "Last crawl {{when}}: {{count}} new",
+      "last_crawl_failed": "Last crawl {{when}} failed",
+      "options": "Interval and categories",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "select": "Crawl {{name}}",
+      "status": {
+        "compatible": "Compatible",
+        "disabled": "Disabled in Prowlarr",
+        "error": "Test failed",
+        "inconclusive": "No results in test",
+        "no_hashes": "No info hashes",
+        "self": "This is bitmagnet",
+        "testing": "Testing…",
+        "untested": "Not tested",
+        "usenet": "Usenet"
+      },
+      "summary": "{{selected}} of {{total}} indexers selected",
+      "test_all": "Test all",
+      "test_all_hint": "Runs a small search on every indexer that hasn't passed a test yet",
+      "test_one": "Test this indexer",
+      "testing": "Testing…",
+      "torrents": "{{count}} torrents",
+      "unsaved": "{{count}} unsaved changes",
+      "untested_hint": "These can be selected now; a test shows whether they return info hashes bitmagnet can use."
+    },
+    "intro": "Pick the Prowlarr indexers bitmagnet should import from. Changes apply immediately.",
+    "origin": {
+      "db": "saved here",
+      "env": "from environment variables",
+      "none": "not connected",
+      "yaml": "from config.yml"
+    },
+    "title": "Prowlarr"
+  },
   "routes": {
     "admin": "Admin",
     "dashboard": "Dashboard",

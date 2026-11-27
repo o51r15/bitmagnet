@@ -1,0 +1,26 @@
+.connect-card {
+  max-width: 640px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.note,
+.result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.result.ok mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+.result.fail mat-icon {
+  color: var(--mat-sys-error);
+}

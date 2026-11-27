@@ -89,6 +89,11 @@ export const routes: Routes = [
     path: "prowlarr",
     loadComponent: () =>
       import("./prowlarr/prowlarr.component").then((c) => c.ProwlarrComponent),
+    canDeactivate: [
+      (c: { hasUnsavedChanges?: () => boolean }) =>
+        !c.hasUnsavedChanges?.() ||
+        window.confirm("You have unsaved indexer changes. Leave anyway?"),
+    ],
   },
   {
     path: "rss-feeds",

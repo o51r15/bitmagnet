@@ -1,11 +1,16 @@
 .prowlarr-container {
   padding: 16px;
-  max-width: 1200px;
+  max-width: 1100px;
   margin: 0 auto;
 
   h2 {
-    margin-bottom: 16px;
+    margin-bottom: 4px;
   }
+}
+
+.intro {
+  margin: 0 0 16px;
+  opacity: 0.8;
 }
 
 .loading-container {
@@ -14,40 +19,61 @@
   padding: 48px;
 }
 
-.sources-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-}
+.connection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container);
 
-.source-card {
-  mat-card-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .url {
+    font-family: monospace;
+  }
+
+  .origin {
+    opacity: 0.7;
+    font-size: 0.9em;
+  }
+
+  button {
+    margin-left: auto;
   }
 }
 
-.torrent-count {
-  font-size: 1.1em;
-  margin: 8px 0;
+.last-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mat-sys-error);
+}
 
-  strong {
-    font-size: 1.3em;
+.import-banner {
+  margin-top: 16px;
+
+  mat-card-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    span {
+      flex: 1;
+    }
   }
 }
 
 .state-card {
-  max-width: 540px;
+  max-width: 640px;
+  margin-bottom: 16px;
 
   mat-card-content {
     display: flex;
     align-items: flex-start;
     gap: 12px;
+  }
 
-    mat-icon {
-      margin-top: 2px;
-      flex-shrink: 0;
-    }
+  .warn {
+    color: var(--mat-sys-error);
   }
 }

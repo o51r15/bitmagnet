@@ -1,67 +1,78 @@
-<ng-container *transloco="let t">
+<ng-container *transloco="let t; prefix: 'prowlarr'">
   <app-document-title [parts]="['Prowlarr']" />
   <div class="prowlarr-container">
-    <h2>Prowlarr Indexers</h2>
-    @if (loading()) {
-      <div class="loading-container">
-        <mat-spinner diameter="40" />
-      </div>
-    } @else if (error()) {
+    <h2>{{ t("title") }}</h2>
+    <p class="intro">{{ t("intro") }}</p>
+
+    @if (loadError(); as err) {
       <mat-card class="state-card">
         <mat-card-content>
-          <mat-icon color="warn">error</mat-icon>
-          <span>Failed to load indexers.</span>
+          <mat-icon class="warn">error</mat-icon>
+          <span>{{ err }}</span>
         </mat-card-content>
       </mat-card>
-    } @else if (sources().length === 0) {
-      <mat-card class="state-card">
-        <mat-card-content>
-          <mat-icon>info</mat-icon>
-          <span>
-            No Prowlarr indexers found. Configure at least one indexer in your
-            bitmagnet <code>config.yml</code> and ensure the
-            <code>prowlarr_crawler</code> worker is running.
-          </span>
-        </mat-card-content>
-      </mat-card>
-    } @else {
-      <div class="sources-grid">
-        @for (source of sources(); track source.key) {
-          <mat-card class="source-card">
-            <mat-card-header>
-              <mat-icon mat-card-avatar>rss_feed</mat-icon>
-              <mat-card-title>{{ source.name }}</mat-card-title>
-              <mat-card-subtitle>{{ source.key }}</mat-card-subtitle>
-            </mat-card-header>
+    }
+
+    @if (info(); as info) {
+      @if (info.origin === "none" || editingConnection()) {
+        <app-prowlarr-connect
+          [info]="info"
+          (saved)="loadConnection()"
+          (cancelled)="editingConnection.set(false)"
+        />
+      } @else {
+        <div class="connection-bar">
+          <mat-icon>{{ info.origin === "env" ? "lock" : "link" }}</mat-icon>
+          <span class="url">{{ info.url }}</span>
+          <span class="origin">{{ t("origin." + info.origin) }}</span>
+          @if (info.origin !== "env") {
+            <button mat-button (click)="editingConnection.set(true)">
+              {{ t("change_connection") }}
+            </button>
+          }
+        </div>
+
+        @if (info.lastError) {
+          <p class="last-error">
+            <mat-icon>warning</mat-icon>{{ info.lastError }}
+          </p>
+        }
+
+        @if (!info.selectionFromDb && info.yamlIndexerCount) {
+          <mat-card class="import-banner">
             <mat-card-content>
-              <p class="torrent-count">
-                <strong
-                  >{{ source.count }}{{ source.isEstimate ? "+" : "" }}</strong
-                >
-                torrents
-              </p>
-            </mat-card-content>
-            <mat-card-actions>
-              <a
-                mat-button
-                color="primary"
-                [routerLink]="['/torrents']"
-                [queryParams]="getSearchParams(source.key)"
-              >
-                <mat-icon>search</mat-icon>
-                View Torrents
-              </a>
+              <mat-icon>upload_file</mat-icon>
+              <span>{{
+                t("import_banner", { count: info.yamlIndexerCount })
+              }}</span>
               <button
-                mat-button
-                [disabled]="isCrawling(source.key)"
-                (click)="crawlNow(source.key)"
+                mat-flat-button
+                [disabled]="importing()"
+                (click)="importYaml()"
               >
-                <mat-icon>refresh</mat-icon>
-                {{ isCrawling(source.key) ? "Crawling…" : "Crawl Now" }}
+                {{ importing() ? t("importing") : t("import") }}
               </button>
-            </mat-card-actions>
+            </mat-card-content>
           </mat-card>
         }
+
+        @if (indexers(); as list) {
+          <app-prowlarr-indexers
+            [indexers]="list"
+            [saving]="saving()"
+            (testRequested)="test($event)"
+            (saveRequested)="save($event)"
+            (crawlRequested)="crawl($event)"
+          />
+        } @else if (!loadError()) {
+          <div class="loading-container">
+            <mat-spinner diameter="40" />
+          </div>
+        }
+      }
+    } @else if (!loadError()) {
+      <div class="loading-container">
+        <mat-spinner diameter="40" />
       </div>
     }
   </div>

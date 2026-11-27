@@ -1,0 +1,77 @@
+<ng-container *transloco="let t; prefix: 'prowlarr.connect'">
+  <mat-card class="connect-card">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>link</mat-icon>
+      <mat-card-title>{{ t("title") }}</mat-card-title>
+      <mat-card-subtitle>{{ t("subtitle") }}</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      @if (locked) {
+        <p class="note">
+          <mat-icon>lock</mat-icon>
+          {{ t("env_locked") }}
+        </p>
+      }
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ t("url") }}</mat-label>
+          <input matInput formControlName="url" autocomplete="off" />
+          <mat-hint>{{ t("url_hint") }}</mat-hint>
+          @if (form.controls.url.hasError("pattern")) {
+            <mat-error>{{ t("url_invalid") }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ t("api_key") }}</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="apiKey"
+            autocomplete="off"
+            [placeholder]="info().hasApiKey ? t('api_key_stored') : ''"
+          />
+          <mat-hint>{{ t("api_key_hint") }}</mat-hint>
+        </mat-form-field>
+      </form>
+
+      @if (result(); as r) {
+        @if (r.ok) {
+          <p class="result ok">
+            <mat-icon>check_circle</mat-icon>
+            {{ t("ok", { version: r.version }) }}
+          </p>
+        } @else {
+          <p class="result fail">
+            <mat-icon>error</mat-icon>
+            {{ r.error }}
+          </p>
+        }
+      }
+    </mat-card-content>
+    @if (!locked) {
+      <mat-card-actions align="end">
+        @if (info().origin !== "none") {
+          <button mat-button type="button" (click)="cancelled.emit()">
+            {{ t("cancel") }}
+          </button>
+        }
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="busy() !== null"
+          (click)="test()"
+        >
+          {{ busy() === "test" ? t("testing") : t("test") }}
+        </button>
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="busy() !== null"
+          (click)="save()"
+        >
+          {{ busy() === "save" ? t("saving") : t("save") }}
+        </button>
+      </mat-card-actions>
+    }
+  </mat-card>
+</ng-container>

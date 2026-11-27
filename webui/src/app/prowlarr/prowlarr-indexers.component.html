@@ -1,0 +1,160 @@
+<ng-container *transloco="let t; prefix: 'prowlarr.indexers'">
+  <div class="toolbar">
+    <span class="summary">{{
+      t("summary", { selected: selectedCount(), total: indexers().length })
+    }}</span>
+    <button
+      mat-stroked-button
+      [disabled]="testing()"
+      (click)="testRequested.emit([])"
+      [matTooltip]="t('test_all_hint')"
+    >
+      <mat-icon>science</mat-icon>
+      {{ testing() ? t("testing") : t("test_all") }}
+    </button>
+  </div>
+
+  @for (group of groups; track group) {
+    @if (grouped()[group].length) {
+      <h3 class="group-title">
+        {{ t("groups." + group) }}
+        <span class="count">{{ grouped()[group].length }}</span>
+      </h3>
+      @if (group === "untested") {
+        <p class="group-hint">{{ t("untested_hint") }}</p>
+      }
+      <div class="rows" role="list">
+        @for (i of grouped()[group]; track i.id) {
+          <div
+            class="row"
+            role="listitem"
+            [class.selected]="state(i).selected"
+            [class.unusable]="!selectable(i)"
+          >
+            <mat-checkbox
+              [checked]="state(i).selected"
+              [disabled]="!selectable(i) && !state(i).selected"
+              (change)="toggleSelected(i, $event.checked)"
+              [attr.aria-label]="t('select', { name: i.name })"
+            />
+            <div class="name">
+              <span class="title">{{ i.name }}</span>
+              <span class="meta">
+                <span class="chip" [attr.data-status]="i.compat.status">
+                  @if (i.testing) {
+                    <mat-spinner diameter="12" />
+                    {{ t("status.testing") }}
+                  } @else {
+                    {{ t("status." + i.compat.status) }}
+                  }
+                </span>
+                <span class="privacy">{{ i.privacy }}</span>
+                @if (i.compat.reason) {
+                  <span class="reason">{{ i.compat.reason }}</span>
+                }
+              </span>
+            </div>
+            <div class="stats">
+              @if (i.torrentCount) {
+                <a
+                  [routerLink]="['/torrents']"
+                  [queryParams]="{
+                    facets: 'torrent_source',
+                    torrent_source: 'prowlarr-' + i.id,
+                  }"
+                  >{{ t("torrents", { count: i.torrentCount }) }}</a
+                >
+              }
+              @if (i.lastCrawlAt) {
+                <span [matTooltip]="i.lastError ?? ''">
+                  {{
+                    i.lastError
+                      ? t("last_crawl_failed", {
+                          when: (i.lastCrawlAt | date: "short"),
+                        })
+                      : t("last_crawl", {
+                          when: (i.lastCrawlAt | date: "short"),
+                          count: i.lastImported ?? 0,
+                        })
+                  }}
+                </span>
+              }
+            </div>
+            <div class="actions">
+              @if (selectable(i)) {
+                <button
+                  mat-icon-button
+                  [matTooltip]="t('test_one')"
+                  [disabled]="i.testing"
+                  (click)="testRequested.emit([i.id])"
+                >
+                  <mat-icon>science</mat-icon>
+                </button>
+              }
+              @if (i.crawling) {
+                <button
+                  mat-icon-button
+                  [matTooltip]="t('crawl_now')"
+                  (click)="crawlRequested.emit(i.id)"
+                >
+                  <mat-icon>refresh</mat-icon>
+                </button>
+              }
+              @if (state(i).selected) {
+                <button
+                  mat-icon-button
+                  [matTooltip]="t('options')"
+                  (click)="toggleExpanded(i.id)"
+                  [attr.aria-expanded]="expanded().has(i.id)"
+                >
+                  <mat-icon>{{
+                    expanded().has(i.id) ? "expand_less" : "tune"
+                  }}</mat-icon>
+                </button>
+              }
+            </div>
+            @if (state(i).selected && expanded().has(i.id)) {
+              <div class="options">
+                <mat-form-field appearance="outline" class="interval">
+                  <mat-label>{{ t("interval") }}</mat-label>
+                  <mat-select
+                    [value]="state(i).intervalSecs"
+                    (selectionChange)="setInterval(i, $event.value)"
+                  >
+                    @for (s of intervalChoices(i); track s) {
+                      <mat-option [value]="s">{{
+                        intervalLabel(s)
+                      }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                @if (i.categories?.length) {
+                  <div class="categories">
+                    <span class="label">{{ t("categories") }}</span>
+                    @for (c of i.categories; track c.id) {
+                      <mat-checkbox
+                        [checked]="categoryChecked(i, c.id)"
+                        (change)="toggleCategory(i, c.id, $event.checked)"
+                        >{{ c.name }}</mat-checkbox
+                      >
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+
+  @if (dirty()) {
+    <div class="save-bar">
+      <span>{{ t("unsaved", { count: drafts().size }) }}</span>
+      <button mat-button (click)="discard()">{{ t("discard") }}</button>
+      <button mat-flat-button [disabled]="saving()" (click)="save()">
+        {{ saving() ? t("saving") : t("save") }}
+      </button>
+    </div>
+  }
+</ng-container>

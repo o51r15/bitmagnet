@@ -1,141 +1,173 @@
+import { HttpErrorResponse } from "@angular/common/http";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  HostListener,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from "@angular/core";
-import { HttpClient } from "@angular/common/http";
-import { Apollo, gql } from "apollo-angular";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { TranslocoService } from "@jsverse/transloco";
+import { EMPTY, Subject, switchMap, timer } from "rxjs";
+import { catchError, filter } from "rxjs/operators";
 import { AppModule } from "../app.module";
-import { DocumentTitleComponent } from "../layout/document-title.component";
 import { ErrorsService } from "../errors/errors.service";
+import { DocumentTitleComponent } from "../layout/document-title.component";
+import { apiErrorMessage } from "../util/api-error";
+import { ProwlarrConnectComponent } from "./prowlarr-connect.component";
+import { ProwlarrIndexersComponent } from "./prowlarr-indexers.component";
+import {
+  ConnectionInfo,
+  IndexerSelection,
+  IndexerView,
+  ProwlarrService,
+} from "./prowlarr.service";
 
-interface ProwlarrSource {
-  key: string;
-  name: string;
-  count: number;
-  isEstimate: boolean;
-}
+const pollMs = 2000;
 
-interface TorrentSourceAgg {
-  value: string;
-  label: string;
-  count: number;
-  isEstimate: boolean;
-}
-
-const PROWLARR_SOURCES_QUERY = gql`
-  query ProwlarrSources {
-    torrentContent {
-      search(
-        input: { limit: 1, facets: { torrentSource: { aggregate: true } } }
-      ) {
-        aggregations {
-          torrentSource {
-            value
-            label
-            count
-            isEstimate
-          }
-        }
-      }
-    }
-  }
-`;
-
+/**
+ * Prowlarr page: connect, then choose which indexers bitmagnet crawls.
+ * Everything applies immediately; no restart or config file needed.
+ */
 @Component({
   selector: "app-prowlarr",
-  imports: [AppModule, DocumentTitleComponent],
+  imports: [
+    AppModule,
+    DocumentTitleComponent,
+    ProwlarrConnectComponent,
+    ProwlarrIndexersComponent,
+  ],
   templateUrl: "./prowlarr.component.html",
   styleUrl: "./prowlarr.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProwlarrComponent implements OnInit {
-  private apollo = inject(Apollo);
-  private http = inject(HttpClient);
+  private prowlarr = inject(ProwlarrService);
   private errors = inject(ErrorsService);
+  private transloco = inject(TranslocoService);
+  private destroyRef = inject(DestroyRef);
 
-  sources = signal<ProwlarrSource[]>([]);
-  loading = signal(true);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  error = signal<any>(null);
-  // Set of source keys currently being crawled (used to disable the button).
-  crawling = signal<Set<string>>(new Set());
+  info = signal<ConnectionInfo | null>(null);
+  indexers = signal<IndexerView[] | null>(null);
+  loadError = signal<string | null>(null);
+  editingConnection = signal(false);
+  saving = signal(false);
+  importing = signal(false);
+
+  private table = viewChild(ProwlarrIndexersComponent);
+  private reload$ = new Subject<void>();
 
   ngOnInit() {
-    this.apollo
-      .query<{
-        torrentContent: {
-          search: {
-            aggregations: {
-              torrentSource?: TorrentSourceAgg[];
-            };
-          };
-        };
-      }>({
-        query: PROWLARR_SOURCES_QUERY,
-        fetchPolicy: "network-only",
-      })
-      .subscribe({
-        next: (result) => {
-          const all =
-            result.data?.torrentContent?.search?.aggregations?.torrentSource ??
-            [];
-          this.sources.set(
-            all
-              .filter((s) => s.value.startsWith("prowlarr-"))
-              .map((s) => ({
-                key: s.value,
-                name: s.label,
-                count: s.count,
-                isEstimate: s.isEstimate,
-              })),
-          );
-          this.loading.set(false);
-        },
-        error: (err) => {
-          this.error.set(err);
-          this.loading.set(false);
-        },
+    this.loadConnection();
+
+    // Reload the list on demand, and keep polling while any test is running.
+    this.reload$
+      .pipe(
+        switchMap(() =>
+          this.prowlarr.indexers().pipe(
+            catchError((err: HttpErrorResponse) => {
+              this.loadError.set(
+                apiErrorMessage(err, this.t("errors.load_indexers")),
+              );
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((list) => {
+        this.loadError.set(null);
+        this.indexers.set(list);
+        if (list.some((i) => i.testing)) {
+          timer(pollMs)
+            .pipe(
+              filter(() => !this.saving()),
+              takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe(() => this.reload$.next());
+        }
       });
   }
 
-  getSearchParams(sourceKey: string): Record<string, string> {
-    return {
-      facets: "torrent_source",
-      torrent_source: sourceKey,
-    };
+  private t(key: string, params?: Record<string, unknown>): string {
+    return this.transloco.translate(`prowlarr.${key}`, params);
   }
 
-  isCrawling(sourceKey: string): boolean {
-    return this.crawling().has(sourceKey);
+  loadConnection() {
+    this.prowlarr.connection().subscribe({
+      next: (info) => {
+        this.info.set(info);
+        this.editingConnection.set(false);
+        if (info.origin !== "none") {
+          this.reload$.next();
+        }
+      },
+      error: (err: HttpErrorResponse) =>
+        this.loadError.set(
+          apiErrorMessage(err, this.t("errors.load_connection")),
+        ),
+    });
   }
 
-  crawlNow(sourceKey: string): void {
-    // Extract numeric ID from key format "prowlarr-<id>"
-    const parts = sourceKey.split("-");
-    const id = parseInt(parts[1], 10);
-    if (isNaN(id)) return;
+  test(ids: number[]) {
+    this.prowlarr.testIndexers(ids).subscribe({
+      next: () => this.reload$.next(),
+      error: (err: HttpErrorResponse) =>
+        this.errors.addError(apiErrorMessage(err, this.t("errors.test"))),
+    });
+  }
 
-    // Mark as in-flight
-    this.crawling.update((s) => new Set([...s, sourceKey]));
-
-    this.http.post("/api/prowlarr/crawl", { indexerIds: [id] }).subscribe({
-      complete: () =>
-        this.crawling.update((s) => {
-          const next = new Set(s);
-          next.delete(sourceKey);
-          return next;
-        }),
-      error: () => {
-        this.errors.addError("Prowlarr crawl request failed");
-        this.crawling.update((s) => {
-          const next = new Set(s);
-          next.delete(sourceKey);
-          return next;
-        });
+  save(selections: IndexerSelection[]) {
+    this.saving.set(true);
+    this.prowlarr.saveIndexers(selections).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.table()?.markSaved();
+        this.loadConnection();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.errors.addError(apiErrorMessage(err, this.t("errors.save")));
       },
     });
+  }
+
+  crawl(id: number) {
+    this.prowlarr.crawl([id]).subscribe({
+      next: () =>
+        timer(5000)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.reload$.next()),
+      error: (err: HttpErrorResponse) =>
+        this.errors.addError(apiErrorMessage(err, this.t("errors.crawl"))),
+    });
+  }
+
+  importYaml() {
+    this.importing.set(true);
+    this.prowlarr.importYaml().subscribe({
+      next: () => {
+        this.importing.set(false);
+        this.loadConnection();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.importing.set(false);
+        this.errors.addError(apiErrorMessage(err, this.t("errors.import")));
+      },
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.table()?.dirty() ?? false;
+  }
+
+  @HostListener("window:beforeunload", ["$event"])
+  onBeforeUnload(e: BeforeUnloadEvent) {
+    if (this.hasUnsavedChanges()) {
+      e.preventDefault();
+    }
   }
 }
