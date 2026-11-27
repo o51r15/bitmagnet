@@ -136,6 +136,7 @@ Environment variables set in the compose file:
 | `POSTGRES_HOST` | Postgres hostname (`postgres` in the compose above) |
 | `POSTGRES_PASSWORD` | Must match the Postgres container's password |
 | `TZ` | Set to `UTC` to keep UI timestamps correct |
+| `WORKERS_ENABLED` | Optional. Comma list of workers to start when the container has no `command:`. Default: `http_server,queue_server,dht_crawler,prowlarr_crawler,rssfeed_poller,db_trim` (Prowlarr, RSS and trim idle until configured). Example for a VPN sidecar: `dht_crawler,http_server` |
 
 ## How It Works
 

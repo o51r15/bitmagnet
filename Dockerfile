@@ -24,3 +24,5 @@ RUN apk --update add \
 COPY --from=build /build/bitmagnet /usr/bin/bitmagnet
 
 ENTRYPOINT ["bitmagnet"]
+# Starts the workers.enabled set (env WORKERS_ENABLED); pass --keys to choose explicitly.
+CMD ["worker", "run"]

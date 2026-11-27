@@ -2,15 +2,48 @@ package workercmd
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/worker"
 	"github.com/urfave/cli/v2"
 	"go.uber.org/fx"
+	"go.uber.org/zap"
 )
 
 type Params struct {
 	fx.In
 	Workers worker.Registry
+	Config  worker.Config
+	Logger  *zap.SugaredLogger
+}
+
+// splitKnown keeps configured worker keys that exist (deduplicated, in order)
+// and returns the rest separately, so a stale or misspelled key in config
+// cannot stop the app from starting.
+func splitKnown(configured []string, workers []worker.Worker) (known, unknown []string) {
+	exists := make(map[string]bool, len(workers))
+	for _, w := range workers {
+		exists[w.Key()] = true
+	}
+
+	seen := make(map[string]bool)
+
+	for _, raw := range configured {
+		k := strings.TrimSpace(raw)
+		if k == "" || seen[k] {
+			continue
+		}
+
+		seen[k] = true
+
+		if exists[k] {
+			known = append(known, k)
+		} else {
+			unknown = append(unknown, k)
+		}
+	}
+
+	return known, unknown
 }
 
 type Result struct {
@@ -34,10 +67,21 @@ func New(p Params) (Result, error) {
 					},
 				},
 				Action: func(ctx *cli.Context) error {
-					if ctx.Bool("all") {
+					switch {
+					case ctx.Bool("all"):
 						p.Workers.EnableAll()
-					} else {
+					case len(ctx.StringSlice("keys")) > 0:
+						// Explicit keys are strict: a typo on the command line should fail loudly.
 						if err := p.Workers.Enable(ctx.StringSlice("keys")...); err != nil {
+							return err
+						}
+					default:
+						known, unknown := splitKnown(p.Config.Enabled, p.Workers.Workers())
+						for _, k := range unknown {
+							p.Logger.Warnw("ignoring unknown worker in workers.enabled", "worker", k)
+						}
+						p.Logger.Infow("starting workers from workers.enabled", "workers", known)
+						if err := p.Workers.Enable(known...); err != nil {
 							return err
 						}
 					}

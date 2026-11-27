@@ -59,3 +59,5 @@ RUN apk --no-cache add ca-certificates curl tzdata jq iproute2-ss
 COPY --link --from=app-builder /build/bitmagnet* /usr/local/bin/
 
 ENTRYPOINT ["/usr/local/bin/bitmagnet"]
+# Starts the workers.enabled set (env WORKERS_ENABLED); pass --keys to choose explicitly.
+CMD ["worker", "run"]
