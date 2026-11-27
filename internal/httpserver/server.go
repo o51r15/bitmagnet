@@ -38,6 +38,11 @@ func New(p Params) Result {
 				OnStart: func(context.Context) error {
 					gin.SetMode(p.Config.GinMode)
 					g := gin.New()
+					// Without this gin believes X-Forwarded-For from any client,
+					// so c.ClientIP() could be spoofed.
+					if tpErr := g.SetTrustedProxies(trustedProxies(p.Config.TrustedProxies)); tpErr != nil {
+						return fmt.Errorf("http_server.trusted_proxies: %w", tpErr)
+					}
 					g.Use(ginzap.Ginzap(p.Logger.Named("gin"), time.RFC3339, true), gin.Recovery())
 					options, optionsErr := resolveOptions(p.Config.Options, p.Options)
 					if optionsErr != nil {
@@ -92,9 +97,9 @@ func resolveOptions(param []string, options []Option) ([]Option, error) {
 		foundMap[o.Key()] = struct{}{}
 
 		enabled := false
-		if _, ok := paramMap["*"]; ok {
+		if _, ok := paramMap[o.Key()]; ok {
 			enabled = true
-		} else if _, ok := paramMap[o.Key()]; ok {
+		} else if _, ok := paramMap["*"]; ok && !isOptIn(o) {
 			enabled = true
 		}
 
@@ -119,4 +124,23 @@ func resolveOptions(param []string, options []Option) ([]Option, error) {
 type Option interface {
 	Key() string
 	Apply(engine *gin.Engine) error
+}
+
+// OptInOption is implemented by options that "*" does not enable; they must be
+// listed by key in http_server.options.
+type OptInOption interface {
+	OptIn() bool
+}
+
+func isOptIn(o Option) bool {
+	oi, ok := o.(OptInOption)
+	return ok && oi.OptIn()
+}
+
+func trustedProxies(list []string) []string {
+	if len(list) == 0 {
+		return nil
+	}
+
+	return list
 }

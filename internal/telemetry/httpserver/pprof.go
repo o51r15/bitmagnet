@@ -14,6 +14,9 @@ func (pprofBuilder) Key() string {
 	return "pprof"
 }
 
+// OptIn keeps profiling endpoints off unless "pprof" is listed explicitly.
+func (pprofBuilder) OptIn() bool { return true }
+
 func (pprofBuilder) Apply(e *gin.Engine) error {
 	runtime.SetMutexProfileFraction(5)
 	runtime.SetBlockProfileRate(5)

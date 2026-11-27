@@ -4,7 +4,12 @@ type Config struct {
 	LocalAddress string
 	GinMode      string
 	Cors         CorsConfig
-	Options      []string
+	// Options lists the enabled HTTP components. "*" enables every component
+	// except opt-in ones (currently pprof), which must be named explicitly.
+	Options []string
+	// TrustedProxies lists proxy IPs/CIDRs whose X-Forwarded-For header is
+	// believed when working out a client's address. Empty trusts none.
+	TrustedProxies []string `desc:"Reverse proxy addresses (IPs or CIDRs) allowed to set X-Forwarded-For; empty trusts none"`
 }
 
 type CorsConfig struct {
@@ -13,8 +18,8 @@ type CorsConfig struct {
 	// An origin may contain a wildcard (*) to replace 0 or more characters
 	// (i.e.: http://*.domain.com). Usage of wildcards implies a small performance penalty.
 	// Only one wildcard can be used per origin.
-	// Default value is ["*"]
-	AllowedOrigins []string `desc:"Web origins allowed to call the API from a browser (* = any)"`
+	// Default value is [] (no CORS headers: same-origin only).
+	AllowedOrigins []string `desc:"Other web origins allowed to call the API from a browser; empty = same-origin only, * = any"`
 	// AllowedMethods is a list of methods the client is allowed to use with
 	// cross-domain requests. Default value is simple methods (HEAD, GET and POST).
 	AllowedMethods []string
@@ -53,11 +58,12 @@ func NewDefaultConfig() Config {
 		LocalAddress: ":3333",
 		GinMode:      "release",
 		Cors: CorsConfig{
-			AllowedOrigins: []string{"*"},
+			AllowedOrigins: []string{},
 			AllowedHeaders: []string{"*"},
 			// Debug emits a log line per request -- noisy under crawl load.
 			Debug: false,
 		},
-		Options: []string{"*"},
+		Options:        []string{"*"},
+		TrustedProxies: []string{},
 	}
 }

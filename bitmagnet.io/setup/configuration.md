@@ -22,7 +22,9 @@ nav_order: 2
 - `log.development` (default: `false`): If you're developing you may want to enable this flag to enable more verbose output such as stack traces.
 - `log.json` (default: `false`): By default logs are output in a pretty format with colors; enable this flag if you'd prefer plain JSON.
 - `log.file_rotator.enabled` (default: `false`): If true, logs will be output to rotating log files at level `log.file_rotator.level` in the `log.file_rotator.path` directory, allowing forwarding to a logs aggregator (see [the observability guide](/guides/observability-telemetry.html)).
-- `http_server.options` (default `["*"]`): A list of enabled HTTP server components. By default all are enabled. Components include: `cors`, `pprof`, `graphql`, `import`, `prometheus`, `torznab`, `status`, `webui`.
+- `http_server.options` (default `["*"]`): A list of enabled HTTP server components. `*` enables every component except `pprof`, which must be listed explicitly (for example `["*", "pprof"]`). Components include: `cors`, `dbimport_api`, `graphql`, `health`, `import`, `ingest_status_api`, `pprof`, `prometheus`, `prowlarr_api`, `rssfeed_api`, `settings_api`, `system_api`, `torznab`, `webui`.
+- `http_server.cors.allowed_origins` (default `[]`): Other web origins allowed to call the API from a browser. Empty means same-origin only; `["*"]` restores the old allow-any behaviour.
+- `http_server.trusted_proxies` (default `[]`): Reverse proxy IPs or CIDRs whose `X-Forwarded-For` header is trusted. Empty trusts none.
 - `dht_crawler.scaling_factor` (default: `1`): A rough proxy for resource usage of the crawler; concurrency and buffer size of the various pipeline channels are multiplied by this value. In-flight UDP queries are bounded by a global limit regardless of this value, so raising it mainly adds memory and database write pressure. Raise it only on hosts with spare RAM and disk I/O.
 
 To see a full list of available configuration options using the CLI, run:

@@ -26,6 +26,10 @@ type Result struct {
 func New(p Params) Result {
 	config := p.Config.Cors
 
+	if len(config.AllowedOrigins) == 0 {
+		return Result{Option: corsOption{}}
+	}
+
 	return Result{
 		Option: corsOption{gincors.New(cors.Options{
 			AllowedOrigins:       config.AllowedOrigins,
@@ -55,6 +59,12 @@ func (corsOption) Key() string {
 }
 
 func (c corsOption) Apply(g *gin.Engine) error {
+	// rs/cors treats an empty origin list as "allow all"; we treat it as
+	// same-origin only, which simply means sending no CORS headers.
+	if c.handlerFunc == nil {
+		return nil
+	}
+
 	g.Use(c.handlerFunc)
 	return nil
 }
