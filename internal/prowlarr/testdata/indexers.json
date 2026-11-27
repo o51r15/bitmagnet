@@ -1,0 +1,1061 @@
+[
+  {
+    "id": 15,
+    "name": "LimeTorrents",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 29,
+    "implementation": "Cardigann",
+    "definitionName": "limetorrents",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://www.limetorrents.lol/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 5000,
+          "name": "TV"
+        },
+        {
+          "id": 112972,
+          "name": "TV shows"
+        },
+        {
+          "id": 2000,
+          "name": "Movies"
+        },
+        {
+          "id": 100467,
+          "name": "Movies"
+        },
+        {
+          "id": 3000,
+          "name": "Audio"
+        },
+        {
+          "id": 104627,
+          "name": "Music"
+        },
+        {
+          "id": 1000,
+          "name": "Console"
+        },
+        {
+          "id": 136409,
+          "name": "Games"
+        },
+        {
+          "id": 4000,
+          "name": "PC"
+        },
+        {
+          "id": 151062,
+          "name": "Applications"
+        },
+        {
+          "id": 8000,
+          "name": "Other"
+        },
+        {
+          "id": 127246,
+          "name": "Other"
+        },
+        {
+          "id": 146065,
+          "name": "Anime"
+        },
+        {
+          "id": 7000,
+          "name": "Books"
+        },
+        {
+          "id": 121527,
+          "name": "E-books"
+        }
+      ]
+    }
+  },
+  {
+    "id": 20,
+    "name": "The Pirate Bay",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 23,
+    "implementation": "Cardigann",
+    "definitionName": "thepiratebay",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://thepiratebay.org/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 3000,
+          "name": "Audio"
+        },
+        {
+          "id": 100100,
+          "name": "Audio"
+        },
+        {
+          "id": 100101,
+          "name": "Music"
+        },
+        {
+          "id": 100102,
+          "name": "Audio Books"
+        },
+        {
+          "id": 100103,
+          "name": "Sound Clips"
+        },
+        {
+          "id": 100104,
+          "name": "FLAC"
+        },
+        {
+          "id": 100199,
+          "name": "Audio Other"
+        },
+        {
+          "id": 2000,
+          "name": "Movies"
+        },
+        {
+          "id": 100200,
+          "name": "Video"
+        },
+        {
+          "id": 100201,
+          "name": "Movies"
+        },
+        {
+          "id": 100202,
+          "name": "Movies DVDR"
+        },
+        {
+          "id": 100203,
+          "name": "Music Videos"
+        },
+        {
+          "id": 100204,
+          "name": "Movie Clips"
+        },
+        {
+          "id": 5000,
+          "name": "TV"
+        },
+        {
+          "id": 100205,
+          "name": "TV Shows"
+        },
+        {
+          "id": 100206,
+          "name": "Handheld"
+        },
+        {
+          "id": 100207,
+          "name": "HD - Movies"
+        },
+        {
+          "id": 100208,
+          "name": "HD - TV shows"
+        },
+        {
+          "id": 100209,
+          "name": "3D"
+        },
+        {
+          "id": 100210,
+          "name": "CAM/TS"
+        },
+        {
+          "id": 100211,
+          "name": "UHD/4k - Movies"
+        },
+        {
+          "id": 100212,
+          "name": "UHD/4k - TV shows"
+        },
+        {
+          "id": 100299,
+          "name": "Video Other"
+        },
+        {
+          "id": 4000,
+          "name": "PC"
+        },
+        {
+          "id": 100300,
+          "name": "Applications"
+        },
+        {
+          "id": 100301,
+          "name": "Windows"
+        },
+        {
+          "id": 100302,
+          "name": "Mac"
+        },
+        {
+          "id": 100303,
+          "name": "UNIX"
+        },
+        {
+          "id": 100304,
+          "name": "Handheld"
+        },
+        {
+          "id": 100305,
+          "name": "IOS (iPad/iPhone)"
+        },
+        {
+          "id": 100306,
+          "name": "Android"
+        },
+        {
+          "id": 100399,
+          "name": "Other OS"
+        },
+        {
+          "id": 1000,
+          "name": "Console"
+        },
+        {
+          "id": 100400,
+          "name": "Games"
+        },
+        {
+          "id": 100401,
+          "name": "PC"
+        },
+        {
+          "id": 100402,
+          "name": "Mac"
+        },
+        {
+          "id": 100403,
+          "name": "PSx"
+        },
+        {
+          "id": 100404,
+          "name": "XBOX360"
+        },
+        {
+          "id": 100405,
+          "name": "Wii"
+        },
+        {
+          "id": 100406,
+          "name": "Handheld"
+        },
+        {
+          "id": 100407,
+          "name": "IOS (iPad/iPhone)"
+        },
+        {
+          "id": 100408,
+          "name": "Android"
+        },
+        {
+          "id": 100499,
+          "name": "Games Other"
+        },
+        {
+          "id": 6000,
+          "name": "XXX"
+        },
+        {
+          "id": 100500,
+          "name": "Porn"
+        },
+        {
+          "id": 100501,
+          "name": "Movies"
+        },
+        {
+          "id": 100502,
+          "name": "Movies DVDR"
+        },
+        {
+          "id": 100503,
+          "name": "Pictures"
+        },
+        {
+          "id": 100504,
+          "name": "Games"
+        },
+        {
+          "id": 100505,
+          "name": "HD - Movies"
+        },
+        {
+          "id": 100506,
+          "name": "Movie Clips"
+        },
+        {
+          "id": 100507,
+          "name": "UHD/4k - Movies"
+        },
+        {
+          "id": 100599,
+          "name": "Porn other"
+        },
+        {
+          "id": 8000,
+          "name": "Other"
+        },
+        {
+          "id": 100600,
+          "name": "Other"
+        },
+        {
+          "id": 7000,
+          "name": "Books"
+        },
+        {
+          "id": 100601,
+          "name": "E-books"
+        },
+        {
+          "id": 100602,
+          "name": "Comics"
+        },
+        {
+          "id": 100603,
+          "name": "Pictures"
+        },
+        {
+          "id": 100604,
+          "name": "Covers"
+        },
+        {
+          "id": 100605,
+          "name": "Physibles"
+        },
+        {
+          "id": 100699,
+          "name": "Other Other"
+        }
+      ]
+    }
+  },
+  {
+    "id": 35,
+    "name": "TorrentKitty",
+    "protocol": "torrent",
+    "enable": false,
+    "priority": 15,
+    "implementation": "Cardigann",
+    "definitionName": "torrentkitty",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://www.torrentkitty.tv/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 8000,
+          "name": "Other"
+        }
+      ]
+    }
+  },
+  {
+    "id": 37,
+    "name": "0Magnet",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 19,
+    "implementation": "Cardigann",
+    "definitionName": "0magnet",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://16mag.net/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 6000,
+          "name": "XXX"
+        }
+      ]
+    }
+  },
+  {
+    "id": 43,
+    "name": "MyPornClub",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 34,
+    "implementation": "Cardigann",
+    "definitionName": "mypornclub",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://myporn.club/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 6000,
+          "name": "XXX"
+        },
+        {
+          "id": 126537,
+          "name": "XXX"
+        }
+      ]
+    }
+  },
+  {
+    "id": 47,
+    "name": "showRSS",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 20,
+    "implementation": "Cardigann",
+    "definitionName": "showrss",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://showrss.info/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 5000,
+          "name": "TV"
+        }
+      ]
+    }
+  },
+  {
+    "id": 63,
+    "name": "Torrent Downloads",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 35,
+    "implementation": "Cardigann",
+    "definitionName": "torrentdownloads",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://www.torrentdownloads.pro/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 5000,
+          "name": "TV"
+        },
+        {
+          "id": 100008,
+          "name": "TV Shows"
+        },
+        {
+          "id": 2000,
+          "name": "Movies"
+        },
+        {
+          "id": 100004,
+          "name": "Movies"
+        },
+        {
+          "id": 3000,
+          "name": "Audio"
+        },
+        {
+          "id": 100005,
+          "name": "Music"
+        },
+        {
+          "id": 4000,
+          "name": "PC"
+        },
+        {
+          "id": 100003,
+          "name": "Games"
+        },
+        {
+          "id": 100007,
+          "name": "Software"
+        },
+        {
+          "id": 100001,
+          "name": "Anime"
+        },
+        {
+          "id": 7000,
+          "name": "Books"
+        },
+        {
+          "id": 100002,
+          "name": "Books"
+        },
+        {
+          "id": 8000,
+          "name": "Other"
+        },
+        {
+          "id": 100009,
+          "name": "Other"
+        },
+        {
+          "id": 100000,
+          "name": "Other"
+        },
+        {
+          "id": 100006,
+          "name": "Pics"
+        }
+      ]
+    }
+  },
+  {
+    "id": 66,
+    "name": "YTS",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 27,
+    "implementation": "Cardigann",
+    "definitionName": "yts",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": null
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 2000,
+          "name": "Movies"
+        },
+        {
+          "id": 100045,
+          "name": "Movies/x264/720p"
+        },
+        {
+          "id": 100044,
+          "name": "Movies/x264/1080p"
+        },
+        {
+          "id": 100046,
+          "name": "Movies/x264/2160p"
+        },
+        {
+          "id": 100047,
+          "name": "Movies/x264/3D"
+        }
+      ]
+    }
+  },
+  {
+    "id": 71,
+    "name": "EBookBay",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 18,
+    "implementation": "Cardigann",
+    "definitionName": "ebookbay",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "http://ebb.la/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 7000,
+          "name": "Books"
+        },
+        {
+          "id": 122671,
+          "name": "Action/Adventure"
+        },
+        {
+          "id": 132791,
+          "name": "Animals"
+        },
+        {
+          "id": 155246,
+          "name": "Arts"
+        },
+        {
+          "id": 3000,
+          "name": "Audio"
+        },
+        {
+          "id": 164755,
+          "name": "Audio Books"
+        },
+        {
+          "id": 137729,
+          "name": "Beauty"
+        },
+        {
+          "id": 126326,
+          "name": "Business"
+        },
+        {
+          "id": 158825,
+          "name": "Certification"
+        },
+        {
+          "id": 128513,
+          "name": "Children/Kids"
+        },
+        {
+          "id": 120408,
+          "name": "Classic/Literary"
+        },
+        {
+          "id": 155311,
+          "name": "Comics"
+        },
+        {
+          "id": 118066,
+          "name": "Computer"
+        },
+        {
+          "id": 119875,
+          "name": "Contemporary"
+        },
+        {
+          "id": 149325,
+          "name": "Cooking"
+        },
+        {
+          "id": 138836,
+          "name": "Crafts & Hobbies"
+        },
+        {
+          "id": 163658,
+          "name": "Education"
+        },
+        {
+          "id": 121132,
+          "name": "Entertainment"
+        },
+        {
+          "id": 161877,
+          "name": "Fantasy"
+        },
+        {
+          "id": 105580,
+          "name": "Gardening"
+        },
+        {
+          "id": 100823,
+          "name": "Health"
+        },
+        {
+          "id": 104055,
+          "name": "Historical Fiction"
+        },
+        {
+          "id": 152368,
+          "name": "History"
+        },
+        {
+          "id": 132975,
+          "name": "Horror"
+        },
+        {
+          "id": 165412,
+          "name": "Humorous"
+        },
+        {
+          "id": 149254,
+          "name": "Internet"
+        },
+        {
+          "id": 135277,
+          "name": "Magazine"
+        },
+        {
+          "id": 150656,
+          "name": "Marketing"
+        },
+        {
+          "id": 141641,
+          "name": "Medical"
+        },
+        {
+          "id": 118707,
+          "name": "Mystery/Suspense"
+        },
+        {
+          "id": 129695,
+          "name": "Nonfiction"
+        },
+        {
+          "id": 140730,
+          "name": "Novel"
+        },
+        {
+          "id": 127246,
+          "name": "Other"
+        },
+        {
+          "id": 105374,
+          "name": "Paranormal"
+        },
+        {
+          "id": 152633,
+          "name": "Political"
+        },
+        {
+          "id": 161627,
+          "name": "Real Estate"
+        },
+        {
+          "id": 107387,
+          "name": "Reference"
+        },
+        {
+          "id": 119888,
+          "name": "Religion"
+        },
+        {
+          "id": 149350,
+          "name": "Romance"
+        },
+        {
+          "id": 111424,
+          "name": "Sci-Fi"
+        },
+        {
+          "id": 153458,
+          "name": "Science"
+        },
+        {
+          "id": 144979,
+          "name": "Self-Help"
+        },
+        {
+          "id": 150987,
+          "name": "Society"
+        },
+        {
+          "id": 153402,
+          "name": "Software"
+        },
+        {
+          "id": 160463,
+          "name": "Sports"
+        },
+        {
+          "id": 164577,
+          "name": "Technical"
+        },
+        {
+          "id": 101965,
+          "name": "Teen/Young Adult"
+        },
+        {
+          "id": 127982,
+          "name": "Textbook"
+        },
+        {
+          "id": 157166,
+          "name": "Thriller"
+        },
+        {
+          "id": 164290,
+          "name": "Travel"
+        },
+        {
+          "id": 100295,
+          "name": "Tutorial"
+        },
+        {
+          "id": 145432,
+          "name": "Western"
+        }
+      ]
+    }
+  },
+  {
+    "id": 74,
+    "name": "EZTV",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 25,
+    "implementation": "Cardigann",
+    "definitionName": "eztv",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://eztv.re/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 5000,
+          "name": "TV"
+        }
+      ]
+    }
+  },
+  {
+    "id": 77,
+    "name": "TorrentProject2",
+    "protocol": "torrent",
+    "enable": false,
+    "priority": 42,
+    "implementation": "Cardigann",
+    "definitionName": "torrentproject2",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://torrentproject.info/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 8000,
+          "name": "Other"
+        },
+        {
+          "id": 127246,
+          "name": "Other"
+        }
+      ]
+    }
+  },
+  {
+    "id": 81,
+    "name": "XXXClub",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 11,
+    "implementation": "Cardigann",
+    "definitionName": "xxxclub",
+    "privacy": "public",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "https://xxxclub.to/"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 6000,
+          "name": "XXX"
+        },
+        {
+          "id": 100000,
+          "name": "XXX 480p/SD"
+        },
+        {
+          "id": 100001,
+          "name": "XXX 720p/HD"
+        },
+        {
+          "id": 100002,
+          "name": "XXX 1080p/FullHD"
+        },
+        {
+          "id": 100004,
+          "name": "XXX 2160p/UHD/4K"
+        },
+        {
+          "id": 100003,
+          "name": "XXX Movies/DVD/WEB"
+        },
+        {
+          "id": 100005,
+          "name": "XXX IMAGESET"
+        },
+        {
+          "id": 100006,
+          "name": "XXX VR/VirtualReality"
+        },
+        {
+          "id": 100007,
+          "name": "XXX Pack/MegaPack"
+        }
+      ]
+    }
+  },
+  {
+    "id": 123,
+    "name": "Bitmagnet (DHT)",
+    "protocol": "torrent",
+    "enable": false,
+    "priority": 10,
+    "implementation": "Torznab",
+    "definitionName": "Torznab",
+    "privacy": "private",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "http://192.0.2.10:3333/torznab"
+      },
+      {
+        "name": "apiPath",
+        "value": "/api"
+      }
+    ],
+    "capabilities": {
+      "categories": []
+    }
+  },
+  {
+    "id": 127,
+    "name": "BitMagnet (cache)",
+    "protocol": "torrent",
+    "enable": true,
+    "priority": 10,
+    "implementation": "Torznab",
+    "definitionName": "Torznab",
+    "privacy": "private",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "http://192.0.2.10:3333/torznab"
+      },
+      {
+        "name": "apiPath",
+        "value": "/api"
+      }
+    ],
+    "capabilities": {
+      "categories": [
+        {
+          "id": 2000,
+          "name": "Movies"
+        },
+        {
+          "id": 102030,
+          "name": "Movies/Movies/SD"
+        },
+        {
+          "id": 102040,
+          "name": "Movies/Movies/HD"
+        },
+        {
+          "id": 102045,
+          "name": "Movies/Movies/UHD"
+        },
+        {
+          "id": 102060,
+          "name": "Movies/Movies/3D"
+        },
+        {
+          "id": 102000,
+          "name": "Movies"
+        },
+        {
+          "id": 3000,
+          "name": "Audio"
+        },
+        {
+          "id": 103030,
+          "name": "Audio/Audio/Audiobook"
+        },
+        {
+          "id": 103000,
+          "name": "Audio"
+        },
+        {
+          "id": 4000,
+          "name": "PC"
+        },
+        {
+          "id": 104050,
+          "name": "PC/PC/Games"
+        },
+        {
+          "id": 104000,
+          "name": "PC"
+        },
+        {
+          "id": 5000,
+          "name": "TV"
+        },
+        {
+          "id": 105030,
+          "name": "TV/TV/SD"
+        },
+        {
+          "id": 105040,
+          "name": "TV/TV/HD"
+        },
+        {
+          "id": 105045,
+          "name": "TV/TV/UHD"
+        },
+        {
+          "id": 105000,
+          "name": "TV"
+        },
+        {
+          "id": 6000,
+          "name": "XXX"
+        },
+        {
+          "id": 106070,
+          "name": "XXX/XXX/Other"
+        },
+        {
+          "id": 106000,
+          "name": "XXX"
+        },
+        {
+          "id": 7000,
+          "name": "Books"
+        },
+        {
+          "id": 107020,
+          "name": "Books/Books/EBook"
+        },
+        {
+          "id": 107030,
+          "name": "Books/Books/Comics"
+        },
+        {
+          "id": 107000,
+          "name": "Books"
+        },
+        {
+          "id": 8000,
+          "name": "Other"
+        },
+        {
+          "id": 108000,
+          "name": "Other"
+        }
+      ]
+    }
+  }
+]
