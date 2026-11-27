@@ -8,14 +8,20 @@ import { provideRouter, withComponentInputBinding } from "@angular/router";
 import { provideAnimationsAsync } from "@angular/platform-browser/animations/async";
 import {
   provideHttpClient,
+  withInterceptors,
   withInterceptorsFromDi,
 } from "@angular/common/http";
+import { Router } from "@angular/router";
+import { ServerError } from "@apollo/client/errors";
+import { ErrorLink } from "@apollo/client/link/error";
 import { provideTransloco } from "@jsverse/transloco";
 import { provideCharts, withDefaultRegisterables } from "ng2-charts";
 import { provideApollo } from "apollo-angular";
 import { HttpLink } from "apollo-angular/http";
 import { InMemoryCache } from "@apollo/client";
 import { graphqlEndpoint } from "../environments/environment";
+import { AuthService } from "./auth/auth.service";
+import { authInterceptor, redirectToLogin } from "./auth/auth.interceptor";
 import { TranslocoImportLoader } from "./i18n/transloco.loader";
 import { routes } from "./app.routes";
 
@@ -24,10 +30,20 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     provideAnimationsAsync("animations"),
-    provideHttpClient(withInterceptorsFromDi()),
-    provideHttpClient(),
+    provideHttpClient(
+      withInterceptorsFromDi(),
+      withInterceptors([authInterceptor]),
+    ),
     provideApollo(() => {
       const httpLink = inject(HttpLink);
+      const router = inject(Router);
+      const auth = inject(AuthService);
+      // A 401 from /graphql means the session expired: go to the login page.
+      const authErrors = new ErrorLink(({ error }) => {
+        if (ServerError.is(error) && error.statusCode === 401) {
+          redirectToLogin(router, auth);
+        }
+      });
       return {
         // errorPolicy "none" matches graphql/apollo.d.ts (keep in sync).
         // notifyOnNetworkStatusChange: Apollo Client 4 turned it on by
@@ -40,7 +56,7 @@ export const appConfig: ApplicationConfig = {
           query: { errorPolicy: "none" },
           mutate: { errorPolicy: "none" },
         },
-        link: httpLink.create({ uri: graphqlEndpoint }),
+        link: authErrors.concat(httpLink.create({ uri: graphqlEndpoint })),
         cache: new InMemoryCache({
           typePolicies: {
             Query: {

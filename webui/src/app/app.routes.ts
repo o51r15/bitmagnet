@@ -1,6 +1,7 @@
 import { Routes } from "@angular/router";
+import { authGuard, loginPageGuard } from "./auth/auth.guard";
 
-export const routes: Routes = [
+const appRoutes: Routes = [
   {
     path: "",
     pathMatch: "full",
@@ -113,5 +114,19 @@ export const routes: Routes = [
       import("./not-found/not-found.component").then(
         (c) => c.NotFoundComponent,
       ),
+  },
+];
+
+export const routes: Routes = [
+  {
+    path: "login",
+    canActivate: [loginPageGuard],
+    loadComponent: () =>
+      import("./auth/login.component").then((c) => c.LoginComponent),
+  },
+  {
+    path: "",
+    canActivateChild: [authGuard],
+    children: appRoutes,
   },
 ];

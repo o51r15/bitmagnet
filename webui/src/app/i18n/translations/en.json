@@ -216,7 +216,8 @@
     "external_links": "External links",
     "sponsor": "Sponsor",
     "support_bitmagnet": "Support bitmagnet",
-    "translate": "Translate"
+    "translate": "Translate",
+    "log_out": "Log out"
   },
   "paginator": {
     "first_page": "First page",
@@ -393,5 +394,21 @@
   "version": {
     "bitmagnet_version": "bitmagnet version {{version}}",
     "unknown": "unknown"
+  },
+  "auth": {
+    "login": {
+      "subtitle": "Sign in to continue",
+      "username": "Username",
+      "password": "Password",
+      "show_password": "Show password",
+      "sign_in": "Sign in",
+      "signing_in": "Signing in…",
+      "forgot": "Forgot the password? Start bitmagnet with AUTH_METHOD=none, then set a new one in Settings.",
+      "error": {
+        "invalid": "Wrong username or password.",
+        "rate_limited": "Too many attempts. Wait a minute and try again.",
+        "unavailable": "Can't reach bitmagnet right now."
+      }
+    }
   }
 }

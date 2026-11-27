@@ -1,0 +1,62 @@
+<ng-container *transloco="let t">
+  <main class="login">
+    <mat-card appearance="outlined" class="login-card">
+      <mat-card-header>
+        <mat-icon mat-card-avatar svgIcon="magnet" />
+        <mat-card-title>bitmagnet</mat-card-title>
+        <mat-card-subtitle>{{ t("auth.login.subtitle") }}</mat-card-subtitle>
+      </mat-card-header>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <mat-card-content>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ t("auth.login.username") }}</mat-label>
+            <input
+              matInput
+              formControlName="username"
+              autocomplete="username"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ t("auth.login.password") }}</mat-label>
+            <input
+              matInput
+              formControlName="password"
+              autocomplete="current-password"
+              [type]="hide() ? 'password' : 'text'"
+              cdkFocusInitial
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              (click)="hide.set(!hide())"
+              [attr.aria-label]="t('auth.login.show_password')"
+            >
+              <mat-icon>{{
+                hide() ? "visibility" : "visibility_off"
+              }}</mat-icon>
+            </button>
+          </mat-form-field>
+          @if (error(); as e) {
+            <p class="error" role="alert">{{ t("auth.login.error." + e) }}</p>
+          }
+          <p class="hint">{{ t("auth.login.forgot") }}</p>
+        </mat-card-content>
+        <mat-card-actions align="end">
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="form.invalid || busy()"
+          >
+            {{ busy() ? t("auth.login.signing_in") : t("auth.login.sign_in") }}
+          </button>
+        </mat-card-actions>
+      </form>
+      @if (busy()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </mat-card>
+  </main>
+</ng-container>
