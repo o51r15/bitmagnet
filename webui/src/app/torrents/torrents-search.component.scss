@@ -1,95 +1,377 @@
-.mat-expansion-panel {
-  margin-top: 14px;
-  margin-right: 14px;
-  section {
-    margin-left: -10px;
+// Search: filter column + results (+ detail panel on wide screens).
+// Shared pieces (bm-btn, bm-input, bm-chip, bm-card...) come from styles/_ui.scss.
+
+$filters-w: 260px;
+$detail-w: 460px;
+
+:host {
+  display: block;
+}
+
+.search-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6) var(--space-8);
+  align-items: start;
+  @media (max-width: 900px) {
+    padding: var(--space-3) var(--space-3) var(--space-6);
   }
-  &.panel-content-type {
-    margin-top: 20px;
-    section {
-      margin-left: 0;
+}
+
+// ---- Filters -------------------------------------------------------------
+.filters {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2);
+}
+
+.filters-scrim {
+  display: none;
+}
+
+// Desktop: a column beside the results while open.
+@media (min-width: 1000px) {
+  .search-page.filters-open {
+    grid-template-columns: $filters-w minmax(0, 1fr);
+    .filters {
+      display: flex;
+      position: sticky;
+      top: calc(var(--topbar-h) + var(--space-4));
+      max-height: calc(100vh - var(--topbar-h) - var(--space-8));
+      overflow-y: auto;
+      scrollbar-width: thin;
     }
   }
-  ul {
-    list-style: none;
-    padding-left: 0;
-    margin: 0;
-  }
-  mat-panel-title,
-  li {
-    position: relative;
-    line-height: 40px;
-    padding-left: 40px;
-    mat-icon {
-      position: absolute;
+}
+
+// Phones and tablets: a bottom sheet over the page.
+@media (max-width: 999px) {
+  .search-page.filters-open {
+    .filters {
+      display: flex;
+      position: fixed;
+      z-index: 41;
       left: 0;
-      top: 8px;
-    }
-  }
-  li {
-    cursor: pointer;
-    mat-icon {
-      top: 6px;
-    }
-    small {
-      float: right;
-      font-size: 0.8rem;
-    }
-  }
-  mat-checkbox {
-    display: block;
-    ::ng-deep label {
-      min-width: 220px;
-    }
-    small {
-      margin-left: 10px;
-      position: absolute;
       right: 0;
+      bottom: 0;
+      max-height: 78vh;
+      overflow-y: auto;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      box-shadow: var(--shadow);
+      padding-bottom: var(--space-6);
+    }
+    .filters-scrim {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      border: 0;
+      background: rgba(0, 0, 0, 0.45);
     }
   }
 }
 
-.search-form {
-  padding-top: 20px;
-  padding-bottom: 10px;
-  position: relative;
-  clear: both;
+.filters-head {
   display: flex;
-  flex-wrap: wrap;
-  .form-field-container {
-    display: inline-flex;
-    flex-direction: column;
-    position: relative;
-    margin-left: 20px;
-    padding-bottom: 20px;
-    button {
-      top: 8px;
-    }
-    &.form-field-container-order-by {
-      padding-right: 40px;
-      button {
-        position: absolute;
-        right: 0;
-      }
-    }
-    &.form-field-container-search-query {
-      width: 300px;
-      button {
-        position: absolute;
-        right: 0;
-      }
-      ::ng-deep .mat-mdc-form-field-infix {
-        padding-right: 50px;
-      }
-    }
-  }
-  .button-container-toggle-direction {
-    margin-left: 4px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-2) var(--space-2);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-1);
+  > .bm-ico {
+    color: var(--text-dim);
   }
 }
 
-app-paginator {
-  float: right;
-  padding-top: 14px;
-  padding-bottom: 20px;
+.facet-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1) 0;
+  & + .facet-group {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.facet-head-static {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+
+.facet,
+.facet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: var(--card-hover);
+    color: var(--text);
+  }
+}
+
+.facet.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  .facet-count {
+    color: inherit;
+  }
+}
+
+.facet-head {
+  height: 36px;
+  font-weight: 500;
+  color: var(--text);
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--text-dim);
+  }
+  .chevron {
+    color: var(--text-dim);
+  }
+}
+
+.facet-count {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.facet-options {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--space-1) var(--space-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  &:hover {
+    background: var(--card-hover);
+  }
+}
+
+.option-label {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  &.on {
+    color: var(--text);
+  }
+}
+
+.option-empty {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.show-more,
+.clear-all {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: var(--space-1) var(--space-2);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// ---- Results ---------------------------------------------------------------
+.results {
+  min-width: 0;
+}
+
+.search-bar {
+  flex-wrap: nowrap;
+  margin-bottom: var(--space-3);
+  .query .clear {
+    position: absolute;
+    right: 4px;
+  }
+  .query .bm-input {
+    padding-right: 36px;
+  }
+  @media (max-width: 600px) {
+    flex-wrap: wrap;
+    .query {
+      order: -1;
+      flex: 1 1 100%;
+    }
+  }
+}
+
+.filters-toggle {
+  position: relative;
+  &.on {
+    background: var(--accent-soft);
+    border-color: transparent;
+    color: var(--accent);
+  }
+}
+
+.toggle-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.order {
+  display: flex;
+  gap: var(--space-1);
+  .bm-select {
+    width: 180px;
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.result-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 30px;
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  strong {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.chips-label {
+  margin-left: var(--space-2);
+}
+
+.filter-chip {
+  height: 26px;
+  padding: 0 6px 0 10px;
+  font-size: var(--fs-xs);
+}
+
+.bulk {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--card);
+  .bm-bulk-bar {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.table-card {
+  app-torrents-table {
+    overflow-x: auto;
+  }
+  app-state {
+    border-top: 1px solid var(--border);
+  }
+}
+
+// ---- Detail panel (wide screens) -------------------------------------------
+// Results and detail side by side. The filter column joins them only on very
+// wide screens; below that it steps aside while a torrent is open.
+.search-page.with-detail {
+  grid-template-columns: minmax(0, 1fr) $detail-w;
+  .filters {
+    display: none;
+  }
+  .filters-toggle {
+    visibility: hidden;
+  }
+  @media (min-width: 1680px) {
+    .filters-toggle {
+      visibility: visible;
+    }
+    &.filters-open {
+      grid-template-columns: $filters-w minmax(0, 1fr) $detail-w;
+      .filters {
+        display: flex;
+      }
+    }
+  }
+}
+
+.detail-panel {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--space-4));
+  max-height: calc(100vh - var(--topbar-h) - var(--space-8));
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-body {
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  scrollbar-width: thin;
 }

@@ -8,49 +8,6 @@
 // ==========================================================================
 
 .bm {
-  // Search: filter drawer (torrents-search).
-  .drawer-scroll-wrapper {
-    background-color: var(--surface);
-  }
-  .drawer-content {
-    @media (pointer: fine) {
-      &::-webkit-scrollbar-thumb {
-        background-color: var(--border-strong);
-      }
-    }
-  }
-  .panel-content-type li {
-    &.active {
-      color: var(--accent);
-    }
-    &:hover:not(.active) {
-      color: var(--text);
-    }
-  }
-  .filtered {
-    .mat-mdc-checkbox-checked .mat-internal-form-field {
-      color: var(--accent);
-    }
-    .mat-mdc-checkbox:hover:not(.mat-mdc-checkbox-checked)
-      .mat-internal-form-field {
-      color: var(--text);
-    }
-  }
-  .unfiltered {
-    --mat-checkbox-selected-icon-color: var(--text-dim);
-    .mat-mdc-checkbox:hover .mat-internal-form-field {
-      color: var(--text);
-    }
-  }
-
-  // Search: results table (torrents-table).
-  .table-torrents .mat-column-magnet .mat-icon {
-    fill: var(--accent);
-  }
-  tbody tr:not(.expanded-detail-row):hover {
-    background-color: var(--card-hover);
-  }
-
   // Queues: selected range buttons (queue-visualize).
   app-queue-visualize button.selected {
     background-color: var(--accent-soft);

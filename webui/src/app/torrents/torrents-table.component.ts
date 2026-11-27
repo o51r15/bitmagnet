@@ -59,6 +59,8 @@ export class TorrentsTableComponent implements OnInit {
   @Input() controller: TorrentsSearchController;
   @Input() multiSelection: SelectionModel<string>;
   @Input() displayedColumns: readonly Column[] = allColumns;
+  /** Show the selected torrent's detail under its row (off when a side panel shows it). */
+  @Input() inlineDetail = true;
 
   @Output() updated = new EventEmitter<string>();
 
@@ -95,6 +97,14 @@ export class TorrentsTableComponent implements OnInit {
               tab: ctrl.selectedTorrent?.tab,
             },
     }));
+  }
+
+  /** Seeder count colour: plenty, few, none (or unknown). */
+  seedTone(seeders: number | null | undefined): "ok" | "warn" | "none" {
+    if (!seeders) {
+      return "none";
+    }
+    return seeders >= 5 ? "ok" : "warn";
   }
 
   /**

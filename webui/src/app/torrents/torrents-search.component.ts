@@ -1,13 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   inject,
   OnDestroy,
   OnInit,
+  signal,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Params, Router } from "@angular/router";
 import {
   BehaviorSubject,
+  combineLatest,
   combineLatestWith,
   Observable,
   Subscription,
@@ -26,7 +30,9 @@ import { intParam, stringListParam, stringParam } from "../util/query-string";
 import { AppModule } from "../app.module";
 import { DocumentTitleComponent } from "../layout/document-title.component";
 import { IntEstimatePipe } from "../pipes/int-estimate.pipe";
+import { StateComponent } from "../ui";
 import { TorrentsBulkActionsComponent } from "./torrents-bulk-actions.component";
+import { TorrentContentComponent } from "./torrent-content.component";
 import { contentTypeList, contentTypeMap } from "./content-types";
 import {
   allColumns,
@@ -65,6 +71,8 @@ import {
     PaginatorComponent,
     TorrentsBulkActionsComponent,
     TorrentsTableComponent,
+    TorrentContentComponent,
+    StateComponent,
     IntEstimatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,8 +110,26 @@ export class TorrentsSearchComponent implements OnInit, OnDestroy {
     generated.TorrentContent[]
   >([]);
   selectedItems$ = this.selectedItemsSubject.asObservable();
+  selectedCount = toSignal(this.selectedItems$.pipe(map((l) => l.length)), {
+    initialValue: 0,
+  });
+
+  /** Filter column (desktop) / sheet (phone). Open by default on wide screens. */
+  filtersOpen = signal(mediaMatches("(min-width: 1000px)"));
+  /** Wide screens show the torrent detail in a side panel, not inline. */
+  sidePanel = signal(mediaMatches("(min-width: 1280px)"));
+  /** Facets show this many options until "Show more". */
+  facetLimit = 8;
+  expandedFacets = signal<ReadonlySet<string>>(new Set());
+  /** How long the last search took, for the result line. */
+  elapsedMs = signal<number | null>(null);
+
+  selectedItem$: Observable<generated.TorrentContent | null>;
 
   private subscriptions = Array<Subscription>();
+  private wideQuery = matchMediaOrNull("(min-width: 1280px)");
+  private onWideChange = (e: MediaQueryListEvent) =>
+    this.sidePanel.set(e.matches);
 
   constructor() {
     this.controller = new TorrentsSearchController(this.controls);
@@ -155,6 +181,26 @@ export class TorrentsSearchComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.selectedItem$ = combineLatest([
+      this.controller.selection$,
+      this.dataSource.items$,
+    ]).pipe(
+      map(([sel, items]) =>
+        sel ? (items.find((i) => i.infoHash === sel.infoHash) ?? null) : null,
+      ),
+    );
+    this.wideQuery?.addEventListener("change", this.onWideChange);
+    let started: number | null = null;
+    this.subscriptions.push(
+      this.dataSource.loading$.subscribe((loading) => {
+        if (loading) {
+          started = performance.now();
+        } else if (started !== null) {
+          this.elapsedMs.set(Math.round(performance.now() - started));
+          started = null;
+        }
+      }),
+    );
     this.subscriptions.push(
       this.route.queryParams.subscribe((params) => {
         this.queryString.setValue(stringParam(params, "query") ?? null);
@@ -179,7 +225,98 @@ export class TorrentsSearchComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.subscriptions.forEach((subscription) => subscription.unsubscribe());
     this.subscriptions = new Array<Subscription>();
+    this.wideQuery?.removeEventListener("change", this.onWideChange);
   }
+
+  toggleFacetExpanded(key: string): void {
+    this.expandedFacets.update((s) => {
+      const n = new Set(s);
+      if (n.has(key)) {
+        n.delete(key);
+      } else {
+        n.add(key);
+      }
+      return n;
+    });
+  }
+
+  /** Number of active filters (content type plus facet values), for the toggle badge. */
+  activeFilterCount(): number {
+    const c = this.controls;
+    let n = c.contentType !== null ? 1 : 0;
+    for (const f of facets) {
+      n += f.extractInput(c.facets).filter?.length ?? 0;
+    }
+    return n;
+  }
+
+  /** Removable chips for every active filter. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  activeChips(list: FacetInfo<any, any>[] | null): FilterChip[] {
+    const chips: FilterChip[] = [];
+    const ct = this.controls.contentType;
+    if (ct !== null) {
+      chips.push({
+        id: "content_type",
+        label: this.transloco.translate("content_types.plural." + ct),
+        remove: () => this.controller.selectContentType(null),
+      });
+    }
+    for (const f of list ?? []) {
+      for (const value of (f.filter as string[] | undefined) ?? []) {
+        const agg = f.aggregations.find((a) => a.value === value);
+        chips.push({
+          id: `${f.key}:${value}`,
+          label: `${this.transloco.translate("facets." + f.key)}: ${agg?.label ?? value}`,
+          remove: () => this.controller.deactivateFilter(f, value),
+        });
+      }
+    }
+    return chips;
+  }
+
+  /** Remove the content type and every facet filter in one step. */
+  clearFilters(): void {
+    this.controller.update((ctrl) => ({
+      ...ctrl,
+      page: 1,
+      contentType: null,
+      facets: facets.reduce<TorrentSearchControls["facets"]>(
+        (acc, f) =>
+          f.patchInput(acc, { ...f.extractInput(acc), filter: undefined }),
+        ctrl.facets,
+      ),
+    }));
+  }
+
+  closeDetail(): void {
+    this.controller.update((ctrl) => ({ ...ctrl, selectedTorrent: undefined }));
+  }
+
+  @HostListener("document:keydown.escape")
+  onEscape(): void {
+    if (this.sidePanel() && this.controls.selectedTorrent) {
+      this.closeDetail();
+    } else if (this.filtersOpen() && !mediaMatches("(min-width: 1000px)")) {
+      this.filtersOpen.set(false);
+    }
+  }
+}
+
+interface FilterChip {
+  id: string;
+  label: string;
+  remove: () => void;
+}
+
+function matchMediaOrNull(q: string): MediaQueryList | null {
+  return typeof window !== "undefined" && window.matchMedia
+    ? window.matchMedia(q)
+    : null;
+}
+
+function mediaMatches(q: string): boolean {
+  return matchMediaOrNull(q)?.matches ?? true;
 }
 
 const defaultLimit = 20;

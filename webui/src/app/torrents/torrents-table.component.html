@@ -90,17 +90,33 @@
         >
       </th>
       <td mat-cell *matCellDef="let i">
-        {{ item(i).seeders ?? "?" }} /
-        {{ item(i).leechers ?? "?" }}
+        <span class="seed seed-{{ seedTone(item(i).seeders) }}">{{
+          item(i).seeders ?? "?"
+        }}</span>
+        <span class="leech"> / {{ item(i).leechers ?? "?" }}</span>
       </td>
     </ng-container>
 
     <ng-container matColumnDef="magnet">
-      <th mat-header-cell *matHeaderCellDef style="text-align: center">
+      <th mat-header-cell *matHeaderCellDef>
         {{ t("torrents.magnet") }}
       </th>
       <td mat-cell *matCellDef="let i">
-        <a href="{{ item(i).torrent.magnetUri }}"
+        <button
+          type="button"
+          class="icon-btn"
+          [cdkCopyToClipboard]="item(i).torrent.magnetUri"
+          [matTooltip]="t('torrents.copy_magnet')"
+          [attr.aria-label]="t('torrents.copy_magnet')"
+          (click)="$event.stopPropagation()"
+        >
+          <mat-icon>content_copy</mat-icon>
+        </button>
+        <a
+          class="icon-btn"
+          href="{{ item(i).torrent.magnetUri }}"
+          [matTooltip]="t('torrents.open_magnet')"
+          [attr.aria-label]="t('torrents.open_magnet')"
           ><mat-icon svgIcon="magnet"></mat-icon
         ></a>
       </td>
@@ -139,16 +155,17 @@
     <tr
       mat-row
       *matRowDef="let i; columns: displayedColumns"
-      [class]="
-        'summary-row ' + (controller.selection$ | async)?.infoHash == i.infoHash
-          ? 'expanded'
-          : 'collapsed'
+      class="summary-row"
+      [class.expanded]="(controller.selection$ | async)?.infoHash == i.infoHash"
+      [class.selected-row]="
+        !inlineDetail && (controller.selection$ | async)?.infoHash == i.infoHash
       "
     ></tr>
     <tr
       mat-row
       *matRowDef="let _; columns: ['expandedDetail']"
       class="expanded-detail-row"
+      [class.hidden]="!inlineDetail"
     ></tr>
   </table>
 </ng-container>
