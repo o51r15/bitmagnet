@@ -71,7 +71,7 @@ func New() fx.Option {
 		queuefx.New(),
 		storageguardfx.New(),
 		settingsfx.New(),
-		fx.Provide(system.New),
+		system.Module(),
 		telemetryfx.New(),
 		tmdbfx.New(),
 		tpdbfx.New(),

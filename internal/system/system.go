@@ -5,6 +5,7 @@ package system
 import (
 	"net/http"
 	"os"
+	"sync"
 	"syscall"
 	"time"
 
@@ -19,22 +20,57 @@ import (
 
 type Params struct {
 	fx.In
-	Workers  worker.Registry
 	Resolved config.ResolvedConfig
 	Logger   *zap.SugaredLogger
 }
 
 type Result struct {
 	fx.Out
-	Option httpserver.Option `group:"http_server_options"`
+	Option   httpserver.Option `group:"http_server_options"`
+	Registry *RegistryRef
+}
+
+// RegistryRef is filled in after construction: the worker registry depends on
+// the HTTP server, which depends on these routes.
+type RegistryRef struct {
+	mu  sync.RWMutex
+	reg worker.Registry
+}
+
+func (r *RegistryRef) set(reg worker.Registry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.reg = reg
+}
+
+func (r *RegistryRef) workers() []worker.Worker {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if r.reg == nil {
+		return nil
+	}
+
+	return r.reg.Workers()
+}
+
+// Module provides the routes and wires the worker registry in afterwards.
+func Module() fx.Option {
+	return fx.Options(
+		fx.Provide(New),
+		fx.Invoke(func(ref *RegistryRef, reg worker.Registry) { ref.set(reg) }),
+	)
 }
 
 func New(p Params) Result {
-	return Result{Option: builder{p: p, startedAt: time.Now(), signal: signalSelf}}
+	ref := &RegistryRef{}
+
+	return Result{Option: builder{p: p, ref: ref, startedAt: time.Now(), signal: signalSelf}, Registry: ref}
 }
 
 type builder struct {
 	p         Params
+	ref       *RegistryRef
 	startedAt time.Time
 	signal    func() error
 }
@@ -62,7 +98,7 @@ func (b builder) Apply(e *gin.Engine) error {
 
 	g.GET("/info", func(c *gin.Context) {
 		out := info{Version: version.GitTag, StartedAt: b.startedAt, WorkersSource: workersSource(b.p.Resolved)}
-		for _, w := range b.p.Workers.Workers() {
+		for _, w := range b.ref.workers() {
 			out.Workers = append(out.Workers, workerInfo{Key: w.Key(), Enabled: w.Enabled(), Started: w.Started()})
 		}
 		c.JSON(http.StatusOK, out)
