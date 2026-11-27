@@ -28,6 +28,11 @@
           >restart_alt</mat-icon
         >
       }
+      @if (f.live) {
+        <span class="live-badge" [matTooltip]="t('settings.live_hint')">
+          <mat-icon inline>bolt</mat-icon>{{ t("settings.live") }}
+        </span>
+      }
       <span class="spacer"></span>
       @if (f.source === "database" && !f.locked) {
         <button

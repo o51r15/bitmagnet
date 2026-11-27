@@ -6,6 +6,16 @@
       [subtitle]="t('system.subtitle')"
     />
 
+    @if (info()?.updateAvailable) {
+      <div class="bm-alert update" role="status">
+        <span class="bm-ico">system_update</span>
+        <div>
+          <strong>{{ t("system.update.title") }}</strong>
+          <div>{{ t("system.update.body") }}</div>
+        </div>
+      </div>
+    }
+
     <div class="grid">
       <section class="panel">
         <h3>{{ t("system.about") }}</h3>
@@ -14,6 +24,11 @@
             <dt>{{ t("system.version") }}</dt>
             <dd>
               <code>{{ i.version || t("version.unknown") }}</code>
+              @if (i.revision) {
+                <code class="muted small revision" [matTooltip]="i.revision">{{
+                  i.revision.slice(0, 7)
+                }}</code>
+              }
             </dd>
             <dt>{{ t("system.running_since") }}</dt>
             <dd [matTooltip]="(i.startedAt | date: 'medium') ?? ''">
@@ -112,6 +127,8 @@
         }
       </section>
     </div>
+
+    <app-system-logs />
 
     <router-outlet />
   </div>

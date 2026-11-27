@@ -31,7 +31,7 @@ export const settingsSections: SettingsSection[] = [
   {
     key: "general",
     icon: "tune",
-    prefixes: ["log.", "workers.", "processor."],
+    prefixes: ["log.", "workers.", "processor.", "system."],
   },
   {
     key: "connections",

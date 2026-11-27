@@ -24,7 +24,11 @@ type Result struct {
 	Worker      worker.Worker `group:"workers"`
 	PollNowFn   PollNowFunc   `name:"rssfeed_poll_now"`
 	ListFeedsFn ListFeedsFunc `name:"rssfeed_list_feeds"`
+	SetConfigFn SetConfigFunc `name:"rssfeed_set_config"`
 }
+
+// SetConfigFunc applies a new RSS configuration without a restart.
+type SetConfigFunc func(Config)
 
 func New(p Params) Result {
 	pl := newPoller(p.Config, p.DB, p.Importer, p.Logger.Named("rssfeed"))
@@ -34,21 +38,8 @@ func New(p Params) Result {
 			"rssfeed_poller",
 			fx.Hook{
 				OnStart: func(ctx context.Context) error {
-					if len(p.Config.Feeds) == 0 {
-						p.Logger.Named("rssfeed").Info("rssfeed: no feeds configured, poller disabled")
-						return nil
-					}
-					hasEnabled := false
-					for _, f := range p.Config.Feeds {
-						if f.Enabled {
-							hasEnabled = true
-							break
-						}
-					}
-					if !hasEnabled {
-						p.Logger.Named("rssfeed").Info("rssfeed: no enabled feeds, poller disabled")
-						return nil
-					}
+					// Always start: feeds added or enabled later in Settings
+					// begin polling without a restart.
 					go pl.start(ctx)
 					return nil
 				},
@@ -58,6 +49,7 @@ func New(p Params) Result {
 					default:
 						close(pl.stopped)
 					}
+					pl.stop()
 					return nil
 				},
 			},
@@ -69,5 +61,6 @@ func New(p Params) Result {
 			}
 		},
 		ListFeedsFn: pl.listFeeds,
+		SetConfigFn: pl.SetConfig,
 	}
 }

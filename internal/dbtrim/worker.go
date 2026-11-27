@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
@@ -14,16 +15,46 @@ import (
 const defaultTrimInterval = 24 * time.Hour
 
 type trimWorker struct {
+	// config is the configuration at startup; live replaces it when trim
+	// settings are saved (read through current()).
 	config  Config
+	live    atomic.Pointer[Config]
+	kick    chan struct{}
 	db      lazy.Lazy[*gorm.DB]
 	logger  *zap.SugaredLogger
 	stopped chan struct{}
 }
 
-func (w *trimWorker) start(ctx context.Context) {
-	w.logger.Info("db_trim: worker started")
+// current returns the configuration in effect for the next run.
+func (w *trimWorker) current() Config {
+	if c := w.live.Load(); c != nil {
+		return *c
+	}
 
-	// Run once immediately on start, then on interval.
+	return w.config
+}
+
+// SetConfig applies new trim settings without a restart. They take effect at
+// the next run; switching trimming on runs it promptly.
+func (w *trimWorker) SetConfig(cfg Config) {
+	wasEnabled := w.current().Enabled
+	w.live.Store(&cfg)
+
+	if cfg.Enabled && !wasEnabled && w.kick != nil {
+		select {
+		case w.kick <- struct{}{}:
+		default:
+		}
+	}
+
+	w.logger.Infow("db_trim: settings applied", "enabled", cfg.Enabled, "dry_run", w.dryRun(), "rules", len(cfg.Sources))
+}
+
+func (w *trimWorker) start(ctx context.Context) {
+	w.logger.Infow("db_trim: worker started", "enabled", w.current().Enabled)
+
+	// Run once immediately on start, then on interval. While trimming is
+	// disabled the loop idles, so enabling it in Settings needs no restart.
 	w.runTrim(ctx)
 
 	ticker := time.NewTicker(defaultTrimInterval)
@@ -35,6 +66,8 @@ func (w *trimWorker) start(ctx context.Context) {
 			return
 		case <-w.stopped:
 			return
+		case <-w.kick:
+			w.runTrim(ctx)
 		case <-ticker.C:
 			w.runTrim(ctx)
 		}
@@ -42,6 +75,10 @@ func (w *trimWorker) start(ctx context.Context) {
 }
 
 func (w *trimWorker) runTrim(ctx context.Context) {
+	if !w.current().Enabled {
+		return
+	}
+
 	db, err := w.db.Get()
 	if err != nil {
 		w.logger.Errorw("db_trim: failed to get database connection", "error", err)
@@ -97,17 +134,19 @@ func (w *trimWorker) runTrim(ctx context.Context) {
 
 // dryRun is true when dry_run is set or live_after has not been reached.
 func (w *trimWorker) dryRun() bool {
-	if w.config.DryRun {
+	cfg := w.current()
+
+	if cfg.DryRun {
 		return true
 	}
 
-	if w.config.LiveAfter == "" {
+	if cfg.LiveAfter == "" {
 		return false
 	}
 
-	t, err := time.Parse(time.RFC3339, w.config.LiveAfter)
+	t, err := time.Parse(time.RFC3339, cfg.LiveAfter)
 	if err != nil {
-		w.logger.Warnw("db_trim: live_after is not an RFC 3339 time; treating runs as dry", "value", w.config.LiveAfter)
+		w.logger.Warnw("db_trim: live_after is not an RFC 3339 time; treating runs as dry", "value", cfg.LiveAfter)
 		return true
 	}
 
@@ -118,7 +157,7 @@ func (w *trimWorker) dryRun() bool {
 // falling back to "default" if no explicit entry exists.
 func (w *trimWorker) configForSource(source string) SourceTrimConfig {
 	var defaultCfg *SourceTrimConfig
-	for _, cfg := range w.config.Sources {
+	for _, cfg := range w.current().Sources {
 		if cfg.Source == source {
 			return cfg
 		}
@@ -170,10 +209,12 @@ func (w *trimWorker) trimSource(
 	// protected source (Prowlarr or imported). Evaluated server-side via a
 	// NOT EXISTS anti-join so hash sets are never pulled into memory.
 	var protectPatterns []string
-	if w.config.ProtectProwlarrSources {
+
+	current := w.current()
+	if current.ProtectProwlarrSources {
 		protectPatterns = append(protectPatterns, "prowlarr%")
 	}
-	if w.config.ProtectImportedSources {
+	if current.ProtectImportedSources {
 		protectPatterns = append(protectPatterns, "import-%")
 	}
 	if len(protectPatterns) > 0 {

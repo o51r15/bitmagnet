@@ -163,6 +163,14 @@ type ResolvedNode struct {
 	UI string
 	// Enum lists the allowed values from the `enum` tag (comma separated).
 	Enum []string
+	// Reload is the `reload` tag: "live" for settings that apply without a
+	// restart (their package watches them); "" means restart to apply.
+	Reload string
+}
+
+// Live reports whether a saved change applies without a restart.
+func (r ResolvedNode) Live() bool {
+	return r.Reload == "live"
 }
 
 // Visible reports whether the settings UI should show this leaf.
@@ -271,6 +279,7 @@ func resolveStructNode(
 				Secret:       field.Tag.Get("secret") == "true",
 				UI:           field.Tag.Get("ui"),
 				Enum:         splitEnum(field.Tag.Get("enum")),
+				Reload:       field.Tag.Get("reload"),
 			}
 		}
 	}

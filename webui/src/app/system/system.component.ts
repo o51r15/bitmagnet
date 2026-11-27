@@ -16,6 +16,7 @@ import { DocumentTitleComponent } from "../layout/document-title.component";
 import { FilesizePipe } from "../pipes/filesize.pipe";
 import { TimeAgoPipe } from "../pipes/time-ago.pipe";
 import { UI } from "../ui";
+import { SystemLogsComponent } from "./system-logs.component";
 import { SystemInfo, SystemService } from "./system.service";
 
 const pollMs = 15_000;
@@ -29,6 +30,7 @@ const pollMs = 15_000;
     DocumentTitleComponent,
     FilesizePipe,
     TimeAgoPipe,
+    SystemLogsComponent,
   ],
   templateUrl: "./system.component.html",
   styleUrl: "./system.component.scss",

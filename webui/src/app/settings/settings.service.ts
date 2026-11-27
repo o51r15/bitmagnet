@@ -19,6 +19,8 @@ export interface SettingField {
   locked: boolean;
   envVar: string;
   restartPending?: boolean;
+  /** Applies as soon as it is saved (no restart). */
+  live?: boolean;
 }
 
 export interface SettingsTree {

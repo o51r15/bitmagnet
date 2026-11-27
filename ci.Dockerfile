@@ -44,6 +44,7 @@ export GOARCH=$TARGETARCH; \
 echo $GOARCH $GOOS $GOARM$GOAMD64; \
 go build -ldflags "-s -w \
   -X github.com/bitmagnet-io/bitmagnet/internal/version.GitTag=${VERSION} \
+  -X github.com/bitmagnet-io/bitmagnet/internal/version.Revision=${REVISION} \
   -X github.com/bitmagnet-io/bitmagnet/internal/version.BuildTime=${BUILDTIME}" \
   -o /build/bitmagnet main.go
 

@@ -17,7 +17,7 @@ type Config struct {
 	// MaxDatabaseSize stops new DHT torrents once the database reaches this
 	// size, e.g. "200GB". "0" or empty disables the guard. Seed updates,
 	// Prowlarr, RSS and imports are not affected.
-	MaxDatabaseSize string `desc:"Pause new DHT torrents once the database reaches this size, e.g. 200GB (0 = off)"`
+	MaxDatabaseSize string `desc:"Pause new DHT torrents once the database reaches this size, e.g. 200GB (0 = off)" reload:"live"`
 }
 
 func NewDefaultConfig() Config {
@@ -35,7 +35,8 @@ type SizeFunc func(ctx context.Context) (uint64, error)
 // Guard caches the database size and whether it exceeds the limit. Its
 // monitor starts on first use, so commands that never ingest never query.
 type Guard struct {
-	limit    uint64
+	// limit in bytes; 0 = off. Changes live when the setting is saved.
+	limit    atomic.Uint64
 	sizeFn   SizeFunc
 	logger   *zap.SugaredLogger
 	interval time.Duration
@@ -71,14 +72,41 @@ func New(cfg Config, sizeFn SizeFunc, logger *zap.SugaredLogger) *Guard {
 			"value", cfg.MaxDatabaseSize, "error", err)
 	}
 
-	g.limit = limit
+	g.limit.Store(limit)
 
 	return g
 }
 
-func (g *Guard) Enabled() bool { return g.limit > 0 }
+// SetConfig applies a new size limit without a restart. An invalid value
+// keeps the current limit and is logged.
+func (g *Guard) SetConfig(cfg Config) {
+	limit, err := ParseLimit(cfg.MaxDatabaseSize)
+	if err != nil {
+		g.logger.Errorw("storage_guard.max_database_size is not a valid size; keeping the current limit",
+			"value", cfg.MaxDatabaseSize, "error", err)
 
-func (g *Guard) Limit() uint64 { return g.limit }
+		return
+	}
+
+	g.limit.Store(limit)
+	g.warned.Store(false)
+
+	if limit == 0 {
+		if g.exceeded.Swap(false) {
+			g.logger.Warnw("storage guard: turned off; DHT ingestion resumed")
+		}
+
+		return
+	}
+
+	g.start()
+
+	go g.measure(context.Background())
+}
+
+func (g *Guard) Enabled() bool { return g.limit.Load() > 0 }
+
+func (g *Guard) Limit() uint64 { return g.limit.Load() }
 
 // Size returns the last measured size and whether a measurement exists.
 func (g *Guard) Size() (uint64, bool) {
@@ -136,7 +164,11 @@ func (g *Guard) start() {
 	g.once.Do(func() {
 		go func() {
 			for {
-				g.measure(context.Background())
+				// The limit can be switched off and on again at runtime.
+				if g.Enabled() {
+					g.measure(context.Background())
+				}
+
 				time.Sleep(g.interval)
 			}
 		}()
@@ -164,20 +196,25 @@ func (g *Guard) measure(ctx context.Context) {
 	g.size.Store(size)
 	g.measured.Store(true)
 
-	over := size >= g.limit
+	limit := g.limit.Load()
+	if limit == 0 {
+		return
+	}
+
+	over := size >= limit
 	if was := g.exceeded.Swap(over); was != over {
 		if over {
 			g.logger.Warnw("storage guard: database reached its size limit; new DHT torrents are paused",
-				"size", humanize.IBytes(size), "limit", humanize.IBytes(g.limit))
+				"size", humanize.IBytes(size), "limit", humanize.IBytes(limit))
 		} else {
 			g.logger.Warnw("storage guard: database is below its size limit again; DHT ingestion resumed",
-				"size", humanize.IBytes(size), "limit", humanize.IBytes(g.limit))
+				"size", humanize.IBytes(size), "limit", humanize.IBytes(limit))
 		}
 	}
 
-	near := float64(size) >= warnFraction*float64(g.limit)
+	near := float64(size) >= warnFraction*float64(limit)
 	if g.warned.Swap(near) != near && near && !over {
 		g.logger.Warnw("storage guard: database is above 90% of its size limit",
-			"size", humanize.IBytes(size), "limit", humanize.IBytes(g.limit))
+			"size", humanize.IBytes(size), "limit", humanize.IBytes(limit))
 	}
 }

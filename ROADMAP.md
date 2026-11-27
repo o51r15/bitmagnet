@@ -871,3 +871,23 @@ to DHT torrents that go through the full classifier pipeline.
 6. Ensure OMDb enrichment (which runs after TMDB in the classifier) also fires for
    Prowlarr-sourced content
 
+---
+
+## Modernization (2026) — settings, setup and UI
+
+Goal: everything a novice needs is done in the web UI, with stability first. Each phase was built and
+checked on a separate staging stack before moving on.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Safety net: tests against a real Postgres, CI gate | Done |
+| 1 | Toolchain (Go 1.27, Angular 21) and zero-config boot | Done |
+| 2 | Settings stored in the database and edited in the UI; restart button | Done |
+| 3 | Optional login and API key; safer HTTP defaults | Done |
+| 4 | First-run setup wizard; add bitmagnet to Prowlarr from the UI | Done |
+| 5 | Redesigned web UI: one design system, dark/light, phone layouts | Done |
+| 6 | Live settings (RSS, log level, size limit, trim), log viewer, log redaction, update notice | Done |
+
+Still open: per-job retry/delete in the queue view and an affected-job count in the purge dialog
+(both need new API), the search detail panel below 1280 px, and DHT settings that apply without a
+restart.

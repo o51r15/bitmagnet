@@ -19,6 +19,10 @@ type Result struct {
 	Logger  *zap.Logger
 	Sugar   *zap.SugaredLogger
 	AppHook fx.Hook `group:"app_hooks"`
+	// Level is the console level; changing it takes effect immediately.
+	Level zap.AtomicLevel
+	// Ring holds the most recent entries for the System page.
+	Ring *Ring
 }
 
 func New(params Params) Result {
@@ -41,22 +45,22 @@ func New(params Params) Result {
 		opts = append(opts, zap.Development())
 	}
 
-	core := zapcore.NewCore(
-		encoder,
-		writeSyncer,
-		levelToZapLevel(params.Config.Level),
-	)
+	level := zap.NewAtomicLevelAt(levelToZapLevel(params.Config.Level))
+	ring := NewRing(RingSize)
+
+	cores := []zapcore.Core{
+		zapcore.NewCore(encoder, writeSyncer, level),
+		// The System page shows what the console shows, at the same level.
+		newRingCore(ring, level),
+	}
 
 	if params.Config.FileRotator.Enabled {
 		fWriteSyncer := newFileRotator(params.Config.FileRotator)
-		core = zapcore.NewTee(
-			core,
-			zapcore.NewCore(
-				zapcore.NewJSONEncoder(jsonEncoderConfig),
-				fWriteSyncer,
-				levelToZapLevel(params.Config.FileRotator.Level),
-			),
-		)
+		cores = append(cores, zapcore.NewCore(
+			zapcore.NewJSONEncoder(jsonEncoderConfig),
+			fWriteSyncer,
+			levelToZapLevel(params.Config.FileRotator.Level),
+		))
 		appHook = fx.Hook{
 			OnStop: func(context.Context) error {
 				return fWriteSyncer.Close()
@@ -64,11 +68,19 @@ func New(params Params) Result {
 		}
 	}
 
-	l := zap.New(core, opts...)
+	// Credentials in feed URLs never reach any log output.
+	l := zap.New(newRedactCore(zapcore.NewTee(cores...)), opts...)
 
 	return Result{
 		Logger:  l,
 		Sugar:   l.Sugar(),
 		AppHook: appHook,
+		Level:   level,
+		Ring:    ring,
 	}
+}
+
+// SetLevel changes the console level, e.g. after the setting is saved.
+func SetLevel(level zap.AtomicLevel, name string) {
+	level.SetLevel(levelToZapLevel(name))
 }

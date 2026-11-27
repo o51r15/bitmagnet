@@ -12,6 +12,7 @@ import (
 
 	"github.com/bitmagnet-io/bitmagnet/internal/importer"
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
+	"github.com/bitmagnet-io/bitmagnet/internal/loops"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
@@ -37,7 +38,16 @@ type FeedStatus struct {
 }
 
 type poller struct {
-	config      Config
+	// configMu guards config, which changes live when feeds are edited.
+	configMu sync.RWMutex
+	config   Config
+
+	// feeds runs one poll loop per enabled feed; runCtx is set by start.
+	feeds  *loops.Set[string, FeedConfig]
+	runMu  sync.Mutex
+	runCtx context.Context
+	cancel context.CancelFunc
+
 	httpClient  *http.Client
 	db          lazy.Lazy[*gorm.DB]
 	imp         lazy.Lazy[importer.Importer]
@@ -57,7 +67,7 @@ func newPoller(config Config, db lazy.Lazy[*gorm.DB], imp lazy.Lazy[importer.Imp
 			return dialer.DialContext(ctx, "tcp4", addr)
 		},
 	}
-	return &poller{
+	p := &poller{
 		config:      config,
 		httpClient:  &http.Client{Timeout: 60 * time.Second, Transport: transport},
 		db:          db,
@@ -67,14 +77,57 @@ func newPoller(config Config, db lazy.Lazy[*gorm.DB], imp lazy.Lazy[importer.Imp
 		stopped:     make(chan struct{}),
 		inflight:    make(map[string]bool),
 	}
+	p.feeds = loops.New(p.runFeedLoop, func(a, b FeedConfig) bool { return a == b })
+
+	return p
+}
+
+// currentConfig returns the configuration in effect.
+func (p *poller) currentConfig() Config {
+	p.configMu.RLock()
+	defer p.configMu.RUnlock()
+
+	return p.config
+}
+
+// SetConfig applies a new feed list without a restart: new feeds start,
+// removed or disabled ones stop, changed ones restart.
+func (p *poller) SetConfig(cfg Config) {
+	p.configMu.Lock()
+	p.config = cfg
+	p.configMu.Unlock()
+
+	p.runMu.Lock()
+	ctx := p.runCtx
+	p.runMu.Unlock()
+
+	if ctx != nil {
+		p.feeds.Apply(ctx, desiredFeeds(cfg))
+		p.logger.Infow("rssfeed: feed list applied", "enabled_feeds", p.feeds.Len())
+	}
+}
+
+// desiredFeeds is the set of feeds that should be polled.
+func desiredFeeds(cfg Config) map[string]FeedConfig {
+	out := map[string]FeedConfig{}
+
+	for _, feed := range cfg.Feeds {
+		if feed.Enabled && feed.URL != "" {
+			out[feed.Name] = feed
+		}
+	}
+
+	return out
 }
 
 // listFeeds returns the configured feeds with their last-polled high-water
 // mark from the DB. Used by the UI so configured feeds appear immediately,
 // even before any torrents have been imported.
 func (p *poller) listFeeds() []FeedStatus {
-	statuses := make([]FeedStatus, 0, len(p.config.Feeds))
-	for _, feed := range p.config.Feeds {
+	cfg := p.currentConfig()
+	statuses := make([]FeedStatus, 0, len(cfg.Feeds))
+
+	for _, feed := range cfg.Feeds {
 		interval := feed.Interval
 		if interval <= 0 {
 			interval = defaultPollInterval
@@ -95,26 +148,28 @@ func (p *poller) listFeeds() []FeedStatus {
 	return statuses
 }
 
-func (p *poller) start(ctx context.Context) {
-	for _, feed := range p.config.Feeds {
-		if !feed.Enabled || feed.URL == "" {
-			continue
-		}
-		interval := defaultPollInterval
-		if feed.Interval > 0 {
-			interval = feed.Interval
-		}
-		go p.runFeedLoop(ctx, feed, interval)
+// start runs the feed loops and the on-demand trigger handler until stop.
+func (p *poller) start(parent context.Context) {
+	ctx, cancel := context.WithCancel(parent)
+
+	p.runMu.Lock()
+	p.runCtx, p.cancel = ctx, cancel
+	p.runMu.Unlock()
+
+	p.feeds.Apply(ctx, desiredFeeds(p.currentConfig()))
+
+	if p.feeds.Len() == 0 {
+		p.logger.Info("rssfeed: no enabled feeds yet; feeds added in Settings start without a restart")
 	}
 
 	// On-demand trigger loop
 	go func() {
 		for {
 			select {
-			case <-p.stopped:
+			case <-ctx.Done():
 				return
 			case name := <-p.triggerChan:
-				for _, feed := range p.config.Feeds {
+				for _, feed := range p.currentConfig().Feeds {
 					if feed.Name == name && feed.Enabled {
 						go p.pollFeed(ctx, feed)
 						break
@@ -125,13 +180,34 @@ func (p *poller) start(ctx context.Context) {
 	}()
 }
 
-func (p *poller) runFeedLoop(ctx context.Context, feed FeedConfig, interval time.Duration) {
+// stop ends every feed loop.
+func (p *poller) stop() {
+	p.runMu.Lock()
+	cancel := p.cancel
+	p.runCtx, p.cancel = nil, nil
+	p.runMu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+
+	p.feeds.StopAll()
+}
+
+func (p *poller) runFeedLoop(ctx context.Context, _ string, feed FeedConfig) {
+	interval := defaultPollInterval
+	if feed.Interval > 0 {
+		interval = feed.Interval
+	}
+
 	p.pollFeed(ctx, feed)
+
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+
 	for {
 		select {
-		case <-p.stopped:
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			p.pollFeed(ctx, feed)

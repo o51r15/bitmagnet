@@ -112,3 +112,17 @@
   margin: 6px 0 0;
   font-size: 13px;
 }
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok-fg);
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+}

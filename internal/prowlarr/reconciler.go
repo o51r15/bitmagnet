@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/bitmagnet-io/bitmagnet/internal/loops"
 )
 
 const (
@@ -22,20 +24,17 @@ func (a loopSpec) equal(b loopSpec) bool {
 	return a.name == b.name && a.interval == b.interval && slices.Equal(a.categories, b.categories)
 }
 
-type loop struct {
-	cancel context.CancelFunc
-	spec   loopSpec
-}
-
 // reconciler keeps one crawl loop per selected indexer, started, stopped or
 // restarted to match the effective configuration whenever it changes.
 type reconciler struct {
 	c *crawler
 
-	mu    sync.Mutex
-	loops map[int]loop
-	conn  Connection
-	eff   Effective
+	// loops runs one crawl loop per indexer; it has its own lock.
+	loops *loops.Set[int, loopSpec]
+
+	mu   sync.Mutex
+	conn Connection
+	eff  Effective
 	// lastErr is the most recent reconcile failure ("" when healthy).
 	lastErr string
 
@@ -43,7 +42,11 @@ type reconciler struct {
 }
 
 func newReconciler(c *crawler) *reconciler {
-	return &reconciler{c: c, loops: map[int]loop{}, kick: make(chan struct{}, 1)}
+	return &reconciler{
+		c:     c,
+		loops: loops.New(c.runIndexerLoop, loopSpec.equal),
+		kick:  make(chan struct{}, 1),
+	}
 }
 
 // Kick asks for a reconcile soon (after a save); never blocks.
@@ -152,38 +155,17 @@ func (r *reconciler) Reconcile(ctx context.Context) error {
 }
 
 func (r *reconciler) apply(ctx context.Context, desired map[int]loopSpec) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	for id, l := range r.loops {
-		if spec, keep := desired[id]; !keep || !spec.equal(l.spec) {
-			l.cancel()
-			delete(r.loops, id)
-		}
-	}
-
-	for id, spec := range desired {
-		if _, running := r.loops[id]; running {
-			continue
-		}
-
-		loopCtx, cancel := context.WithCancel(ctx)
-		r.loops[id] = loop{cancel: cancel, spec: spec}
-
-		go r.c.runIndexerLoop(loopCtx, id, spec)
-	}
+	r.loops.Apply(ctx, desired)
 }
 
+// stopAll stops every crawl loop and forgets the connection. It must not be
+// called with r.mu held: loops may read r while they wind down.
 func (r *reconciler) stopAll() {
+	r.loops.StopAll()
+
 	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	for id, l := range r.loops {
-		l.cancel()
-		delete(r.loops, id)
-	}
-
 	r.conn = Connection{}
+	r.mu.Unlock()
 }
 
 func (r *reconciler) setErr(err error) {
@@ -199,24 +181,12 @@ func (r *reconciler) setErr(err error) {
 
 // spec returns the running loop's spec for an indexer.
 func (r *reconciler) spec(id int) (loopSpec, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	l, ok := r.loops[id]
-
-	return l.spec, ok
+	return r.loops.Spec(id)
 }
 
 // running returns the ids of indexers with a crawl loop.
 func (r *reconciler) running() []int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	ids := make([]int, 0, len(r.loops))
-	for id := range r.loops {
-		ids = append(ids, id)
-	}
-
+	ids := r.loops.Keys()
 	slices.Sort(ids)
 
 	return ids

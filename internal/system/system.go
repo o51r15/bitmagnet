@@ -3,27 +3,36 @@
 package system
 
 import (
+	"context"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/config"
+	"github.com/bitmagnet-io/bitmagnet/internal/config/configfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
+	"github.com/bitmagnet-io/bitmagnet/internal/logging"
 	"github.com/bitmagnet-io/bitmagnet/internal/storageguard"
 	"github.com/bitmagnet-io/bitmagnet/internal/version"
 	"github.com/bitmagnet-io/bitmagnet/internal/worker"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/fx"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 type Params struct {
 	fx.In
-	Resolved config.ResolvedConfig
-	Logger   *zap.SugaredLogger
-	Storage  *storageguard.Guard `optional:"true"`
+	Config    Config
+	Resolved  config.ResolvedConfig
+	Logger    *zap.SugaredLogger
+	Storage   *storageguard.Guard `optional:"true"`
+	Ring      *logging.Ring       `optional:"true"`
+	LogLevel  zap.AtomicLevel     `optional:"true"`
+	Lifecycle fx.Lifecycle
 }
 
 type Result struct {
@@ -59,6 +68,7 @@ func (r *RegistryRef) workers() []worker.Worker {
 // Module provides the routes and wires the worker registry in afterwards.
 func Module() fx.Option {
 	return fx.Options(
+		configfx.NewConfigModule[Config]("system", NewDefaultConfig()),
 		fx.Provide(New),
 		fx.Invoke(func(ref *RegistryRef, reg worker.Registry) { ref.set(reg) }),
 	)
@@ -66,8 +76,24 @@ func Module() fx.Option {
 
 func New(p Params) Result {
 	ref := &RegistryRef{}
+	updates := newUpdateChecker(p.Config, version.Revision, p.Logger.Named("update_check"))
 
-	return Result{Option: builder{p: p, ref: ref, startedAt: time.Now(), signal: signalSelf}, Registry: ref}
+	ctx, cancel := context.WithCancel(context.Background())
+	p.Lifecycle.Append(fx.Hook{
+		OnStart: func(context.Context) error {
+			go updates.run(ctx)
+			return nil
+		},
+		OnStop: func(context.Context) error {
+			cancel()
+			return nil
+		},
+	})
+
+	return Result{
+		Option:   builder{p: p, ref: ref, startedAt: time.Now(), signal: signalSelf, updates: updates},
+		Registry: ref,
+	}
 }
 
 type builder struct {
@@ -75,6 +101,7 @@ type builder struct {
 	ref       *RegistryRef
 	startedAt time.Time
 	signal    func() error
+	updates   *updateChecker
 }
 
 func (builder) Key() string { return "system_api" }
@@ -87,10 +114,23 @@ type workerInfo struct {
 
 type info struct {
 	Version       string       `json:"version"`
+	Revision      string       `json:"revision,omitempty"`
 	StartedAt     time.Time    `json:"startedAt"`
 	Workers       []workerInfo `json:"workers"`
 	WorkersSource string       `json:"workersSource"`
 	Database      *dbInfo      `json:"database,omitempty"`
+	// UpdateAvailable is true when GitHub's main branch has a newer commit
+	// than this build (checked once a day; false when unknown).
+	UpdateAvailable bool      `json:"updateAvailable"`
+	LatestRevision  string    `json:"latestRevision,omitempty"`
+	UpdateCheckedAt time.Time `json:"updateCheckedAt,omitempty"`
+}
+
+type logsResponse struct {
+	Entries []logging.Entry `json:"entries"`
+	Cursor  uint64          `json:"cursor"`
+	// Level is what the app currently logs (entries below it are not kept).
+	Level string `json:"level"`
 }
 
 type dbInfo struct {
@@ -106,7 +146,11 @@ func (b builder) Apply(e *gin.Engine) error {
 	g := e.Group("/api/system")
 
 	g.GET("/info", func(c *gin.Context) {
-		out := info{Version: version.GitTag, StartedAt: b.startedAt, WorkersSource: workersSource(b.p.Resolved)}
+		out := info{
+			Version: version.GitTag, Revision: version.Revision,
+			StartedAt: b.startedAt, WorkersSource: workersSource(b.p.Resolved),
+		}
+		out.UpdateAvailable, out.LatestRevision, out.UpdateCheckedAt = b.updates.status()
 		for _, w := range b.ref.workers() {
 			out.Workers = append(out.Workers, workerInfo{Key: w.Key(), Enabled: w.Enabled(), Started: w.Started()})
 		}
@@ -116,6 +160,33 @@ func (b builder) Apply(e *gin.Engine) error {
 			}
 		}
 		c.JSON(http.StatusOK, out)
+	})
+
+	// Recent log entries for the System page; since=<cursor> returns only
+	// newer ones, level=warn filters. Nothing is read from disk.
+	g.GET("/logs", func(c *gin.Context) {
+		if b.p.Ring == nil {
+			c.JSON(http.StatusOK, logsResponse{Entries: []logging.Entry{}})
+			return
+		}
+
+		since, _ := strconv.ParseUint(c.Query("since"), 10, 64)
+
+		minLevel := zapcore.DebugLevel
+		if l := c.Query("level"); l != "" {
+			if parsed, err := zapcore.ParseLevel(l); err == nil {
+				minLevel = parsed
+			}
+		}
+
+		entries, cursor := b.p.Ring.Since(since, minLevel)
+		resp := logsResponse{Entries: entries, Cursor: cursor}
+
+		if b.p.LogLevel != (zap.AtomicLevel{}) {
+			resp.Level = b.p.LogLevel.Level().String()
+		}
+
+		c.JSON(http.StatusOK, resp)
 	})
 
 	g.POST("/restart", func(c *gin.Context) {

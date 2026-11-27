@@ -7,7 +7,8 @@ and the commit that implements the fix.
 
 ## [Unreleased]
 
-Modernization phases 0–1: safety net, toolchain, and zero-config boot.
+Modernization phases 0–6: safety net, toolchain, zero-config boot, settings in the UI, login,
+setup wizard, a redesigned web UI, and settings that apply without a restart.
 
 ### Fixed
 
@@ -60,8 +61,24 @@ Modernization phases 0–1: safety net, toolchain, and zero-config boot.
 - `/api/status/ingest` and a dashboard card showing the last torrent added per source.
 - Postgres-backed test helper and tests for RSS/import parsers, config resolution, DB trim, queue and Prowlarr.
 
+- **Settings that apply without a restart** (phase 6). RSS feeds, the log level, the database size
+  limit and every `db_trim` option now take effect as soon as they are saved; the Settings page marks
+  them "Applies now". Other settings still show "Restart required".
+- **Log viewer** on the System page: the last 2,000 log lines from the running process, with a level
+  filter, pause and copy (`GET /api/system/logs?since=&level=`). Nothing is written to disk.
+- **Update notice**. Images built by CI now record their commit; once a day the app asks GitHub for
+  the latest commit on `main` and the System page says when a newer image is available. Turn it off
+  with `system.check_updates`. Local builds have no commit recorded and never check.
+- **Redesigned web UI** (phase 5). One design system for every page: dark and light themes (or follow
+  the system), indigo accent, Geist type, a grouped sidebar, a global search box (`/` focuses it),
+  consistent status colours, and layouts that work on a phone (tables become cards). Search gains
+  filter chips, a result line, a bulk bar and a detail panel on wide screens; Queues get readable
+  charts and status chips. Saved themes from older versions map to light or dark.
+
 ### Changed
 
+- **Secrets are masked in logs.** API keys, passkeys and passwords in URLs (query values and
+  `user:pass@`) are replaced with `***` in every log line, on stdout and in the log viewer.
 - **Safer HTTP defaults** (`a4d028e`). `pprof` is no longer enabled by `http_server.options: ["*"]`
   (list it to opt in); browser cross-origin requests are refused unless
   `http_server.cors.allowed_origins` allows them (`["*"]` restores the old behaviour);

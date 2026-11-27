@@ -643,7 +643,8 @@
       "tmdb__api_key": "TMDB API key",
       "tpdb__enabled": "ThePornDB",
       "tpdb__api_key": "ThePornDB API key",
-      "workers__enabled": "Running in this container"
+      "workers__enabled": "Running in this container",
+      "system__check_updates": "Check for updates daily"
     },
     "trim": {
       "source": "Source",
@@ -702,7 +703,9 @@
     "discard": "Discard",
     "save": "Save",
     "dismiss": "OK",
-    "subtitle": "How bitmagnet runs. Changes save here; some need a restart."
+    "subtitle": "How bitmagnet runs. Changes save here; some need a restart.",
+    "live": "Applies now",
+    "live_hint": "Takes effect as soon as it is saved; no restart needed."
   },
   "system": {
     "about": "This instance",
@@ -740,7 +743,29 @@
       "pending": "{{n}} saved setting(s) take effect after a restart.",
       "now": "Restart now"
     },
-    "subtitle": "Health, database, queues and maintenance."
+    "subtitle": "Health, database, queues and maintenance.",
+    "logs": {
+      "title": "Logs",
+      "subtitle": "Recent lines from this process. The app currently logs at {{ level }}; change it under Settings › General (applies at once).",
+      "subtitle_plain": "Recent lines from this process.",
+      "level": "Show level",
+      "levels": {
+        "debug": "Debug",
+        "info": "Info",
+        "warn": "Warn",
+        "error": "Error"
+      },
+      "pause": "Pause",
+      "resume": "Resume",
+      "copy": "Copy",
+      "copied": "Copied",
+      "empty": "No log lines at this level yet.",
+      "unavailable": "Logs could not be loaded."
+    },
+    "update": {
+      "title": "A newer image is available",
+      "body": "Pull the latest image in Portainer (or run docker compose pull) and recreate the container to update."
+    }
   },
   "setup": {
     "title": "Set up bitmagnet",

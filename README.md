@@ -28,6 +28,8 @@ Upstream bitmagnet is alpha software that, under sustained load, tends to exhaus
 - **OMDb enrichment** — Rotten Tomatoes scores, Metacritic ratings, awards, and box office data via the OMDb API, applied automatically after TMDB classification on both DHT and Prowlarr torrents
 - **Adult content classification** — a ThePornDB (TPDB) classifier matches and titles XXX content that TMDB does not cover
 - **DB size management** — configurable per-source trim with Prowlarr protection, dry-run mode, and batch processing
+- **Settings in the web UI** — every common option is on the Settings page with plain descriptions; RSS feeds, the log level, the database size limit and trim rules apply as soon as you save, others show "Restart required" and a one-click restart
+- **Built-in log viewer and update notice** — the System page shows recent log lines (secrets masked) with a level filter and copy button, and says when a newer image is available
 - **VPN sidecar deployment** — split the DHT crawler behind gluetun while the main instance stays on the regular network, with dashboard health probing of the sidecar
 
 ## Quick Start
@@ -106,6 +108,8 @@ See the [Wiki](https://github.com/o51r15/bitmagnet/wiki) for all options. Key se
 | `storage_guard.max_database_size` | `0` (off) | e.g. `200GB`. At this database size new DHT torrents pause (seed updates, Prowlarr, RSS and imports continue) and the `storage` health check reports down |
 | `tmdb.enabled` | `true` | Classify movies and TV against TMDB |
 | `log.level` | `warn` | Reduce log I/O under sustained crawl load; set `info` when troubleshooting |
+
+Most of these can also be changed on the Settings page; saved values there take precedence over `config.yml`. `system.check_updates` (default `true`) controls the once-a-day GitHub check behind the update notice; turn it off for an offline install.
 
 Unknown keys in `config.yml` are ignored and logged as a warning at startup (with a "did you mean" hint for typos).
 

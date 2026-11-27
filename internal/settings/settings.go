@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/config"
 	"github.com/bitmagnet-io/bitmagnet/internal/config/configresolver"
@@ -42,6 +43,8 @@ type Field struct {
 	Locked         bool        `json:"locked"`
 	EnvVar         string      `json:"envVar"`
 	RestartPending bool        `json:"restartPending,omitempty"`
+	// Live settings apply as soon as they are saved.
+	Live bool `json:"live,omitempty"`
 }
 
 type Tree struct {
@@ -84,6 +87,11 @@ type Service struct {
 	validate  *validator.Validate
 	db        lazy.Lazy[*gorm.DB]
 	leaves    map[string]config.ResolvedNode
+
+	// Live settings: the latest resolved value per spec and its watchers.
+	watchMu sync.Mutex
+	current map[string]interface{}
+	subs    map[string][]func(interface{})
 }
 
 func NewService(
@@ -94,7 +102,12 @@ func NewService(
 	db lazy.Lazy[*gorm.DB],
 ) *Service {
 	s := &Service{startup: startup, specs: specs, resolvers: resolvers, validate: validate, db: db,
-		leaves: map[string]config.ResolvedNode{}}
+		leaves: map[string]config.ResolvedNode{}, current: map[string]interface{}{},
+		subs: map[string][]func(interface{}){}}
+
+	for k, n := range startup.NodeMap {
+		s.current[k] = n.Value
+	}
 
 	var walk func(n config.ResolvedNode)
 	walk = func(n config.ResolvedNode) {
@@ -206,7 +219,7 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 		return Tree{}, err
 	}
 
-	pending := pendingPaths(s.startup.DBRows, now)
+	pending := s.restartOnly(pendingPaths(s.startup.DBRows, now))
 	tree := Tree{RestartPending: pending}
 
 	if tree.RestartPending == nil {
@@ -229,6 +242,7 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 			Source:         sourceName(n.ResolverKey),
 			EnvVar:         envVar(n.PathString),
 			RestartPending: slices.Contains(pending, n.PathString),
+			Live:           n.Live(),
 		}
 		f.Locked = f.Source == SourceEnv
 
@@ -367,9 +381,10 @@ func (s *Service) apply(ctx context.Context, ch Change, allowHidden bool) ([]str
 		return nil, &ValidationError{Fields: []FieldError{{Path: firstPath(set, reset), Message: err.Error()}}}
 	}
 
-	if _, err := config.New(config.Params{
+	resolved, err := config.New(config.Params{
 		Specs: s.specs, Resolvers: append(append([]configresolver.Resolver(nil), s.resolvers...), dbLayer), Validate: s.validate,
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, &ValidationError{Fields: []FieldError{{Path: firstPath(set, reset), Message: cleanError(err)}}}
 	}
 
@@ -398,7 +413,6 @@ func (s *Service) apply(ctx context.Context, ch Change, allowHidden bool) ([]str
 		return nil, err
 	}
 
-	// Phase 2: every change applies on restart.
 	changed := make([]string, 0, len(set)+len(reset))
 	for p := range set {
 		changed = append(changed, p)
@@ -410,7 +424,82 @@ func (s *Service) apply(ctx context.Context, ch Change, allowHidden bool) ([]str
 
 	sort.Strings(changed)
 
-	return changed, nil
+	// Live settings take effect now; the rest need a restart.
+	s.publish(resolved.Resolved, changed)
+
+	return s.restartOnly(changed), nil
+}
+
+// restartOnly drops paths that apply without a restart.
+func (s *Service) restartOnly(paths []string) []string {
+	out := make([]string, 0, len(paths))
+
+	for _, p := range paths {
+		if n, ok := s.leaves[p]; ok && n.Live() {
+			continue
+		}
+
+		out = append(out, p)
+	}
+
+	return out
+}
+
+// publish sends the newly resolved value of every spec with a changed live
+// setting to that spec's watchers.
+func (s *Service) publish(resolved config.ResolvedConfig, changed []string) {
+	specs := map[string]bool{}
+
+	for _, p := range changed {
+		if n, ok := s.leaves[p]; ok && n.Live() {
+			specs[strings.SplitN(p, ".", 2)[0]] = true
+		}
+	}
+
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+
+	for spec := range specs {
+		node, ok := resolved.NodeMap[spec]
+		if !ok {
+			continue
+		}
+
+		s.current[spec] = node.Value
+
+		for _, send := range s.subs[spec] {
+			send(node.Value)
+		}
+	}
+}
+
+// Watch returns a spec's current value and a channel that receives the new
+// value each time one of its live settings is saved. Only the latest value is
+// kept if the reader falls behind. T must be the spec's config type.
+func Watch[T any](s *Service, specKey string) (T, <-chan T) {
+	ch := make(chan T, 1)
+
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+
+	cur, _ := s.current[specKey].(T)
+
+	s.subs[specKey] = append(s.subs[specKey], func(v interface{}) {
+		typed, ok := v.(T)
+		if !ok {
+			return
+		}
+
+		// Keep only the newest value.
+		select {
+		case <-ch:
+		default:
+		}
+
+		ch <- typed
+	})
+
+	return cur, ch
 }
 
 // ImportYAML stores every editable value that currently comes from config.yml.
