@@ -891,3 +891,11 @@ checked on a separate staging stack before moving on.
 Still open: per-job retry/delete in the queue view and an affected-job count in the purge dialog
 (both need new API), the search detail panel below 1280 px, and DHT settings that apply without a
 restart.
+
+### To consider later
+
+- **Resource monitor** — show RAM, CPU and disk I/O next to Crawl speed and on the System page, so
+  it is easy to tell when the crawler is set too high. The main app can read its own container's
+  stats (cgroup); Postgres disk activity and growth can come from SQL (`pg_stat_io`, Postgres 16+).
+  The DHT sidecar's stats wait for the sidecar rewrite, which will decide how it reports. Avoid
+  mounting the Docker socket: even read-only it gives full control of Docker.
