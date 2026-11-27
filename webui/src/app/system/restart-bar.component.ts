@@ -39,8 +39,8 @@ import { SystemService } from "./system.service";
       align-items: center;
       gap: 12px;
       padding: 8px 16px 8px 20px;
-      background: var(--mat-sys-tertiary-container, #ffe0b2);
-      color: var(--mat-sys-on-tertiary-container, #000);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
     }
     .text {
       flex: 1;

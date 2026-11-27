@@ -26,7 +26,7 @@
   gap: 8px 12px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--mat-sys-surface-container, rgb(128 128 128 / 12%));
+  background: var(--mat-sys-surface-container);
 
   .url {
     font-family: monospace;
@@ -46,7 +46,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--mat-sys-error, #e05a5a);
+  color: var(--danger-fg);
 }
 
 .import-banner {
@@ -74,6 +74,6 @@
   }
 
   .warn {
-    color: var(--mat-sys-error, #e05a5a);
+    color: var(--danger-fg);
   }
 }

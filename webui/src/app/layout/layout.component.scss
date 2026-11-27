@@ -1,163 +1,66 @@
-$toolbar-height: 56px;
-$rail-wide: 200px;
-$rail-narrow: 64px;
+// The shell's structure and look come from styles/_ui.scss (bm-shell,
+// bm-sidebar, bm-topbar...). Only fit-ups for embedded components live here.
 
-.mat-toolbar.toolbar-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  --mat-toolbar-title-text-size: 22px;
-  --mat-toolbar-standard-height: #{$toolbar-height};
-  --mat-toolbar-mobile-height: #{$toolbar-height};
-  --mat-icon-color: #fff;
-  padding: 0 12px 0 20px;
-  h1 {
-    margin: -2px 12px 0 0;
-    a {
-      text-decoration: none;
-    }
-    mat-icon {
-      position: relative;
-      top: 4px;
-    }
-    .name {
-      margin-left: 10px;
-      margin-right: 16px;
-    }
-    app-version {
-      font-size: 13px;
-    }
-  }
-  .nav-toggle {
-    margin: 0 4px 0 -12px;
-  }
-  .mdc-button {
-    margin-left: 6px;
-    --mat-button-text-label-text-weight: bold;
-    --mat-button-text-horizontal-padding: 12px;
-    --mat-button-text-container-height: 30px;
-  }
-  --mat-button-text-label-text-size: 15px;
+:host {
+  display: block;
 }
 
-.app-nav {
-  position: fixed;
-  top: $toolbar-height;
-  left: 0;
-  bottom: 0;
-  z-index: 20;
-  width: $rail-wide;
-  box-sizing: border-box;
-  padding: 12px 8px;
+.bm-sidebar-brand {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.bm-brand-mark mat-icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  --mat-icon-color: currentColor;
+}
+
+.bm-brand-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bm-brand-version {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bm-sidebar-foot {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  overflow-y: auto;
-  background: var(
-    --mat-sys-surface-container-low,
-    var(--mat-app-background-color)
-  );
-  border-right: 1px solid
-    var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.2));
-  transition:
-    width 150ms ease,
-    transform 200ms ease;
+}
 
-  // Phones: slide-over, hidden until opened.
-  &:not(.wide) {
-    width: 240px;
-    transform: translateX(-100%);
-    box-shadow: none;
-    &.open {
-      transform: none;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    }
-  }
+.bm-topbar-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  &.collapsed {
-    width: $rail-narrow;
-    .nav-label {
-      display: none;
-    }
-    .nav-item {
-      justify-content: center;
-      padding: 0;
-    }
+.bm-global-search {
+  margin: 0 0 0 auto;
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
   }
 }
 
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 22px;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  color: var(--mat-sys-on-surface-variant, inherit);
-  white-space: nowrap;
-  mat-icon {
-    flex: none;
-    color: inherit;
-    fill: currentColor;
-  }
-  &:hover {
-    background: color-mix(in srgb, currentColor 8%, transparent);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary, currentColor);
-    outline-offset: -2px;
-  }
-  &.active {
-    background: var(--mat-sys-secondary-container, rgba(127, 127, 127, 0.2));
-    color: var(--mat-sys-on-secondary-container, inherit);
-    cursor: default;
-  }
-}
-
-.nav-spacer {
-  flex: 1 1 auto;
-}
-
-.nav-collapse {
-  opacity: 0.7;
-}
-
-.nav-backdrop {
-  position: fixed;
-  inset: $toolbar-height 0 0 0;
-  z-index: 19;
-  background: rgba(0, 0, 0, 0.4);
+// The health widget's Material icon button sits in the ghost-button row.
+.bm-topbar-actions app-health-widget {
+  display: inline-flex;
 }
 
 .app-content {
-  z-index: 1;
-  padding-bottom: 10px;
-  transition: margin-left 150ms ease;
-  &.with-rail {
-    margin-left: $rail-wide;
-  }
-  &.rail-collapsed {
-    margin-left: $rail-narrow;
-  }
+  min-width: 0;
 }
 
-.layout-header-menu {
-  a.active {
-    font-weight: bold;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-nav,
-  .app-content {
-    transition: none;
+::ng-deep .mat-mdc-menu-panel .mat-mdc-menu-item.active {
+  color: var(--accent);
+  font-weight: 600;
+  .mat-icon {
+    color: var(--accent);
   }
 }

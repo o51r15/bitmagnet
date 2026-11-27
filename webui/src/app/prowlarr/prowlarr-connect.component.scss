@@ -18,9 +18,9 @@ form {
 }
 
 .result.ok mat-icon {
-  color: var(--mat-sys-primary, #6f7fd0);
+  color: var(--accent);
 }
 
 .result.fail mat-icon {
-  color: var(--mat-sys-error, #e05a5a);
+  color: var(--danger-fg);
 }

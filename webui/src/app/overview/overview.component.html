@@ -1,29 +1,46 @@
 <ng-container *transloco="let t">
   <app-document-title [parts]="[t('routes.overview')]" />
   <div class="page">
-    <h2 class="page-title">{{ t("routes.overview") }}</h2>
+    <app-page-header
+      [title]="t('routes.overview')"
+      [subtitle]="t('overview.subtitle')"
+    />
 
-    <div class="cards">
-      <a class="card" routerLink="/system">
-        <span class="card-label">{{ t("overview.cards.health") }}</span>
-        @if (health(); as h) {
-          <span class="card-value status-{{ h.status }}">
-            <mat-icon>{{ h.icon }}</mat-icon>
+    @if (health(); as h) {
+      <a
+        class="bm-hero bm-hero-{{ healthTone() }} hero-link"
+        routerLink="/system"
+      >
+        <span class="bm-hero-mark"
+          ><mat-icon>{{ h.icon }}</mat-icon></span
+        >
+        <div class="bm-grow">
+          <div class="bm-hero-title">
             {{ t("overview.health." + h.status) }}
-          </span>
-          <span class="card-sub">{{
-            t("overview.checks", { n: h.checks.length })
-          }}</span>
-        } @else {
-          <span class="card-value muted">…</span>
-        }
+          </div>
+          <div class="bm-hero-detail">
+            {{ t("overview.health_detail", { n: h.checks.length }) }}
+          </div>
+        </div>
+        <span class="bm-btn bm-btn-sm">{{ t("overview.view_system") }}</span>
       </a>
+    } @else {
+      <div class="bm-hero">
+        <div class="bm-grow">
+          <span class="bm-skeleton" style="width: 40%"></span>
+        </div>
+      </div>
+    }
 
-      <a class="card" routerLink="/sources">
-        <span class="card-label">{{ t("overview.cards.added_24h") }}</span>
+    <div class="bm-grid stats">
+      <a class="bm-card bm-card-link bm-stat" routerLink="/sources">
+        <span class="bm-stat-label"
+          ><span class="bm-ico bm-ico-sm">add_circle</span
+          >{{ t("overview.cards.added_24h") }}</span
+        >
         @if (sources() !== null) {
-          <span class="card-value">{{ added24h() | number }}</span>
-          <span class="card-sub">
+          <span class="bm-stat-value">{{ added24h() | number }}</span>
+          <span class="bm-stat-hint">
             @if (lastAdded(); as last) {
               {{ t("overview.last_added", { when: (last | timeAgo) }) }}
             } @else {
@@ -31,15 +48,31 @@
             }
           </span>
         } @else {
-          <span class="card-value muted">…</span>
+          <span class="bm-skeleton value-skel"></span>
         }
       </a>
 
-      <a class="card" routerLink="/settings/storage">
-        <span class="card-label">{{ t("overview.cards.database") }}</span>
+      <a class="bm-card bm-card-link bm-stat" routerLink="/settings/storage">
+        <span class="bm-stat-label"
+          ><span class="bm-ico bm-ico-sm">hard_drive</span
+          >{{ t("overview.cards.database") }}</span
+        >
         @if (system()?.database; as db) {
-          <span class="card-value">{{ db.sizeBytes | filesize }}</span>
-          <span class="card-sub">
+          <span class="bm-stat-value">{{ db.sizeBytes | filesize }}</span>
+          @if (db.limitBytes > 0) {
+            <div
+              class="bm-meter"
+              [class.bm-meter-warn]="(dbPercent() ?? 0) >= 75"
+              [class.bm-meter-danger]="(dbPercent() ?? 0) >= 90"
+              role="meter"
+              [attr.aria-valuenow]="dbPercent()"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <span [style.width.%]="dbPercent()"></span>
+            </div>
+          }
+          <span class="bm-stat-hint">
             @if (db.limitBytes > 0) {
               {{
                 t("overview.of_limit", {
@@ -51,28 +84,24 @@
               {{ t("overview.no_limit") }}
             }
           </span>
-          @if (db.limitBytes > 0) {
-            <mat-progress-bar
-              mode="determinate"
-              [value]="dbPercent()"
-              [class.warn]="(dbPercent() ?? 0) >= 90"
-            />
-          }
         } @else {
-          <span class="card-value muted">…</span>
+          <span class="bm-skeleton value-skel"></span>
         }
       </a>
 
-      <a class="card" routerLink="/sources">
-        <span class="card-label">{{ t("overview.cards.prowlarr") }}</span>
+      <a class="bm-card bm-card-link bm-stat" routerLink="/sources/prowlarr">
+        <span class="bm-stat-label"
+          ><span class="bm-ico bm-ico-sm">travel_explore</span
+          >{{ t("overview.cards.prowlarr") }}</span
+        >
         @if (indexers(); as list) {
-          <span class="card-value">{{ selectedIndexers() }}</span>
-          <span class="card-sub">{{
+          <span class="bm-stat-value">{{ selectedIndexers() }}</span>
+          <span class="bm-stat-hint">{{
             t("overview.indexers_selected", { total: list.length })
           }}</span>
         } @else {
-          <span class="card-value muted">–</span>
-          <span class="card-sub">{{
+          <span class="bm-stat-value bm-dim">–</span>
+          <span class="bm-stat-hint">{{
             t("overview.prowlarr_not_connected")
           }}</span>
         }
@@ -81,9 +110,9 @@
 
     @let s = setup.status();
     @if (s && !setupDismissed() && setupOpen().length > 0) {
-      @if (!s || setupOpen().some((k) => s.steps[k] === "todo")) {
+      @if (setupOpen().some((k) => s.steps[k] === "todo")) {
         <section class="setup-card">
-          <mat-icon>checklist</mat-icon>
+          <span class="bm-ico">checklist</span>
           <div class="setup-text">
             <strong>{{ t("overview.setup.title") }}</strong>
             <span>{{
@@ -92,36 +121,45 @@
                 .join(" · ")
             }}</span>
           </div>
-          <a mat-flat-button routerLink="/setup">{{
+          <a class="bm-btn bm-btn-primary bm-btn-sm" routerLink="/setup">{{
             t("overview.setup.open")
           }}</a>
-          <button mat-button (click)="dismissSetup()">
+          <button
+            class="bm-btn bm-btn-ghost bm-btn-sm"
+            (click)="dismissSetup()"
+          >
             {{ t("overview.setup.dismiss") }}
           </button>
         </section>
       }
     }
 
-    <section class="attention">
-      <h3>{{ t("overview.needs_attention") }}</h3>
+    <app-section-card
+      [title]="t('overview.needs_attention')"
+      icon="notifications"
+      [tone]="attention().length ? 'warn' : 'ok'"
+      flush
+    >
       @if (attention().length === 0) {
         <p class="all-good">
-          <mat-icon>check_circle</mat-icon>{{ t("overview.all_good") }}
+          <span class="bm-ico">check_circle</span>{{ t("overview.all_good") }}
         </p>
       } @else {
-        <ul>
+        <ul class="attention">
           @for (a of attention(); track a.key + (a.params?.["name"] ?? "")) {
             <li class="sev-{{ a.severity }}">
               <mat-icon>{{ a.icon }}</mat-icon>
-              <span>{{
+              <span class="bm-grow">{{
                 t("overview.attention." + a.key, a.params ?? {})
               }}</span>
-              <a mat-button [routerLink]="a.link">{{ t("overview.open") }}</a>
+              <a class="bm-btn bm-btn-sm" [routerLink]="a.link">{{
+                t("overview.open")
+              }}</a>
             </li>
           }
         </ul>
       }
-    </section>
+    </app-section-card>
 
     <app-ingest-status />
 

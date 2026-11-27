@@ -5,7 +5,7 @@
   justify-content: center;
   padding: 16px;
   box-sizing: border-box;
-  background: var(--mat-sys-surface, var(--mat-app-background-color));
+  background: var(--mat-sys-surface);
 }
 
 .login-card {
@@ -27,7 +27,7 @@
 }
 
 .error {
-  color: var(--mat-sys-error, #d32f2f);
+  color: var(--danger-fg);
   margin: 0 0 8px;
 }
 

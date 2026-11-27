@@ -119,14 +119,14 @@ export interface TrimRule {
       height: 34px;
       padding: 0 8px;
       border-radius: 6px;
-      border: 1px solid var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.4));
+      border: 1px solid var(--mat-sys-outline-variant);
       background: transparent;
       color: inherit;
       font: inherit;
       width: 100%;
     }
     input:focus {
-      outline: 2px solid var(--mat-sys-primary, currentColor);
+      outline: 2px solid var(--accent);
       outline-offset: -1px;
     }
     .hint {

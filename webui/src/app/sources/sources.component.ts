@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { AppModule } from "../app.module";
+import { PageHeaderComponent } from "../ui";
 
 export const sourceTabs = [
   { path: "dht", label: "sources.tabs.dht", icon: "travel_explore" },
@@ -11,12 +12,15 @@ export const sourceTabs = [
 /** Every place torrents come from, one tab each. */
 @Component({
   selector: "app-sources",
-  imports: [AppModule],
+  imports: [AppModule, PageHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ng-container *transloco="let t">
       <div class="page">
-        <h2 class="page-title">{{ t("routes.sources") }}</h2>
+        <app-page-header
+          [title]="t('routes.sources')"
+          [subtitle]="t('sources.subtitle')"
+        />
         <nav mat-tab-nav-bar [tabPanel]="panel" mat-stretch-tabs="false">
           @for (tab of tabs; track tab.path) {
             <a

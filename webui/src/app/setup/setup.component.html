@@ -1,8 +1,7 @@
 <ng-container *transloco="let t">
   <app-document-title [parts]="[t('setup.title')]" />
   <div class="page">
-    <h2 class="page-title">{{ t("setup.title") }}</h2>
-    <p class="lead">{{ t("setup.lead") }}</p>
+    <app-page-header [title]="t('setup.title')" [subtitle]="t('setup.lead')" />
 
     @if (error(); as e) {
       <p class="error" role="alert">{{ e }}</p>

@@ -1,0 +1,88 @@
+// ==========================================================================
+// _legacy.scss — colours for screens not yet rebuilt (Search, Queues).
+//
+// These replace the old per-component Material theme mixins, which baked in
+// one palette per theme. The same selectors now read the design tokens, so
+// the old screens follow dark/light and the accent. Each block is deleted
+// when its screen moves to the shared components (Phase 5.2 / 5.3).
+// ==========================================================================
+
+.bm {
+  // Search: filter drawer (torrents-search).
+  .drawer-scroll-wrapper {
+    background-color: var(--surface);
+  }
+  .drawer-content {
+    @media (pointer: fine) {
+      &::-webkit-scrollbar-thumb {
+        background-color: var(--border-strong);
+      }
+    }
+  }
+  .panel-content-type li {
+    &.active {
+      color: var(--accent);
+    }
+    &:hover:not(.active) {
+      color: var(--text);
+    }
+  }
+  .filtered {
+    .mat-mdc-checkbox-checked .mat-internal-form-field {
+      color: var(--accent);
+    }
+    .mat-mdc-checkbox:hover:not(.mat-mdc-checkbox-checked)
+      .mat-internal-form-field {
+      color: var(--text);
+    }
+  }
+  .unfiltered {
+    --mat-checkbox-selected-icon-color: var(--text-dim);
+    .mat-mdc-checkbox:hover .mat-internal-form-field {
+      color: var(--text);
+    }
+  }
+
+  // Search: results table (torrents-table).
+  .table-torrents .mat-column-magnet .mat-icon {
+    fill: var(--accent);
+  }
+  tbody tr:not(.expanded-detail-row):hover {
+    background-color: var(--card-hover);
+  }
+
+  // Queues: selected range buttons (queue-visualize).
+  app-queue-visualize button.selected {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  // Health widget.
+  .health-icon-down,
+  .health-icon-error {
+    mat-icon {
+      color: var(--danger-fg);
+    }
+  }
+
+  // Destructive Material buttons used by the old screens.
+  button.mat-warning {
+    background-color: var(--danger-solid);
+    &:hover:not(.mat-mdc-button-disabled) {
+      filter: brightness(1.08);
+    }
+    mat-icon,
+    .mdc-button__label {
+      color: var(--danger-ink);
+      fill: var(--danger-ink);
+    }
+    &.mat-mdc-button-disabled {
+      background-color: var(--danger-bg);
+      mat-icon,
+      .mdc-button__label {
+        color: var(--text-dim);
+        fill: var(--text-dim);
+      }
+    }
+  }
+}

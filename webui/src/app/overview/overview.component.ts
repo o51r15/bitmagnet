@@ -26,6 +26,22 @@ import { SettingsService } from "../settings/settings.service";
 import { SystemInfo, SystemService } from "../system/system.service";
 import { SetupService, setupSteps } from "../setup/setup.service";
 import { TorrentMetricsComponent } from "../dashboard/torrents/torrent-metrics.component";
+import { UI, type Tone } from "../ui";
+
+/** Colour of the health banner for a health status. */
+export function healthTone(status: string | undefined): Tone {
+  switch (status) {
+    case "up":
+      return "ok";
+    case "degraded":
+      return "warn";
+    case "error":
+    case "down":
+      return "danger";
+    default:
+      return "info";
+  }
+}
 
 export interface Attention {
   icon: string;
@@ -49,6 +65,7 @@ const pollMs = 30_000;
     TimeAgoPipe,
     FilesizePipe,
     TorrentMetricsComponent,
+    ...UI,
   ],
   templateUrl: "./overview.component.html",
   styleUrl: "./overview.component.scss",
@@ -76,6 +93,7 @@ export class OverviewComponent implements OnInit {
     this.setupDismissed.set(true);
   }
   health = toSignal(inject(HealthService).result$);
+  healthTone = computed(() => healthTone(this.health()?.status));
 
   sources = signal<SourceStatus[] | null>(null);
   system = signal<SystemInfo | null>(null);

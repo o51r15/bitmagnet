@@ -1,7 +1,10 @@
 <ng-container *transloco="let t">
   <app-document-title [parts]="[t('routes.system')]" />
   <div class="page">
-    <h2 class="page-title">{{ t("routes.system") }}</h2>
+    <app-page-header
+      [title]="t('routes.system')"
+      [subtitle]="t('system.subtitle')"
+    />
 
     <div class="grid">
       <section class="panel">

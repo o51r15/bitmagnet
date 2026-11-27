@@ -51,8 +51,8 @@ import { SystemService } from "./system.service";
       padding: 32px;
       border-radius: 16px;
       text-align: center;
-      background: var(--mat-sys-surface-container-high, #222);
-      color: var(--mat-sys-on-surface, #fff);
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface);
     }
     h2 {
       margin: 8px 0 0;
@@ -65,7 +65,7 @@ import { SystemService } from "./system.service";
       width: 48px;
       height: 48px;
       font-size: 48px;
-      color: var(--mat-sys-error, #f44336);
+      color: var(--danger-fg);
     }
   `,
 })

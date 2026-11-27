@@ -1,11 +1,85 @@
+// Colours published to the charts (ECharts cannot read CSS variables).
+// Each family keeps Material's lightness scale (20 = dark ... 80 = light),
+// because the chart code picks a shade by number for each theme; the hues
+// are the design palette: primary = indigo accent, secondary = info blue,
+// tertiary = violet, error / caution / success = the status tones.
+@use "sass:map";
+
 :host {
   display: none;
 }
 
 .theme-emitter-color.background {
-  color: var(--mat-app-background-color);
+  color: var(--card);
 }
 
 .theme-emitter-color.foreground {
-  color: var(--mat-app-text-color);
+  color: var(--text);
+}
+
+$families: (
+  primary: (
+    20: #312e81,
+    40: #4f46e5,
+    50: #6366f1,
+    60: #8b93ff,
+    80: #c7cbff,
+  ),
+  secondary: (
+    20: #1e3a8a,
+    40: #1d4ed8,
+    50: #3b82f6,
+    60: #60a5fa,
+    80: #bfdbfe,
+  ),
+  tertiary: (
+    20: #3b0764,
+    40: #6d28d9,
+    50: #8b5cf6,
+    60: #a78bfa,
+    80: #ddd6fe,
+  ),
+  neutral: (
+    20: #2a2f37,
+    40: #5b6370,
+    50: #7d8590,
+    60: #9aa1ab,
+    80: #cbd2da,
+  ),
+  neutral-variant: (
+    20: #2a2f37,
+    40: #5b6370,
+    50: #7d8590,
+    60: #9aa1ab,
+    80: #cbd2da,
+  ),
+  error: (
+    20: #7f1d1d,
+    40: #b91c1c,
+    50: #dc2626,
+    60: #f87171,
+    80: #fecaca,
+  ),
+  caution: (
+    20: #78350f,
+    40: #b45309,
+    50: #d97706,
+    60: #f0a54a,
+    80: #fde68a,
+  ),
+  success: (
+    20: #14532d,
+    40: #15803d,
+    50: #16a34a,
+    60: #4ade80,
+    80: #bbf7d0,
+  ),
+);
+
+@each $family, $hues in $families {
+  @each $hue, $colour in $hues {
+    .theme-emitter-color.#{$family}-#{$hue} {
+      color: $colour;
+    }
+  }
 }

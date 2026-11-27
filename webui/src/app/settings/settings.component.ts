@@ -14,6 +14,7 @@ import { AppModule } from "../app.module";
 import { AuthService } from "../auth/auth.service";
 import { BrowserStorageService } from "../browser-storage/browser-storage.service";
 import { DocumentTitleComponent } from "../layout/document-title.component";
+import { UI } from "../ui";
 import { SecurityPanelComponent } from "./security-panel.component";
 import { SettingFieldComponent } from "./setting-field.component";
 import { FieldError, SettingField, SettingsService } from "./settings.service";
@@ -64,6 +65,7 @@ export function sectionOf(path: string): string {
   selector: "app-settings",
   imports: [
     AppModule,
+    ...UI,
     MatSlideToggleModule,
     DocumentTitleComponent,
     SettingFieldComponent,

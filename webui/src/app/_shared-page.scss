@@ -1,36 +1,41 @@
-// Shared layout for the top-level pages (Overview, Sources, Settings, System).
+// Shared layout for the top-level pages (Overview, Sources, Settings, System,
+// setup). Matches the design system: tokens from styles/_tokens.scss and the
+// type scale of .bm-page-title / .bm-card-title in styles/_ui.scss.
 :host {
   display: block;
 }
 
 .page {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 20px 24px 40px;
+  width: 100%;
+  max-width: 1320px;
+  padding: var(--space-6) var(--space-6) var(--space-8);
   box-sizing: border-box;
-  @media (max-width: 599px) {
-    padding: 12px 12px 32px;
+  @media (max-width: 900px) {
+    padding: var(--space-4) var(--space-3) var(--space-6);
   }
 }
 
 .page-title {
-  margin: 0 0 16px;
-  font-size: 24px;
-  font-weight: 500;
+  margin: 0 0 var(--space-5);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
 .section-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 32px 0 12px;
-  font-size: 18px;
-  font-weight: 500;
+  gap: var(--space-2);
+  margin: var(--space-8) 0 var(--space-3);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   &:first-of-type {
-    margin-top: 8px;
+    margin-top: var(--space-2);
   }
 }
 
 .muted {
-  opacity: 0.65;
+  color: var(--text-muted);
 }

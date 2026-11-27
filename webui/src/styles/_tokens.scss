@@ -165,16 +165,83 @@
   --accent-soft: rgba(15, 118, 110, 0.1);
 }
 
-// Angular Material inside .bm follows the tokens.
+// Angular Material follows the tokens: every component reads these system
+// variables, so mapping them here restyles all Material widgets at once.
 .bm {
   --mat-sys-primary: var(--accent);
   --mat-sys-on-primary: var(--accent-ink);
+  --mat-sys-primary-container: var(--accent-soft);
+  --mat-sys-on-primary-container: var(--accent);
+  --mat-sys-inverse-primary: var(--accent);
+  --mat-sys-secondary: var(--accent);
+  --mat-sys-on-secondary: var(--accent-ink);
+  --mat-sys-secondary-container: var(--accent-soft);
+  --mat-sys-on-secondary-container: var(--accent);
+  --mat-sys-tertiary: var(--violet-fg);
+  --mat-sys-on-tertiary: var(--card);
+  --mat-sys-tertiary-container: var(--violet-bg);
+  --mat-sys-on-tertiary-container: var(--violet-fg);
+  --mat-sys-error: var(--danger-fg);
+  --mat-sys-on-error: var(--danger-ink);
+  --mat-sys-error-container: var(--danger-bg);
+  --mat-sys-on-error-container: var(--danger-fg);
+  --mat-sys-background: var(--bg);
+  --mat-sys-on-background: var(--text);
   --mat-sys-surface: var(--card);
+  --mat-sys-surface-dim: var(--bg);
+  --mat-sys-surface-bright: var(--card-hover);
+  --mat-sys-surface-variant: var(--inset);
+  --mat-sys-surface-tint: transparent;
+  --mat-sys-surface-container-lowest: var(--inset);
+  --mat-sys-surface-container-low: var(--card);
+  --mat-sys-surface-container: var(--card);
+  --mat-sys-surface-container-high: var(--card-hover);
+  --mat-sys-surface-container-highest: var(--inset);
   --mat-sys-on-surface: var(--text);
   --mat-sys-on-surface-variant: var(--text-muted);
+  --mat-sys-inverse-surface: var(--text);
+  --mat-sys-inverse-on-surface: var(--bg);
   --mat-sys-outline: var(--border-strong);
   --mat-sys-outline-variant: var(--border);
-  --mat-sys-surface-container: var(--surface);
-  --mat-sys-surface-container-high: var(--card-hover);
-  --mat-sys-error: var(--danger-fg);
+  --mat-sys-shadow: #000;
+  --mat-sys-scrim: #000;
+
+  --mat-app-background-color: var(--bg);
+  --mat-app-text-color: var(--text);
+
+  // Shapes: buttons and cards match the design's radii, not M3 pills.
+  --mat-button-filled-container-shape: var(--radius);
+  --mat-button-outlined-container-shape: var(--radius);
+  --mat-button-protected-container-shape: var(--radius);
+  --mat-button-text-container-shape: var(--radius);
+  --mat-button-tonal-container-shape: var(--radius);
+  --mat-card-elevated-container-shape: var(--radius-lg);
+  --mat-card-outlined-container-shape: var(--radius-lg);
+  --mat-card-filled-container-shape: var(--radius-lg);
+  --mat-card-outlined-outline-color: var(--border);
+  --mat-card-elevated-container-elevation: none;
+  --mat-dialog-container-shape: var(--radius-lg);
+  --mat-menu-container-shape: var(--radius);
+  --mat-chip-container-shape-radius: var(--radius-pill);
+  --mat-tooltip-container-shape: var(--radius-sm);
+  --mat-snack-bar-container-shape: var(--radius);
+  --mat-table-background-color: transparent;
+  --mat-paginator-container-background-color: transparent;
+
+  // Tab bars look like the design's sub-navigation.
+  --mat-tab-active-indicator-color: var(--accent);
+  --mat-tab-active-focus-indicator-color: var(--accent);
+  --mat-tab-active-hover-indicator-color: var(--accent);
+  --mat-tab-active-label-text-color: var(--text);
+  --mat-tab-active-focus-label-text-color: var(--text);
+  --mat-tab-active-hover-label-text-color: var(--text);
+  --mat-tab-inactive-label-text-color: var(--text-muted);
+  --mat-tab-inactive-focus-label-text-color: var(--text);
+  --mat-tab-inactive-hover-label-text-color: var(--text);
+  --mat-tab-divider-color: var(--border);
+  --mat-tab-label-text-weight: 500;
+  --mat-tab-label-text-size: var(--fs-md);
+  --mat-tab-container-height: 44px;
+  --mat-tab-active-indicator-height: 2px;
+  --mat-tab-active-indicator-shape: 2px;
 }

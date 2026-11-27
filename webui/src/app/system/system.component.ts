@@ -15,6 +15,7 @@ import { HealthService } from "../health/health.service";
 import { DocumentTitleComponent } from "../layout/document-title.component";
 import { FilesizePipe } from "../pipes/filesize.pipe";
 import { TimeAgoPipe } from "../pipes/time-ago.pipe";
+import { UI } from "../ui";
 import { SystemInfo, SystemService } from "./system.service";
 
 const pollMs = 15_000;
@@ -23,6 +24,7 @@ const pollMs = 15_000;
   selector: "app-system",
   imports: [
     AppModule,
+    ...UI,
     HealthModule,
     DocumentTitleComponent,
     FilesizePipe,

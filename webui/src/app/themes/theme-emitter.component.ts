@@ -1,17 +1,14 @@
-import {
-  AfterViewInit,
-  Component,
-  ElementRef,
-  inject,
-  ViewChild,
-  ViewChildren,
-} from "@angular/core";
+import { AfterViewInit, Component, inject, ViewChildren } from "@angular/core";
 import { themeColors } from "./theme-constants";
 import { ThemeEmitterColorComponent } from "./theme-emitter-color.component";
 import { ThemeColors } from "./theme-types";
 import { ThemeInfoService } from "./theme-info.service";
 import { ThemeManager } from "./theme-manager.service";
 
+/**
+ * Reads the theme's colours from hidden elements (styled from the design
+ * tokens) and publishes them for the charts, which cannot use CSS variables.
+ */
 @Component({
   selector: "app-theme-emitter",
   templateUrl: "./theme-emitter.component.html",
@@ -26,10 +23,9 @@ export class ThemeEmitterComponent implements AfterViewInit {
 
   @ViewChildren(ThemeEmitterColorComponent)
   elements: ThemeEmitterColorComponent[];
-  @ViewChild("lightdark") lightdark?: ElementRef;
 
   constructor() {
-    this.themeManager.selectedTheme$.subscribe(() => {
+    this.themeManager.mode$.subscribe(() => {
       this.updateThemeColors();
     });
   }
@@ -45,15 +41,9 @@ export class ThemeEmitterComponent implements AfterViewInit {
         color.element.nativeElement as Element,
       ).color;
     }
-    const type =
-      this.lightdark &&
-      getComputedStyle(this.lightdark.nativeElement as Element).color ===
-        "rgb(0, 0, 0)"
-        ? "dark"
-        : "light";
     this.service.setInfo({
       colors: colors as ThemeColors,
-      type,
+      type: this.themeManager.mode(),
     });
   }
 }

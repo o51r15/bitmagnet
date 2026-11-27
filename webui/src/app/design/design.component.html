@@ -1,149 +1,156 @@
 <div class="bm" [attr.data-theme]="theme()" [attr.data-accent]="accent()">
   <div
-    class="shell"
+    class="bm-shell"
     [class.collapsed]="collapsed()"
     [class.nav-open]="navOpen()"
   >
     <!-- ================= Sidebar ================= -->
-    <aside class="sidebar" aria-label="Main navigation">
-      <div class="sidebar-brand">
-        <span class="brand-mark"><span class="ico">bolt</span></span>
-        <span class="brand-text">
-          <span class="brand-name">bitmagnet</span>
-          <span class="brand-version"> v0.12</span>
+    <aside class="bm-sidebar" aria-label="Main navigation">
+      <div class="bm-sidebar-brand">
+        <span class="bm-brand-mark"><span class="bm-ico">bolt</span></span>
+        <span class="bm-brand-text">
+          <span class="bm-brand-name">bitmagnet</span>
+          <span class="bm-brand-version"> v0.12</span>
         </span>
       </div>
-      <nav class="nav">
-        <div class="nav-group">Find</div>
+      <nav class="bm-nav">
+        <div class="bm-nav-group">Find</div>
         <button
-          class="nav-item"
+          class="bm-nav-item"
           [class.active]="page() === 'search'"
           (click)="go('search')"
           title="Search"
         >
-          <span class="ico">search</span><span class="nav-label">Search</span>
+          <span class="bm-ico">search</span
+          ><span class="bm-nav-label">Search</span>
         </button>
         <button
-          class="nav-item"
+          class="bm-nav-item"
           [class.active]="page() === 'overview'"
           (click)="go('overview')"
           title="Overview"
         >
-          <span class="ico">space_dashboard</span
-          ><span class="nav-label">Overview</span>
+          <span class="bm-ico">space_dashboard</span
+          ><span class="bm-nav-label">Overview</span>
         </button>
-        <div class="nav-group">Manage</div>
-        <button class="nav-item" title="Sources">
-          <span class="ico">hub</span><span class="nav-label">Sources</span>
+        <div class="bm-nav-group">Manage</div>
+        <button class="bm-nav-item" title="Sources">
+          <span class="bm-ico">hub</span
+          ><span class="bm-nav-label">Sources</span>
         </button>
-        <button class="nav-item" title="Settings">
-          <span class="ico">tune</span><span class="nav-label">Settings</span>
+        <button class="bm-nav-item" title="Settings">
+          <span class="bm-ico">tune</span
+          ><span class="bm-nav-label">Settings</span>
         </button>
         <button
-          class="nav-item"
+          class="bm-nav-item"
           [class.active]="page() === 'system'"
           (click)="go('system')"
           title="System"
         >
-          <span class="ico">monitor_heart</span
-          ><span class="nav-label">System</span>
-          <span class="nav-badge">2</span>
+          <span class="bm-ico">monitor_heart</span
+          ><span class="bm-nav-label">System</span>
+          <span class="bm-nav-badge">2</span>
         </button>
-        <div class="nav-group">Review</div>
+        <div class="bm-nav-group">Review</div>
         <button
-          class="nav-item"
+          class="bm-nav-item"
           [class.active]="page() === 'gallery'"
           (click)="go('gallery')"
           title="Building blocks"
         >
-          <span class="ico">palette</span
-          ><span class="nav-label">Building blocks</span>
+          <span class="bm-ico">palette</span
+          ><span class="bm-nav-label">Building blocks</span>
         </button>
       </nav>
-      <div class="sidebar-foot">
+      <div class="bm-sidebar-foot">
         <button
-          class="nav-item collapse-toggle"
+          class="bm-nav-item bm-collapse-toggle"
           (click)="collapsed.set(!collapsed())"
           [title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
         >
-          <span class="ico">{{
+          <span class="bm-ico">{{
             collapsed() ? "left_panel_open" : "left_panel_close"
           }}</span>
-          <span class="nav-label">Collapse</span>
+          <span class="bm-nav-label">Collapse</span>
         </button>
       </div>
     </aside>
     <button
-      class="scrim"
+      class="bm-scrim"
       aria-label="Close menu"
       (click)="navOpen.set(false)"
     ></button>
 
     <!-- ================= Main ================= -->
-    <div class="main">
-      <header class="topbar">
+    <div class="bm-main">
+      <header class="bm-topbar">
         <button
-          class="btn btn-ghost btn-icon menu-toggle"
+          class="bm-btn bm-btn-ghost bm-btn-icon bm-menu-toggle"
           aria-label="Open menu"
           (click)="navOpen.set(true)"
         >
-          <span class="ico">menu</span>
+          <span class="bm-ico">menu</span>
         </button>
-        <div class="topbar-title">
+        <div class="bm-topbar-title">
           {{ pageTitle()[0] }}
           @if (pageTitle()[1]) {
-            <span class="crumb"> / {{ pageTitle()[1] }}</span>
+            <span class="bm-crumb"> / {{ pageTitle()[1] }}</span>
           }
         </div>
-        <label class="input-icon global-search">
-          <span class="ico">search</span>
+        <label class="bm-input-icon bm-global-search">
+          <span class="bm-ico">search</span>
           <input
             id="bm-global-search"
-            class="input"
+            class="bm-input"
             placeholder="Search torrents"
             aria-label="Search torrents"
           />
-          <span class="kbd">/</span>
+          <span class="bm-kbd">/</span>
         </label>
-        <div class="topbar-actions">
+        <div class="bm-topbar-actions">
           <span class="health" title="All systems healthy">
-            <span class="dot dot-ok dot-pulse"></span>
+            <span class="bm-dot bm-dot-ok bm-dot-pulse"></span>
           </span>
-          <div class="segmented accent-switch" aria-label="Accent colour">
+          <div class="bm-segmented accent-switch" aria-label="Accent colour">
             <button
               [class.on]="accent() === 'indigo'"
               (click)="setAccent('indigo')"
               title="Indigo accent"
             >
-              <span class="swatch sw-indigo"></span>Indigo
+              <span class="bm-swatch sw-indigo"></span>Indigo
             </button>
             <button
               [class.on]="accent() === 'teal'"
               (click)="setAccent('teal')"
               title="Teal accent"
             >
-              <span class="swatch sw-teal"></span>Teal
+              <span class="bm-swatch sw-teal"></span>Teal
             </button>
           </div>
           <button
-            class="btn btn-ghost btn-icon"
+            class="bm-btn bm-btn-ghost bm-btn-icon"
             (click)="toggleTheme()"
             [title]="theme() === 'dark' ? 'Light theme' : 'Dark theme'"
             aria-label="Toggle theme"
           >
-            <span class="ico">{{
+            <span class="bm-ico">{{
               theme() === "dark" ? "light_mode" : "dark_mode"
             }}</span>
           </button>
-          <button class="btn btn-ghost btn-icon" title="Help" aria-label="Help">
-            <span class="ico">help</span>
+          <button
+            class="bm-btn bm-btn-ghost bm-btn-icon"
+            title="Help"
+            aria-label="Help"
+          >
+            <span class="bm-ico">help</span>
           </button>
         </div>
       </header>
 
-      <main class="page">
-        <div class="alert review-note">
-          <span class="ico">science</span>
+      <main class="bm-page">
+        <div class="bm-alert review-note">
+          <span class="bm-ico">science</span>
           <div>
             <strong>Design review.</strong> Sample data only — nothing here
             talks to the server. Use the sidebar to switch mock pages; the top
@@ -153,87 +160,89 @@
 
         @switch (page()) {
           @case ("overview") {
-            <div class="page-head">
-              <div class="grow">
-                <h1 class="page-title">Overview</h1>
-                <p class="page-sub">What bitmagnet is doing right now.</p>
+            <div class="bm-page-head">
+              <div class="bm-grow">
+                <h1 class="bm-page-title">Overview</h1>
+                <p class="bm-page-sub">What bitmagnet is doing right now.</p>
               </div>
-              <button class="btn">
-                <span class="ico">refresh</span>Refresh
+              <button class="bm-btn">
+                <span class="bm-ico">refresh</span>Refresh
               </button>
             </div>
 
-            <div class="hero hero-ok">
-              <span class="hero-mark"
-                ><span class="ico ico-lg">check_circle</span></span
+            <div class="bm-hero bm-hero-ok">
+              <span class="bm-hero-mark"
+                ><span class="bm-ico bm-ico-lg">check_circle</span></span
               >
-              <div class="grow">
-                <div class="hero-title">Everything is running</div>
-                <div class="hero-detail">
+              <div class="bm-grow">
+                <div class="bm-hero-title">Everything is running</div>
+                <div class="bm-hero-detail">
                   DHT is crawling, Prowlarr answered 2 min ago, the queue is
                   keeping up.
                 </div>
               </div>
-              <span class="badge badge-ok">Healthy</span>
+              <span class="bm-badge bm-badge-ok">Healthy</span>
             </div>
 
-            <div class="grid grid-4 mt">
-              <div class="card stat">
-                <span class="stat-label"
-                  ><span class="ico ico-sm">database</span>Torrents</span
+            <div class="bm-grid bm-grid-4 mt">
+              <div class="bm-card bm-stat">
+                <span class="bm-stat-label"
+                  ><span class="bm-ico bm-ico-sm">database</span>Torrents</span
                 >
-                <span class="stat-value">1,241,806</span>
-                <span class="stat-hint"
-                  ><span class="delta-up">+12,480</span> today</span
-                >
-              </div>
-              <div class="card stat">
-                <span class="stat-label"
-                  ><span class="ico ico-sm">travel_explore</span>Searches via
-                  Prowlarr</span
-                >
-                <span class="stat-value">3,912</span>
-                <span class="stat-hint">last 24 hours</span>
-              </div>
-              <div class="card stat">
-                <span class="stat-label"
-                  ><span class="ico ico-sm">pending_actions</span>Queue</span
-                >
-                <span class="stat-value">26</span>
-                <span class="stat-hint"
-                  >waiting · <span class="delta-down">2 failed</span></span
+                <span class="bm-stat-value">1,241,806</span>
+                <span class="bm-stat-hint"
+                  ><span class="bm-delta-up">+12,480</span> today</span
                 >
               </div>
-              <div class="card stat">
-                <span class="stat-label"
-                  ><span class="ico ico-sm">hard_drive</span>Database</span
+              <div class="bm-card bm-stat">
+                <span class="bm-stat-label"
+                  ><span class="bm-ico bm-ico-sm">travel_explore</span>Searches
+                  via Prowlarr</span
                 >
-                <span class="stat-value">38.4 GB</span>
-                <div class="meter meter-warn">
+                <span class="bm-stat-value">3,912</span>
+                <span class="bm-stat-hint">last 24 hours</span>
+              </div>
+              <div class="bm-card bm-stat">
+                <span class="bm-stat-label"
+                  ><span class="bm-ico bm-ico-sm">pending_actions</span
+                  >Queue</span
+                >
+                <span class="bm-stat-value">26</span>
+                <span class="bm-stat-hint"
+                  >waiting · <span class="bm-delta-down">2 failed</span></span
+                >
+              </div>
+              <div class="bm-card bm-stat">
+                <span class="bm-stat-label"
+                  ><span class="bm-ico bm-ico-sm">hard_drive</span
+                  >Database</span
+                >
+                <span class="bm-stat-value">38.4 GB</span>
+                <div class="bm-meter bm-meter-warn">
                   <span style="width: 77%"></span>
                 </div>
-                <span class="stat-hint">77% of the 50 GB limit</span>
+                <span class="bm-stat-hint">77% of the 50 GB limit</span>
               </div>
             </div>
 
-            <div class="grid overview-split mt">
-              <div class="card">
-                <div class="card-head">
-                  <h2 class="card-title grow">New torrents this week</h2>
-                  <div class="legend">
-                    <span><span class="swatch sw-accent"></span>DHT</span>
-                    <span><span class="swatch sw-info"></span>Prowlarr</span>
+            <div class="bm-grid overview-split mt">
+              <div class="bm-card">
+                <div class="bm-card-head">
+                  <h2 class="bm-card-title bm-grow">New torrents this week</h2>
+                  <div class="bm-legend">
+                    <span><span class="bm-swatch sw-accent"></span>DHT</span>
+                    <span><span class="bm-swatch sw-info"></span>Prowlarr</span>
                   </div>
                 </div>
                 <svg
-                  class="chart"
+                  class="bm-chart"
                   [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH"
                   role="img"
                   aria-label="New torrents per day, split by source"
                 >
                   @for (g of gridLines; track g) {
                     <line
-                      class="grid-line"
+                      class="bm-grid-line"
                       x1="0"
                       [attr.x2]="chartW"
                       [attr.y1]="g"
@@ -258,7 +267,7 @@
                       rx="3"
                     />
                     <text
-                      class="axis-label"
+                      class="bm-axis-label"
                       [attr.x]="b.lx"
                       [attr.y]="chartH - 4"
                       text-anchor="middle"
@@ -269,52 +278,52 @@
                 </svg>
               </div>
 
-              <div class="stack">
-                <div class="card card-flush">
-                  <div class="card-head">
-                    <h2 class="card-title grow">Sources</h2>
-                    <a class="card-sub">Manage</a>
+              <div class="bm-stack">
+                <div class="bm-card bm-card-flush">
+                  <div class="bm-card-head">
+                    <h2 class="bm-card-title bm-grow">Sources</h2>
+                    <a class="bm-card-sub">Manage</a>
                   </div>
                   <ul class="source-list">
                     <li>
-                      <span class="dot dot-ok"></span>
-                      <span class="grow"
-                        ><strong>DHT crawler</strong><br /><span class="dim"
+                      <span class="bm-dot bm-dot-ok"></span>
+                      <span class="bm-grow"
+                        ><strong>DHT crawler</strong><br /><span class="bm-dim"
                           >~410 new / hour</span
                         ></span
                       >
-                      <span class="badge badge-ok">Running</span>
+                      <span class="bm-badge bm-badge-ok">Running</span>
                     </li>
                     <li>
-                      <span class="dot dot-ok"></span>
-                      <span class="grow"
-                        ><strong>Prowlarr</strong><br /><span class="dim"
+                      <span class="bm-dot bm-dot-ok"></span>
+                      <span class="bm-grow"
+                        ><strong>Prowlarr</strong><br /><span class="bm-dim"
                           >Registered · 14 indexers</span
                         ></span
                       >
-                      <span class="badge badge-ok">Connected</span>
+                      <span class="bm-badge bm-badge-ok">Connected</span>
                     </li>
                     <li>
-                      <span class="dot dot-warn"></span>
-                      <span class="grow"
-                        ><strong>RSS feeds</strong><br /><span class="dim"
+                      <span class="bm-dot bm-dot-warn"></span>
+                      <span class="bm-grow"
+                        ><strong>RSS feeds</strong><br /><span class="bm-dim"
                           >1 of 3 feeds failing</span
                         ></span
                       >
-                      <span class="badge badge-warn">Check</span>
+                      <span class="bm-badge bm-badge-warn">Check</span>
                     </li>
                   </ul>
                 </div>
-                <div class="problem">
-                  <span class="ico">warning</span>
+                <div class="bm-problem">
+                  <span class="bm-ico">warning</span>
                   <div>
-                    <div class="problem-title">Database is getting full</div>
-                    <div class="problem-body">
+                    <div class="bm-problem-title">Database is getting full</div>
+                    <div class="bm-problem-body">
                       At this rate the 50 GB limit is reached in about 9 days,
                       then crawling pauses. Trimming old dead torrents frees
                       space.
                     </div>
-                    <button class="btn btn-sm">Review trim rules</button>
+                    <button class="bm-btn bm-btn-sm">Review trim rules</button>
                   </div>
                 </div>
               </div>
@@ -323,7 +332,7 @@
 
           @case ("search") {
             <div class="search-layout">
-              <aside class="facets card">
+              <aside class="facets bm-card">
                 <div class="facet-head">Content type</div>
                 @for (f of facets; track f.key) {
                   <button
@@ -331,76 +340,78 @@
                     [class.on]="activeFacets().has(f.key)"
                     (click)="toggleFacet(f.key)"
                   >
-                    <span class="ico ico-sm">{{ f.icon }}</span>
-                    <span class="grow">{{ f.label }}</span>
+                    <span class="bm-ico bm-ico-sm">{{ f.icon }}</span>
+                    <span class="bm-grow">{{ f.label }}</span>
                     <span class="facet-count">{{ f.count }}</span>
                   </button>
                 }
                 <div class="facet-head">Source</div>
-                <div class="chips">
-                  <button class="chip on">DHT</button>
-                  <button class="chip on">Prowlarr</button>
-                  <button class="chip">RSS</button>
+                <div class="bm-chips">
+                  <button class="bm-chip on">DHT</button>
+                  <button class="bm-chip on">Prowlarr</button>
+                  <button class="bm-chip">RSS</button>
                 </div>
                 <div class="facet-head">Quality</div>
-                <div class="chips">
-                  <button class="chip">2160p</button>
-                  <button class="chip on">1080p</button>
-                  <button class="chip">720p</button>
+                <div class="bm-chips">
+                  <button class="bm-chip">2160p</button>
+                  <button class="bm-chip on">1080p</button>
+                  <button class="bm-chip">720p</button>
                 </div>
               </aside>
 
-              <section class="grow">
-                <div class="toolbar">
-                  <label class="input-icon grow">
-                    <span class="ico">search</span>
+              <section class="bm-grow">
+                <div class="bm-toolbar">
+                  <label class="bm-input-icon bm-grow">
+                    <span class="bm-ico">search</span>
                     <input
-                      class="input"
+                      class="bm-input"
                       value="lisbon"
                       aria-label="Search query"
                     />
                   </label>
-                  <select class="select sort" aria-label="Sort by">
+                  <select class="bm-select sort" aria-label="Sort by">
                     <option>Most relevant</option>
                     <option>Newest</option>
                     <option>Most seeders</option>
                     <option>Largest</option>
                   </select>
-                  <button class="btn btn-primary">
-                    <span class="ico">search</span>Search
+                  <button class="bm-btn bm-btn-primary">
+                    <span class="bm-ico">search</span>Search
                   </button>
                 </div>
                 <div class="result-summary">
                   <span><strong>1,284</strong> results</span>
-                  <span class="dim">· 41 ms</span>
+                  <span class="bm-dim">· 41 ms</span>
                   @for (k of activeFacets(); track k) {
-                    <span class="badge badge-accent">{{ k }}</span>
+                    <span class="bm-badge bm-badge-accent">{{ k }}</span>
                   }
                 </div>
 
-                <div class="card card-flush">
+                <div class="bm-card bm-card-flush">
                   @if (selected().size) {
-                    <div class="bulk-bar">
-                      <span class="grow">{{ selected().size }} selected</span>
-                      <button class="btn btn-sm">
-                        <span class="ico">sell</span>Tag
+                    <div class="bm-bulk-bar">
+                      <span class="bm-grow"
+                        >{{ selected().size }} selected</span
+                      >
+                      <button class="bm-btn bm-btn-sm">
+                        <span class="bm-ico">sell</span>Tag
                       </button>
-                      <button class="btn btn-sm">
-                        <span class="ico">autorenew</span>Reprocess
+                      <button class="bm-btn bm-btn-sm">
+                        <span class="bm-ico">autorenew</span>Reprocess
                       </button>
-                      <button class="btn btn-sm btn-danger">
-                        <span class="ico">delete</span>Delete
+                      <button class="bm-btn bm-btn-sm bm-btn-danger">
+                        <span class="bm-ico">delete</span>Delete
                       </button>
                     </div>
                   }
-                  <div class="table-wrap">
-                    <table class="table">
+                  <div class="bm-table-wrap">
+                    <table class="bm-table">
                       <thead>
                         <tr>
-                          <th class="col-check">
+                          <th class="bm-col-check">
                             <input
                               type="checkbox"
-                              class="check"
+                              class="bm-check"
                               aria-label="Select all"
                               [checked]="selected().size === results.length"
                               (change)="toggleAll()"
@@ -408,27 +419,27 @@
                           </th>
                           <th>Name</th>
                           <th>Type</th>
-                          <th class="num">Size</th>
-                          <th class="num">Peers</th>
-                          <th class="num">Age</th>
+                          <th class="bm-num">Size</th>
+                          <th class="bm-num">Peers</th>
+                          <th class="bm-num">Age</th>
                           <th></th>
                         </tr>
                       </thead>
                       <tbody>
                         @for (r of results; track r.id) {
                           <tr [class.selected]="selected().has(r.id)">
-                            <td class="col-check">
+                            <td class="bm-col-check">
                               <input
                                 type="checkbox"
-                                class="check"
+                                class="bm-check"
                                 [attr.aria-label]="'Select ' + r.title"
                                 [checked]="selected().has(r.id)"
                                 (change)="toggleRow(r.id)"
                               />
                             </td>
                             <td>
-                              <div class="title-cell">{{ r.title }}</div>
-                              <div class="sub-cell">
+                              <div class="bm-title-cell">{{ r.title }}</div>
+                              <div class="bm-sub-cell">
                                 {{ r.files }}
                                 {{ r.files === 1 ? "file" : "files" }} ·
                                 <span
@@ -441,26 +452,26 @@
                               </div>
                             </td>
                             <td>
-                              <span class="badge">{{ r.type }}</span>
+                              <span class="bm-badge">{{ r.type }}</span>
                               @if (r.quality !== "—") {
-                                <span class="badge badge-violet q">{{
+                                <span class="bm-badge bm-badge-violet q">{{
                                   r.quality
                                 }}</span>
                               }
                             </td>
-                            <td class="num">{{ r.size }}</td>
-                            <td class="num">
+                            <td class="bm-num">{{ r.size }}</td>
+                            <td class="bm-num">
                               <span class="seed">{{ r.seeders }}</span>
-                              <span class="dim"> / {{ r.leechers }}</span>
+                              <span class="bm-dim"> / {{ r.leechers }}</span>
                             </td>
-                            <td class="num dim">{{ r.age }}</td>
-                            <td class="num">
+                            <td class="bm-num bm-dim">{{ r.age }}</td>
+                            <td class="bm-num">
                               <button
-                                class="btn btn-ghost btn-icon btn-sm"
+                                class="bm-btn bm-btn-ghost bm-btn-icon bm-btn-sm"
                                 title="Copy magnet link"
                                 aria-label="Copy magnet link"
                               >
-                                <span class="ico ico-sm">link</span>
+                                <span class="bm-ico bm-ico-sm">link</span>
                               </button>
                             </td>
                           </tr>
@@ -468,20 +479,26 @@
                       </tbody>
                     </table>
                   </div>
-                  <div class="table-foot">
-                    <span class="grow">1–6 of 1,284</span>
-                    <select class="select per-page" aria-label="Rows per page">
+                  <div class="bm-table-foot">
+                    <span class="bm-grow">1–6 of 1,284</span>
+                    <select
+                      class="bm-select per-page"
+                      aria-label="Rows per page"
+                    >
                       <option>25 per page</option>
                     </select>
                     <button
-                      class="btn btn-sm btn-icon"
+                      class="bm-btn bm-btn-sm bm-btn-icon"
                       disabled
                       aria-label="Previous page"
                     >
-                      <span class="ico ico-sm">chevron_left</span>
+                      <span class="bm-ico bm-ico-sm">chevron_left</span>
                     </button>
-                    <button class="btn btn-sm btn-icon" aria-label="Next page">
-                      <span class="ico ico-sm">chevron_right</span>
+                    <button
+                      class="bm-btn bm-btn-sm bm-btn-icon"
+                      aria-label="Next page"
+                    >
+                      <span class="bm-ico bm-ico-sm">chevron_right</span>
                     </button>
                   </div>
                 </div>
@@ -490,40 +507,40 @@
           }
 
           @case ("system") {
-            <div class="subnav">
+            <div class="bm-subnav">
               <button>Status</button>
               <button class="on">Queues</button>
               <button>Logs</button>
             </div>
 
-            <div class="toolbar">
-              <div class="segmented">
+            <div class="bm-toolbar">
+              <div class="bm-segmented">
                 <button
                   [class.on]="sysTab() === 'visualize'"
                   (click)="sysTab.set('visualize')"
                 >
-                  <span class="ico ico-sm">monitoring</span>Visualize
+                  <span class="bm-ico bm-ico-sm">monitoring</span>Visualize
                 </button>
                 <button
                   [class.on]="sysTab() === 'jobs'"
                   (click)="sysTab.set('jobs')"
                 >
-                  <span class="ico ico-sm">list_alt</span>Jobs
+                  <span class="bm-ico bm-ico-sm">list_alt</span>Jobs
                 </button>
                 <button
                   [class.on]="sysTab() === 'admin'"
                   (click)="sysTab.set('admin')"
                 >
-                  <span class="ico ico-sm">build</span>Admin
+                  <span class="bm-ico bm-ico-sm">build</span>Admin
                 </button>
               </div>
-              <span class="grow"></span>
-              <select class="select narrow" aria-label="Queue">
+              <span class="bm-grow"></span>
+              <select class="bm-select narrow" aria-label="Queue">
                 <option>All queues</option>
                 <option>process_torrent</option>
                 <option>db_trim</option>
               </select>
-              <select class="select narrow" aria-label="Time range">
+              <select class="bm-select narrow" aria-label="Time range">
                 <option>Last hour</option>
                 <option>Last 24 hours</option>
               </select>
@@ -531,48 +548,54 @@
 
             @switch (sysTab()) {
               @case ("visualize") {
-                <div class="grid grid-4">
-                  <div class="card stat">
-                    <span class="stat-label">Processed</span>
-                    <span class="stat-value">2,780</span>
-                    <span class="stat-hint">last hour</span>
+                <div class="bm-grid bm-grid-4">
+                  <div class="bm-card bm-stat">
+                    <span class="bm-stat-label">Processed</span>
+                    <span class="bm-stat-value">2,780</span>
+                    <span class="bm-stat-hint">last hour</span>
                   </div>
-                  <div class="card stat">
-                    <span class="stat-label">Waiting</span>
-                    <span class="stat-value">20</span>
-                    <span class="stat-hint">oldest 12 s</span>
+                  <div class="bm-card bm-stat">
+                    <span class="bm-stat-label">Waiting</span>
+                    <span class="bm-stat-value">20</span>
+                    <span class="bm-stat-hint">oldest 12 s</span>
                   </div>
-                  <div class="card stat">
-                    <span class="stat-label">Failed</span>
-                    <span class="stat-value tone-text-danger">2</span>
-                    <span class="stat-hint">needs a look</span>
+                  <div class="bm-card bm-stat">
+                    <span class="bm-stat-label">Failed</span>
+                    <span class="bm-stat-value tone-text-danger">2</span>
+                    <span class="bm-stat-hint">needs a look</span>
                   </div>
-                  <div class="card stat">
-                    <span class="stat-label">Throughput</span>
-                    <span class="stat-value">46/min</span>
-                    <span class="stat-hint"
-                      ><span class="delta-up">+8%</span> vs previous</span
+                  <div class="bm-card bm-stat">
+                    <span class="bm-stat-label">Throughput</span>
+                    <span class="bm-stat-value">46/min</span>
+                    <span class="bm-stat-hint"
+                      ><span class="bm-delta-up">+8%</span> vs previous</span
                     >
                   </div>
                 </div>
-                <div class="card mt">
-                  <div class="card-head">
-                    <h2 class="card-title grow">Jobs over time</h2>
-                    <div class="legend">
-                      <span><span class="swatch sw-ok"></span>Processed</span>
-                      <span><span class="swatch sw-info"></span>Waiting</span>
-                      <span><span class="swatch sw-danger"></span>Failed</span>
+                <div class="bm-card mt">
+                  <div class="bm-card-head">
+                    <h2 class="bm-card-title bm-grow">Jobs over time</h2>
+                    <div class="bm-legend">
+                      <span
+                        ><span class="bm-swatch sw-ok"></span>Processed</span
+                      >
+                      <span
+                        ><span class="bm-swatch sw-info"></span>Waiting</span
+                      >
+                      <span
+                        ><span class="bm-swatch sw-danger"></span>Failed</span
+                      >
                     </div>
                   </div>
                   <svg
-                    class="chart"
+                    class="bm-chart"
                     [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH"
                     role="img"
                     aria-label="Queue jobs over time by status"
                   >
                     @for (g of gridLines; track g) {
                       <line
-                        class="grid-line"
+                        class="bm-grid-line"
                         x1="0"
                         [attr.x2]="chartW"
                         [attr.y1]="g"
@@ -593,75 +616,77 @@
                 </div>
               }
               @case ("jobs") {
-                <div class="chips mb">
+                <div class="bm-chips mb">
                   @for (
                     s of ["all", "pending", "retry", "failed", "processed"];
                     track s
                   ) {
                     <button
-                      class="chip"
+                      class="bm-chip"
                       [class.on]="jobStatus() === s"
                       (click)="jobStatus.set(s)"
                     >
                       @if (s !== "all") {
                         <span
-                          class="dot"
-                          [class]="'dot dot-' + jobTone(s)"
+                          class="bm-dot"
+                          [class]="'bm-dot bm-dot-' + jobTone(s)"
                         ></span>
                       }
                       {{ s === "all" ? "All" : s }}
                     </button>
                   }
                 </div>
-                <div class="card card-flush">
-                  <div class="table-wrap">
-                    <table class="table">
+                <div class="bm-card bm-card-flush">
+                  <div class="bm-table-wrap">
+                    <table class="bm-table">
                       <thead>
                         <tr>
                           <th></th>
                           <th>Job</th>
                           <th>Queue</th>
                           <th>Status</th>
-                          <th class="num">Priority</th>
-                          <th class="num">Attempts</th>
-                          <th class="num">Created</th>
-                          <th class="num">Ran</th>
+                          <th class="bm-num">Priority</th>
+                          <th class="bm-num">Attempts</th>
+                          <th class="bm-num">Created</th>
+                          <th class="bm-num">Ran</th>
                         </tr>
                       </thead>
                       <tbody>
                         @for (j of visibleJobs(); track j.id) {
                           <tr class="clickable" (click)="toggleJob(j)">
-                            <td class="col-check">
+                            <td class="bm-col-check">
                               <button
-                                class="btn btn-ghost btn-icon btn-sm"
+                                class="bm-btn bm-btn-ghost bm-btn-icon bm-btn-sm"
                                 [attr.aria-expanded]="openJob() === j.id"
                                 aria-label="Show details"
                                 (click)="$event.stopPropagation(); toggleJob(j)"
                               >
-                                <span class="ico ico-sm">{{
+                                <span class="bm-ico bm-ico-sm">{{
                                   openJob() === j.id
                                     ? "expand_more"
                                     : "chevron_right"
                                 }}</span>
                               </button>
                             </td>
-                            <td class="mono">{{ j.id }}</td>
-                            <td class="mono">{{ j.queue }}</td>
+                            <td class="bm-mono">{{ j.id }}</td>
+                            <td class="bm-mono">{{ j.queue }}</td>
                             <td>
                               <span
-                                [class]="'badge badge-' + jobTone(j.status)"
+                                [class]="
+                                  'bm-badge bm-badge-' + jobTone(j.status)
+                                "
                               >
                                 <span
-                                  class="dot"
-                                  [class]="'dot dot-' + jobTone(j.status)"
+                                  class="bm-dot"
+                                  [class]="'bm-dot bm-dot-' + jobTone(j.status)"
                                 ></span>
                                 {{ j.status }}
                               </span>
                             </td>
-                            <td class="num">{{ j.priority }}</td>
-                            <td class="num">{{ j.attempts }}</td>
-                            <td class="num dim">{{ j.created }}</td>
-                            <td class="num dim">{{ j.ran }}</td>
+                            <td class="bm-num">{{ j.priority }}</td>
+                            <td class="bm-num">{{ j.attempts }}</td>
+                            <td class="bm-num bm-dim">{{ j.created }}</td>
+                            <td class="bm-num bm-dim">{{ j.ran }}</td>
                           </tr>
                           @if (openJob() === j.id) {
                             <tr class="detail">
@@ -669,22 +694,24 @@
                               <td colspan="7">
                                 <div class="detail-grid">
                                   @if (j.error) {
-                                    <div class="problem problem-danger">
-                                      <span class="ico">error</span>
+                                    <div class="bm-problem bm-problem-danger">
+                                      <span class="bm-ico">error</span>
                                       <div>
-                                        <div class="problem-title">
+                                        <div class="bm-problem-title">
                                           Last error
                                         </div>
-                                        <div class="problem-body mono">
+                                        <div class="bm-problem-body bm-mono">
                                           {{ j.error }}
                                         </div>
-                                        <div class="row">
-                                          <button class="btn btn-sm">
-                                            <span class="ico ico-sm"
+                                        <div class="bm-row">
+                                          <button class="bm-btn bm-btn-sm">
+                                            <span class="bm-ico bm-ico-sm"
                                               >replay</span
                                             >Retry now
                                           </button>
-                                          <button class="btn btn-sm btn-ghost">
+                                          <button
+                                            class="bm-btn bm-btn-sm bm-btn-ghost"
+                                          >
                                             Copy details
                                           </button>
                                         </div>
@@ -692,8 +719,8 @@
                                     </div>
                                   }
                                   <div>
-                                    <div class="label mb-1">Payload</div>
-                                    <pre class="code-block">{{
+                                    <div class="bm-label mb-1">Payload</div>
+                                    <pre class="bm-code-block">{{
                                       j.payload
                                     }}</pre>
                                   </div>
@@ -704,11 +731,11 @@
                         } @empty {
                           <tr>
                             <td colspan="8">
-                              <div class="empty">
-                                <span class="empty-mark"
-                                  ><span class="ico">inbox</span></span
+                              <div class="bm-empty">
+                                <span class="bm-empty-mark"
+                                  ><span class="bm-ico">inbox</span></span
                                 >
-                                <span class="empty-title">No jobs here</span>
+                                <span class="bm-empty-title">No jobs here</span>
                                 <span>Nothing matches this filter.</span>
                               </div>
                             </td>
@@ -717,58 +744,58 @@
                       </tbody>
                     </table>
                   </div>
-                  <div class="table-foot">
-                    <span class="grow"
+                  <div class="bm-table-foot">
+                    <span class="bm-grow"
                       >{{ visibleJobs().length }} of 5 jobs</span
                     >
                     <button
-                      class="btn btn-sm btn-icon"
+                      class="bm-btn bm-btn-sm bm-btn-icon"
                       disabled
                       aria-label="Previous page"
                     >
-                      <span class="ico ico-sm">chevron_left</span>
+                      <span class="bm-ico bm-ico-sm">chevron_left</span>
                     </button>
                     <button
-                      class="btn btn-sm btn-icon"
+                      class="bm-btn bm-btn-sm bm-btn-icon"
                       disabled
                       aria-label="Next page"
                     >
-                      <span class="ico ico-sm">chevron_right</span>
+                      <span class="bm-ico bm-ico-sm">chevron_right</span>
                     </button>
                   </div>
                 </div>
               }
               @case ("admin") {
-                <div class="grid grid-2">
-                  <div class="card">
-                    <div class="card-head">
-                      <span class="admin-ico tone-info"
-                        ><span class="ico">autorenew</span></span
+                <div class="bm-grid bm-grid-2">
+                  <div class="bm-card">
+                    <div class="bm-card-head">
+                      <span class="admin-ico bm-tone-info"
+                        ><span class="bm-ico">autorenew</span></span
                       >
-                      <div class="grow">
-                        <h2 class="card-title">Reprocess torrents</h2>
-                        <div class="card-sub">
+                      <div class="bm-grow">
+                        <h2 class="bm-card-title">Reprocess torrents</h2>
+                        <div class="bm-card-sub">
                           Re-run classification on existing torrents, for
                           example after adding a TMDB key.
                         </div>
                       </div>
                     </div>
-                    <button class="btn">Choose what to reprocess…</button>
+                    <button class="bm-btn">Choose what to reprocess…</button>
                   </div>
-                  <div class="card">
-                    <div class="card-head">
-                      <span class="admin-ico tone-danger"
-                        ><span class="ico">delete_sweep</span></span
+                  <div class="bm-card">
+                    <div class="bm-card-head">
+                      <span class="admin-ico bm-tone-danger"
+                        ><span class="bm-ico">delete_sweep</span></span
                       >
-                      <div class="grow">
-                        <h2 class="card-title">Purge jobs</h2>
-                        <div class="card-sub">
+                      <div class="bm-grow">
+                        <h2 class="bm-card-title">Purge jobs</h2>
+                        <div class="bm-card-sub">
                           Remove finished or failed jobs from the queue history.
                           Torrents are not affected.
                         </div>
                       </div>
                     </div>
-                    <button class="btn btn-danger">Purge jobs…</button>
+                    <button class="bm-btn bm-btn-danger">Purge jobs…</button>
                   </div>
                 </div>
               }
@@ -776,19 +803,19 @@
           }
 
           @default {
-            <div class="page-head">
-              <div class="grow">
-                <h1 class="page-title">Building blocks</h1>
-                <p class="page-sub">
+            <div class="bm-page-head">
+              <div class="bm-grow">
+                <h1 class="bm-page-title">Building blocks</h1>
+                <p class="bm-page-sub">
                   Every piece the real pages will be made from, in the current
                   theme and accent.
                 </p>
               </div>
             </div>
 
-            <div class="stack">
-              <section class="card">
-                <h2 class="card-title mb">Colours</h2>
+            <div class="bm-stack">
+              <section class="bm-card">
+                <h2 class="bm-card-title mb">Colours</h2>
                 <div class="swatch-grid">
                   @for (s of swatches; track s) {
                     <div class="swatch-tile">
@@ -796,95 +823,97 @@
                         class="swatch-big"
                         [style.background]="'var(--' + s + ')'"
                       ></span>
-                      <span class="mono">--{{ s }}</span>
+                      <span class="bm-mono">--{{ s }}</span>
                     </div>
                   }
                 </div>
               </section>
 
-              <section class="card">
-                <h2 class="card-title mb">Type</h2>
+              <section class="bm-card">
+                <h2 class="bm-card-title mb">Type</h2>
                 <div class="type-scale">
-                  <span class="page-title">Page title 28</span>
-                  <span class="hero-title">Section title 20</span>
-                  <span class="card-title">Card title 14 semibold</span>
+                  <span class="bm-page-title">Page title 28</span>
+                  <span class="bm-hero-title">Section title 20</span>
+                  <span class="bm-card-title">Card title 14 semibold</span>
                   <span>Body text 14 — The quick brown fox.</span>
-                  <span class="muted">Muted 14 — secondary information</span>
-                  <span class="dim" style="font-size: 12px"
+                  <span class="bm-muted">Muted 14 — secondary information</span>
+                  <span class="bm-dim" style="font-size: 12px"
                     >Dim 12 — hints and timestamps</span
                   >
-                  <span class="mono"
+                  <span class="bm-mono"
                     >Mono — 5f2c9a…e91a · process_torrent</span
                   >
                 </div>
               </section>
 
-              <section class="card">
-                <h2 class="card-title mb">Buttons</h2>
-                <div class="row wrap">
-                  <button class="btn btn-primary">
-                    <span class="ico">add</span>Primary
+              <section class="bm-card">
+                <h2 class="bm-card-title mb">Buttons</h2>
+                <div class="bm-row wrap">
+                  <button class="bm-btn bm-btn-primary">
+                    <span class="bm-ico">add</span>Primary
                   </button>
-                  <button class="btn">Secondary</button>
-                  <button class="btn btn-ghost">Ghost</button>
-                  <button class="btn btn-danger">Danger</button>
-                  <button class="btn" disabled>Disabled</button>
-                  <button class="btn btn-sm">Small</button>
-                  <button class="btn btn-icon" aria-label="Settings">
-                    <span class="ico">settings</span>
+                  <button class="bm-btn">Secondary</button>
+                  <button class="bm-btn bm-btn-ghost">Ghost</button>
+                  <button class="bm-btn bm-btn-danger">Danger</button>
+                  <button class="bm-btn" disabled>Disabled</button>
+                  <button class="bm-btn bm-btn-sm">Small</button>
+                  <button class="bm-btn bm-btn-icon" aria-label="Settings">
+                    <span class="bm-ico">settings</span>
                   </button>
                 </div>
               </section>
 
-              <section class="card">
-                <h2 class="card-title mb">Badges, chips and status</h2>
-                <div class="row wrap mb">
-                  <span class="badge badge-ok"
-                    ><span class="dot dot-ok"></span>Running</span
+              <section class="bm-card">
+                <h2 class="bm-card-title mb">Badges, chips and status</h2>
+                <div class="bm-row wrap mb">
+                  <span class="bm-badge bm-badge-ok"
+                    ><span class="bm-dot bm-dot-ok"></span>Running</span
                   >
-                  <span class="badge badge-warn">Check</span>
-                  <span class="badge badge-danger">Failed</span>
-                  <span class="badge badge-info">Pending</span>
-                  <span class="badge badge-violet">1080p</span>
-                  <span class="badge">Neutral</span>
-                  <span class="badge badge-accent">Accent</span>
+                  <span class="bm-badge bm-badge-warn">Check</span>
+                  <span class="bm-badge bm-badge-danger">Failed</span>
+                  <span class="bm-badge bm-badge-info">Pending</span>
+                  <span class="bm-badge bm-badge-violet">1080p</span>
+                  <span class="bm-badge">Neutral</span>
+                  <span class="bm-badge bm-badge-accent">Accent</span>
                 </div>
-                <div class="chips">
-                  <button class="chip on">
-                    Selected <span class="count">412</span>
+                <div class="bm-chips">
+                  <button class="bm-chip on">
+                    Selected <span class="bm-count">412</span>
                   </button>
-                  <button class="chip">
-                    Not selected <span class="count">96</span>
+                  <button class="bm-chip">
+                    Not selected <span class="bm-count">96</span>
                   </button>
                 </div>
               </section>
 
-              <section class="card">
-                <h2 class="card-title mb">Form fields</h2>
+              <section class="bm-card">
+                <h2 class="bm-card-title mb">Form fields</h2>
                 <div class="form-grid">
-                  <div class="field">
-                    <label class="label" for="d-url">Prowlarr address</label>
+                  <div class="bm-field">
+                    <label class="bm-label" for="d-url">Prowlarr address</label>
                     <input
                       id="d-url"
-                      class="input"
+                      class="bm-input"
                       value="http://192.168.1.192:9696/prowlarr"
                     />
-                    <span class="hint">Where bitmagnet reaches Prowlarr.</span>
+                    <span class="bm-hint"
+                      >Where bitmagnet reaches Prowlarr.</span
+                    >
                   </div>
-                  <div class="field">
-                    <label class="label" for="d-sel">Log level</label>
-                    <select id="d-sel" class="select">
+                  <div class="bm-field">
+                    <label class="bm-label" for="d-sel">Log level</label>
+                    <select id="d-sel" class="bm-select">
                       <option>warn</option>
                       <option>info</option>
                       <option>debug</option>
                     </select>
-                    <span class="hint">Applies without a restart.</span>
+                    <span class="bm-hint">Applies without a restart.</span>
                   </div>
-                  <div class="field">
-                    <span class="label">Switch</span>
-                    <div class="row">
+                  <div class="bm-field">
+                    <span class="bm-label">Switch</span>
+                    <div class="bm-row">
                       <button
-                        class="switch"
+                        class="bm-switch"
                         role="switch"
                         [class.on]="switchOn()"
                         [attr.aria-checked]="switchOn()"
@@ -897,49 +926,53 @@
                 </div>
               </section>
 
-              <div class="grid grid-2">
-                <section class="card">
-                  <h2 class="card-title mb">Messages</h2>
-                  <div class="stack">
-                    <div class="alert">
-                      <span class="ico">info</span>
+              <div class="bm-grid bm-grid-2">
+                <section class="bm-card">
+                  <h2 class="bm-card-title mb">Messages</h2>
+                  <div class="bm-stack">
+                    <div class="bm-alert">
+                      <span class="bm-ico">info</span>
                       <div>
                         Settings marked “Restart” apply after a restart.
                       </div>
                     </div>
-                    <div class="problem">
-                      <span class="ico">warning</span>
+                    <div class="bm-problem">
+                      <span class="bm-ico">warning</span>
                       <div>
-                        <div class="problem-title">One RSS feed is failing</div>
-                        <div class="problem-body">
+                        <div class="bm-problem-title">
+                          One RSS feed is failing
+                        </div>
+                        <div class="bm-problem-body">
                           “Linux ISOs” returned 404 three times in a row.
                         </div>
-                        <button class="btn btn-sm">Open feed</button>
+                        <button class="bm-btn bm-btn-sm">Open feed</button>
                       </div>
                     </div>
-                    <div class="toast">
-                      <span class="ico">check_circle</span>
-                      <span class="grow">Settings saved</span>
-                      <button class="btn btn-ghost btn-sm">Undo</button>
+                    <div class="bm-toast">
+                      <span class="bm-ico">check_circle</span>
+                      <span class="bm-grow">Settings saved</span>
+                      <button class="bm-btn bm-btn-ghost bm-btn-sm">
+                        Undo
+                      </button>
                     </div>
                   </div>
                 </section>
-                <section class="card">
-                  <h2 class="card-title mb">Empty and loading</h2>
-                  <div class="empty">
-                    <span class="empty-mark"
-                      ><span class="ico">rss_feed</span></span
+                <section class="bm-card">
+                  <h2 class="bm-card-title mb">Empty and loading</h2>
+                  <div class="bm-empty">
+                    <span class="bm-empty-mark"
+                      ><span class="bm-ico">rss_feed</span></span
                     >
-                    <span class="empty-title">No RSS feeds yet</span>
+                    <span class="bm-empty-title">No RSS feeds yet</span>
                     <span>Add a feed to pull new torrents on a schedule.</span>
-                    <button class="btn btn-primary btn-sm mt-1">
-                      <span class="ico">add</span>Add feed
+                    <button class="bm-btn bm-btn-primary bm-btn-sm mt-1">
+                      <span class="bm-ico">add</span>Add feed
                     </button>
                   </div>
-                  <div class="stack skel">
-                    <span class="skeleton" style="width: 70%"></span>
-                    <span class="skeleton" style="width: 45%"></span>
-                    <span class="skeleton" style="width: 60%"></span>
+                  <div class="bm-stack skel">
+                    <span class="bm-skeleton" style="width: 70%"></span>
+                    <span class="bm-skeleton" style="width: 45%"></span>
+                    <span class="bm-skeleton" style="width: 60%"></span>
                   </div>
                 </section>
               </div>

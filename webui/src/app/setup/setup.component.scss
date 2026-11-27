@@ -44,21 +44,21 @@ mat-stepper {
     margin-top: 2px;
   }
   &.warn {
-    color: var(--mat-sys-tertiary, #ff9800);
+    color: var(--warn-fg);
     opacity: 1;
   }
 }
 
 .ok {
-  color: var(--mat-sys-primary, inherit);
+  color: var(--accent);
 }
 
 .error {
-  color: var(--mat-sys-error, #f44336);
+  color: var(--danger-fg);
 }
 
 .embedded {
-  border: 1px solid var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.3));
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
   padding: 0 12px;
   max-height: 70vh;
@@ -100,7 +100,7 @@ mat-stepper {
     padding: 4px 0;
   }
   .state-done mat-icon {
-    color: var(--mat-sys-primary, inherit);
+    color: var(--accent);
   }
   .state-skipped mat-icon,
   .state-todo mat-icon {

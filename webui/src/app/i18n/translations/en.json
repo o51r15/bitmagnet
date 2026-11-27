@@ -220,7 +220,19 @@
     "log_out": "Log out",
     "menu": "Menu",
     "collapse_menu": "Collapse menu",
-    "expand_menu": "Expand menu"
+    "expand_menu": "Expand menu",
+    "group_find": "Find",
+    "group_manage": "Manage",
+    "search_placeholder": "Search torrents",
+    "search_hint": "Press / to search",
+    "light_theme": "Light theme",
+    "dark_theme": "Dark theme",
+    "follow_system": "Follow system",
+    "theme": "Theme",
+    "help": "Help and links",
+    "fork_on_github": "This fork on GitHub",
+    "open_menu": "Open menu",
+    "close_menu": "Close menu"
   },
   "paginator": {
     "first_page": "First page",
@@ -323,7 +335,8 @@
     "overview": "Overview",
     "sources": "Sources",
     "settings": "Settings",
-    "system": "System"
+    "system": "System",
+    "dht": "DHT"
   },
   "torrents": {
     "classification": "Classification",
@@ -457,7 +470,10 @@
       "title": "Finish setting up",
       "open": "Continue setup",
       "dismiss": "Dismiss"
-    }
+    },
+    "subtitle": "What bitmagnet is doing right now.",
+    "health_detail": "{{n}} health checks. Details are on the System page.",
+    "view_system": "View system"
   },
   "sources": {
     "tabs": {
@@ -477,7 +493,8 @@
       "health": "Health check",
       "tuning": "Crawler tuning in Settings › Network",
       "vpn_note": "The crawler announces this machine's IP address to the DHT. Run it behind a VPN unless you are sure."
-    }
+    },
+    "subtitle": "Everywhere new torrents come from."
   },
   "rss": {
     "intro": "Poll RSS and Torznab feeds for new torrents.",
@@ -634,7 +651,8 @@
     "saved": "Saved.",
     "discard": "Discard",
     "save": "Save",
-    "dismiss": "OK"
+    "dismiss": "OK",
+    "subtitle": "How bitmagnet runs. Changes save here; some need a restart."
   },
   "system": {
     "about": "This instance",
@@ -671,7 +689,8 @@
       "hint": "Applies saved settings. Searches pause for a few seconds.",
       "pending": "{{n}} saved setting(s) take effect after a restart.",
       "now": "Restart now"
-    }
+    },
+    "subtitle": "Health, database, queues and maintenance."
   },
   "setup": {
     "title": "Set up bitmagnet",

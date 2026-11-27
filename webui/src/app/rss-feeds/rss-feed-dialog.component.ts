@@ -63,11 +63,11 @@ const durationValidator = (c: AbstractControl): ValidationErrors | null => {
       margin: 8px 0 0;
     }
     .error {
-      color: var(--mat-sys-error, #f44336);
+      color: var(--danger-fg);
       margin: 0;
     }
     .delete {
-      color: var(--mat-sys-error, #f44336);
+      color: var(--danger-fg);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

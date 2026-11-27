@@ -26,6 +26,7 @@ import { AuthService } from "../auth/auth.service";
 import { DocumentTitleComponent } from "../layout/document-title.component";
 import { ProwlarrComponent } from "../prowlarr/prowlarr.component";
 import { SettingsService } from "../settings/settings.service";
+import { UI } from "../ui";
 import {
   ModeRequest,
   RegisterResult,
@@ -53,6 +54,7 @@ function errorText(e: unknown): string {
   selector: "app-setup",
   imports: [
     AppModule,
+    ...UI,
     MatStepperModule,
     MatRadioModule,
     MatSlideToggleModule,

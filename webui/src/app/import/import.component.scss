@@ -19,7 +19,7 @@
   }
 
   .file-name {
-    color: var(--mat-theme-text-secondary-on-background, #666);
+    color: var(--text-muted);
     font-size: 0.9em;
   }
 }
@@ -64,11 +64,11 @@
 
   .resource-desc {
     font-size: 0.85em;
-    color: var(--mat-theme-text-secondary-on-background, #666);
+    color: var(--text-muted);
   }
 
   .resource-link-icon {
-    color: var(--mat-theme-text-secondary-on-background, #666);
+    color: var(--text-muted);
     font-size: 18px;
     width: 18px;
     height: 18px;
@@ -163,13 +163,13 @@
 
   .stat-label {
     font-size: 0.85em;
-    color: var(--mat-theme-text-secondary-on-background, #666);
+    color: var(--text-muted);
   }
 
   .progress-note {
     margin-top: 16px;
     font-size: 0.85em;
-    color: var(--mat-theme-text-secondary-on-background, #666);
+    color: var(--text-muted);
     font-style: italic;
   }
 }

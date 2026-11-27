@@ -1,128 +1,53 @@
 @use "../shared-page";
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px;
-  border-radius: 12px;
-  text-decoration: none;
+.hero-link {
   color: inherit;
-  background: var(--mat-sys-surface-container, rgba(127, 127, 127, 0.08));
-  border: 1px solid var(--mat-sys-outline-variant, transparent);
+  text-decoration: none;
+  margin-bottom: var(--space-4);
+  transition: filter var(--t-fast);
   &:hover {
-    background: var(
-      --mat-sys-surface-container-high,
-      rgba(127, 127, 127, 0.14)
-    );
+    filter: brightness(1.06);
   }
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary, currentColor);
-  }
-  mat-progress-bar {
-    margin-top: 6px;
-    border-radius: 4px;
-    &.warn {
-      --mat-progress-bar-active-indicator-color: var(--mat-sys-error, #f44336);
-    }
-  }
-}
-
-.card-label {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.7;
-}
-
-.card-value {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 26px;
-  font-weight: 500;
-  line-height: 1.2;
-  &.status-up {
-    color: var(--mat-sys-primary, inherit);
-  }
-  &.status-degraded,
-  &.status-error {
-    color: var(--mat-sys-error, #f44336);
-  }
-}
-
-.card-sub {
-  font-size: 13px;
-  opacity: 0.75;
-}
-
-.attention {
-  margin-bottom: 24px;
-  h3 {
-    margin: 0 0 8px;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 6px 8px 6px 12px;
-    border-radius: 8px;
-    margin-bottom: 4px;
-    background: var(--mat-sys-surface-container-low, rgba(127, 127, 127, 0.06));
-    span {
-      flex: 1;
-    }
-    &.sev-error mat-icon {
-      color: var(--mat-sys-error, #f44336);
-    }
-    &.sev-warning mat-icon {
-      color: var(--mat-sys-tertiary, #ff9800);
-    }
-  }
-}
-
-.all-good {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  opacity: 0.8;
   mat-icon {
-    color: var(--mat-sys-primary, inherit);
+    width: 24px;
+    height: 24px;
+    font-size: 24px;
   }
 }
 
-.muted {
-  opacity: 0.6;
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-bottom: var(--space-4);
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
-.charts {
-  margin-top: 24px;
+.value-skel {
+  width: 50%;
+  height: 28px;
+  margin: 4px 0;
+}
+
+.bm-meter {
+  margin: 6px 0 2px;
 }
 
 .setup-card {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 24px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--mat-sys-primary-container, rgba(127, 127, 127, 0.12));
-  color: var(--mat-sys-on-primary-container, inherit);
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  background: var(--accent-soft);
+  color: var(--text);
+  > .bm-ico {
+    color: var(--accent);
+  }
 }
 
 .setup-text {
@@ -130,5 +55,56 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 14px;
+  font-size: var(--fs-sm);
+  span {
+    color: var(--text-muted);
+  }
+}
+
+.attention {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-5);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-sm);
+    &:last-child {
+      border-bottom: 0;
+    }
+    mat-icon {
+      flex: none;
+      color: var(--info-fg);
+    }
+    &.sev-error mat-icon {
+      color: var(--danger-fg);
+    }
+    &.sev-warning mat-icon {
+      color: var(--warn-fg);
+    }
+  }
+}
+
+.all-good {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  color: var(--text-muted);
+  .bm-ico {
+    color: var(--ok-fg);
+  }
+}
+
+app-ingest-status {
+  display: block;
+  margin-top: var(--space-4);
+}
+
+.charts {
+  margin-top: var(--space-4);
 }

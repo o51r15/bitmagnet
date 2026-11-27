@@ -42,11 +42,11 @@ a[mat-tab-link] mat-icon {
   margin-bottom: 12px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--mat-sys-secondary-container, rgba(127, 127, 127, 0.12));
-  color: var(--mat-sys-on-secondary-container, inherit);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
   &.warn {
-    background: var(--mat-sys-error-container, rgba(244, 67, 54, 0.15));
-    color: var(--mat-sys-on-error-container, inherit);
+    background: var(--danger-bg);
+    color: var(--mat-sys-on-error-container);
   }
 }
 
@@ -87,8 +87,7 @@ mat-tab-nav-panel {
   td {
     text-align: left;
     padding: 6px 10px;
-    border-bottom: 1px solid
-      var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.25));
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
     vertical-align: top;
   }
   .val {
@@ -106,15 +105,15 @@ mat-tab-nav-panel {
   align-items: center;
   gap: 8px;
   padding: 10px 24px;
-  background: var(--mat-sys-surface-container-high, #333);
-  border-top: 1px solid var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.3));
+  background: var(--mat-sys-surface-container-high);
+  border-top: 1px solid var(--mat-sys-outline-variant);
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .error {
-  color: var(--mat-sys-error, #f44336);
+  color: var(--danger-fg);
 }
 
 .ok {
-  color: var(--mat-sys-primary, inherit);
+  color: var(--accent);
 }

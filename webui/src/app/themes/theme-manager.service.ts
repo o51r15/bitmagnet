@@ -1,79 +1,92 @@
-import { Injectable, inject, DOCUMENT } from "@angular/core";
+import { Injectable, inject, DOCUMENT, signal } from "@angular/core";
 import { BehaviorSubject } from "rxjs";
 import { BrowserStorageService } from "../browser-storage/browser-storage.service";
-import {
-  defaultDarkTheme,
-  defaultLightTheme,
-  ThemeKey,
-  themes,
-} from "./theme-registry";
 
-const LOCAL_STORAGE_KEY = "bitmagnet-theme";
+/** The two colour schemes the UI ships. */
+export type ThemeMode = "dark" | "light";
+/** What the user picked: a fixed scheme, or follow the system. */
+export type ThemeChoice = ThemeMode | "auto";
+
+export const THEME_STORAGE_KEY = "bitmagnet-theme";
+
+/**
+ * Themes saved by older versions map onto the new schemes, so nobody's choice
+ * silently resets after the upgrade.
+ */
+const LEGACY_THEMES: Record<string, ThemeMode> = {
+  classic: "light",
+  clean: "light",
+  neon: "dark",
+  tundra: "dark",
+};
+
+export function parseStoredTheme(value: string | null): ThemeMode | undefined {
+  if (value === "dark" || value === "light") {
+    return value;
+  }
+  return value ? LEGACY_THEMES[value] : undefined;
+}
 
 @Injectable({ providedIn: "root" })
 export class ThemeManager {
   private document = inject(DOCUMENT);
-  private browserStorage = inject(BrowserStorageService);
-  private _window = this.document.defaultView;
-  private selectedThemeSubject = new BehaviorSubject<ThemeKey | undefined>(
-    undefined,
+  private storage = inject(BrowserStorageService);
+  private media = this.document.defaultView?.matchMedia?.(
+    "(prefers-color-scheme: dark)",
   );
-  public selectedTheme$ = this.selectedThemeSubject.asObservable();
-  public selectedTheme?: ThemeKey;
-  public themes = Object.values(themes);
+
+  /** The user's choice ("auto" follows the system). */
+  readonly choice = signal<ThemeChoice>("auto");
+  /** The scheme actually shown. */
+  readonly mode = signal<ThemeMode>("dark");
+
+  private modeSubject = new BehaviorSubject<ThemeMode>("dark");
+  /** Emits the scheme shown whenever it changes (charts re-read colours). */
+  readonly mode$ = this.modeSubject.asObservable();
 
   constructor() {
-    this.setActiveTheme(this.getPreferredTheme());
-    this.windowMatchMediaPrefersDark()?.addEventListener("change", () => {
-      const storedTheme = this.getStoredTheme();
-      if (!storedTheme) {
-        this.setActiveTheme(this.getAutoTheme());
+    const raw = this.storage.get(THEME_STORAGE_KEY);
+    const stored = parseStoredTheme(raw);
+    if (stored && raw !== stored) {
+      // Rewrite a legacy key once so the stored value is the new form.
+      this.storage.set(THEME_STORAGE_KEY, stored);
+    }
+    this.choice.set(stored ?? "auto");
+    this.apply();
+    this.media?.addEventListener("change", () => {
+      if (this.choice() === "auto") {
+        this.apply();
       }
     });
   }
 
-  getPreferredTheme = (): ThemeKey => {
-    return this.getStoredTheme() ?? this.getAutoTheme();
-  };
-
-  getStoredTheme = (): ThemeKey | undefined => {
-    const value = this.browserStorage.get(LOCAL_STORAGE_KEY);
-    return value && value in themes ? (value as ThemeKey) : undefined;
-  };
-
-  getAutoTheme = (): ThemeKey => {
-    return this.windowMatchMediaPrefersDark()?.matches
-      ? defaultDarkTheme
-      : defaultLightTheme;
-  };
-
-  setTheme = (theme: string) => {
-    this.setActiveTheme(theme);
-    this.setStoredTheme(this.selectedTheme ?? "auto");
-  };
-
-  private setActiveTheme = (theme: string) => {
-    if (theme === "auto" || !(theme in themes)) {
-      theme = this.getAutoTheme();
-      this.selectedTheme = undefined;
+  setTheme(choice: ThemeChoice): void {
+    this.choice.set(choice);
+    if (choice === "auto") {
+      this.storage.remove(THEME_STORAGE_KEY);
     } else {
-      this.selectedTheme = theme as ThemeKey;
+      this.storage.set(THEME_STORAGE_KEY, choice);
     }
-    this.document.documentElement.setAttribute("data-bitmagnet-theme", theme);
-    this.selectedThemeSubject.next(this.selectedTheme);
-  };
+    this.apply();
+  }
 
-  private setStoredTheme = (theme: ThemeKey | "auto") => {
-    if (theme === "auto") {
-      this.browserStorage.remove(LOCAL_STORAGE_KEY);
-    } else {
-      this.browserStorage.set(LOCAL_STORAGE_KEY, theme);
-    }
-  };
+  /** Switch to the other scheme and remember it. */
+  toggle(): void {
+    this.setTheme(this.mode() === "dark" ? "light" : "dark");
+  }
 
-  private windowMatchMediaPrefersDark(): MediaQueryList | undefined {
-    return this._window && this._window.matchMedia
-      ? this._window.matchMedia("(prefers-color-scheme: dark)")
-      : undefined;
+  private apply(): void {
+    const choice = this.choice();
+    const mode: ThemeMode =
+      choice === "auto"
+        ? this.media?.matches === false
+          ? "light"
+          : "dark"
+        : choice;
+    const root = this.document.documentElement;
+    root.classList.add("bm");
+    root.setAttribute("data-theme", mode);
+    this.mode.set(mode);
+    this.modeSubject.next(mode);
   }
 }
