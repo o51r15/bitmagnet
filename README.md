@@ -22,7 +22,7 @@ Upstream bitmagnet is alpha software that, under sustained load, tends to exhaus
 ## Features
 
 - **Stability fixes** — queue index fix ([#496](https://github.com/bitmagnet-io/bitmagnet/issues/496)), DHT network recovery ([#359](https://github.com/bitmagnet-io/bitmagnet/issues/359)), UDP connection cap, queue backpressure, bootstrap node updates, BEP-47 padding exclusion, and a disk guardian script
-- **Prowlarr integration** — scheduled crawling of configured indexers into a persistent local index that survives indexer downtime, with a per-indexer Crawl Now button and seed count refresh
+- **Prowlarr integration** — connect from the Prowlarr page, test which indexers return usable info hashes, tick the ones to crawl; changes apply immediately. Crawls land in a persistent local index that survives indexer downtime, with per-indexer Crawl Now and seed count refresh
 - **Bulk database import** — import existing torrent database dumps (RARBG, Pirate Bay, magnetico, and more) through the web UI; auto-detects CSV, NDJSON, SQL dump, and SQLite formats, streams large files instead of loading them into memory, runs asynchronously with live progress, filters by category, and trim-protects imported sources
 - **RSS feed ingestion** — poll RSS and Torznab feeds on a per-feed schedule; a format-agnostic parser resolves an info hash from magnet links (hex or base32), Torznab/Newznab attributes, plain `info_hash` tags, ezRSS blocks, or a bare-hash GUID, and decodes non-UTF-8 feeds
 - **OMDb enrichment** — Rotten Tomatoes scores, Metacritic ratings, awards, and box office data via the OMDb API, applied automatically after TMDB classification on both DHT and Prowlarr torrents

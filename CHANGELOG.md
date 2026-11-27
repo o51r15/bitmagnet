@@ -23,6 +23,10 @@ Modernization phases 0–1: safety net, toolchain, and zero-config boot.
 
 ### Added
 
+- **Prowlarr from the web UI** (phase 1.5). Connect with URL and API key (URL base fixed up
+  automatically), test indexers for usable info hashes, pick indexers, intervals and categories;
+  changes apply immediately through a reconciler, with no restart. Existing `config.yml` setups keep
+  crawling until imported with one click. New `settings` table and indexer state (migration 00028).
 - `processor.concurrency` is a real setting (default 1; it was silently ignored before) and
   `postgres.max_conns` sizes the connection pool.
 - Warnings for config-file keys nothing reads, with "did you mean" hints.
