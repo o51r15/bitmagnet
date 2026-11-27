@@ -34,30 +34,7 @@ Upstream bitmagnet is alpha software that, under sustained load, tends to exhaus
 
 ### Docker (recommended)
 
-1. Get a free [TMDB API key](https://www.themoviedb.org/settings/api).
-
-2. Create the config directory and `config.yml`:
-
-```bash
-mkdir -p ~/docker/bitmagnet/config ~/docker/bitmagnet/data/postgres
-```
-
-```yaml
-# ~/docker/bitmagnet/config/config.yml
-dht_crawler:
-  scaling_factor: 1
-  save_files_threshold: 50
-  save_pieces: false
-  rescrape_threshold: 720h
-processor:
-  concurrency: 2
-tmdb:
-  enabled: true
-log:
-  level: warn
-```
-
-3. Deploy with Docker Compose:
+1. Save this as `docker-compose.yml` (the same file is in the repository root):
 
 ```yaml
 services:
@@ -66,20 +43,14 @@ services:
     container_name: bitmagnet
     restart: unless-stopped
     ports:
-      - "3333:3333"
+      - "3333:3333"       # web UI, API, Torznab
+      - "3334:3334/tcp"   # DHT
+      - "3334:3334/udp"   # DHT
     environment:
       - POSTGRES_HOST=postgres
-      - POSTGRES_PASSWORD=postgres
-      - TMDB_API_KEY=your_tmdb_key_here   # free at themoviedb.org/settings/api
+      - POSTGRES_PASSWORD=postgres       # change both passwords together
       - TZ=UTC
-    volumes:
-      - ~/docker/bitmagnet/config:/root/.config/bitmagnet
-    command:
-      - worker
-      - run
-      - --keys=http_server
-      - --keys=queue_server
-      - --keys=dht_crawler
+      # - TMDB_API_KEY=                  # optional, free at themoviedb.org/settings/api
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,19 +59,28 @@ services:
     image: postgres:16-alpine
     container_name: bitmagnet-postgres
     restart: unless-stopped
-    volumes:
-      - ~/docker/bitmagnet/data/postgres:/var/lib/postgresql/data
+    shm_size: 256m
     environment:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=bitmagnet
-      - PGUSER=postgres
+      - TZ=UTC
+    volumes:
+      - /srv/bitmagnet/postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       start_period: 20s
+      interval: 10s
 ```
 
-Dashboard: **<http://localhost:3333>**
+2. Start it:
+
+```bash
+docker compose up -d
+```
+
+3. Open **<http://localhost:3333>**. Torrents from the DHT start appearing within a few minutes.
+
+No `config.yml` and no `command:` are needed: the image starts the web UI, queue, DHT crawler, and the Prowlarr, RSS and trim workers (which stay idle until configured). A tuned layout for an 8 GB host is in [`deploy/examples/8gb-host.yml`](deploy/examples/8gb-host.yml).
 
 ### From Source
 

@@ -1,44 +1,36 @@
-services:
+# bitmagnet: minimal setup. Copy this file, run `docker compose up -d`,
+# open http://<host>:3333. No config files are needed.
+#
+# Tuned layout for an 8 GB host (memory limits, Postgres tuning):
+#   deploy/examples/8gb-host.yml
 
+services:
   bitmagnet:
-    image: ghcr.io/o51r15/bitmagnet:latest   # stability fork
+    image: ghcr.io/o51r15/bitmagnet:latest
     container_name: bitmagnet
     restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          # 1GB hard cap on an 8GB host.
-          # OS + Postgres (2GB) + bitmagnet (1GB) = ~3GB committed,
-          # leaving ~5GB free for OS page cache and other services.
-          memory: 1g
-        reservations:
-          memory: 256m
+    ports:
+      - "3333:3333"       # web UI, API, Torznab
+      - "3334:3334/tcp"   # DHT
+      - "3334:3334/udp"   # DHT
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PASSWORD=postgres       # change both passwords together
+      - TZ=UTC
+      # Optional: a free personal key from themoviedb.org/settings/api
+      # gives faster, more reliable movie/TV matching than the shared default.
+      # - TMDB_API_KEY=
+      # Optional: stop new DHT torrents once the database reaches this size.
+      # - STORAGE_GUARD_MAX_DATABASE_SIZE=200GB
     ulimits:
       nofile:
         soft: 65535
         hard: 65535
-    ports:
-      - "3333:3333"
-      - "3334:3334/tcp"
-      - "3334:3334/udp"
-    environment:
-      - POSTGRES_HOST=postgres
-      - POSTGRES_PASSWORD=postgres        # change if you want a stronger password
-      - TMDB_API_KEY=your_tmdb_key_here  # free at themoviedb.org/settings/api
-      - TZ=UTC
-      # Optional enrichment — off unless set to true. Note the _API_KEY spelling.
-      - OMDB_ENABLED=false
-      - OMDB_API_KEY=                     # omdbapi.com/apikey.aspx
-      - TPDB_ENABLED=false
-      - TPDB_API_KEY=                     # theporndb.net
-    volumes:
-      - /home/o51r15/docker/bitmagnet/config:/root/.config/bitmagnet
-    command:
-      - worker
-      - run
-      - --keys=http_server
-      - --keys=queue_server
-      - --keys=dht_crawler
+    # On a small host, cap memory (8 GB host guidance: 1g here, 2g for Postgres):
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 1g
     depends_on:
       postgres:
         condition: service_healthy
@@ -47,66 +39,18 @@ services:
     image: postgres:16-alpine
     container_name: bitmagnet-postgres
     restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          # 2GB for Postgres on an 8GB host.
-          # shared_buffers is 512MB (~25% of limit) — do not exceed this ratio
-          # or Postgres will fight with the OS page cache for the same pages.
-          memory: 2g
-        reservations:
-          memory: 512m
-    shm_size: 512m
-    volumes:
-      - /home/o51r15/docker/bitmagnet/data/postgres:/var/lib/postgresql/data
-      # Uncomment to expose Postgres for direct access:
-      # ports:
-      #   - "5432:5432"
+    shm_size: 256m
     environment:
-      - POSTGRES_PASSWORD=postgres        # must match POSTGRES_PASSWORD above
+      - POSTGRES_PASSWORD=postgres       # must match the bitmagnet service
       - POSTGRES_DB=bitmagnet
-      - PGUSER=postgres
       - TZ=UTC
-    command:
-      - postgres
-      # ---- Memory --------------------------------------------------------
-      # All tunings below are standard Postgres -c flags applied at startup.
-      # No custom image required — this is vanilla postgres:16-alpine.
-      - -c
-      - shared_buffers=512MB
-      - -c
-      - effective_cache_size=1536MB
-      - -c
-      - work_mem=8MB
-      - -c
-      - maintenance_work_mem=64MB
-      # ---- Connections ---------------------------------------------------
-      - -c
-      - max_connections=50
-      # ---- WAL / Checkpoints ---------------------------------------------
-      - -c
-      - wal_buffers=16MB
-      - -c
-      - checkpoint_completion_target=0.9
-      - -c
-      - max_wal_size=1GB
-      # ---- SSD optimisation ----------------------------------------------
-      - -c
-      - random_page_cost=1.1
-      # ---- Autovacuum ----------------------------------------------------
-      - -c
-      - autovacuum_vacuum_scale_factor=0.05
-      - -c
-      - autovacuum_analyze_scale_factor=0.025
-      - -c
-      - autovacuum_vacuum_cost_delay=2ms
-      - -c
-      - autovacuum_naptime=20s
-      - -c
-      - autovacuum_max_workers=2
+    volumes:
+      - /srv/bitmagnet/postgres:/var/lib/postgresql/data
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 2g
     healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       start_period: 20s
       interval: 10s
