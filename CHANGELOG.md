@@ -23,6 +23,18 @@ Modernization phases 0–1: safety net, toolchain, and zero-config boot.
 
 ### Added
 
+- **Optional login and API key** (phase 3, `8cbbab6`). Set a password in Settings › Security and every
+  page and API needs a session or the API key; Torznab takes `?apikey=` (what Prowlarr sends).
+  With no password set nothing changes, so upgrades never lock anyone out. `AUTH_METHOD=none` turns
+  login off for a forgotten password. Optional bypass for the local network.
+- **New web UI shell** (phase 3). Sidebar with Search, Overview (status cards and a "needs attention"
+  list), Sources (DHT, Prowlarr, RSS feeds, Import), Settings (every setting, with where its value
+  comes from, Reset, and env locks) and System (workers, health, queues, Restart). RSS feeds can be
+  added and edited from the UI. Saved settings that need a restart show a bar with a one-click
+  restart that reconnects on its own. Old addresses (`/dashboard`, `/prowlarr`, …) redirect.
+- **Settings stored in the database** (phase 2): environment variables still win, then values saved
+  in the UI, then `config.yml`, then defaults. One-click import of `config.yml` values.
+
 - **Prowlarr from the web UI** (phase 1.5). Connect with URL and API key (URL base fixed up
   automatically), test indexers for usable info hashes, pick indexers, intervals and categories;
   changes apply immediately through a reconciler, with no restart. Existing `config.yml` setups keep
@@ -37,6 +49,12 @@ Modernization phases 0–1: safety net, toolchain, and zero-config boot.
 
 ### Changed
 
+- **Safer HTTP defaults** (`a4d028e`). `pprof` is no longer enabled by `http_server.options: ["*"]`
+  (list it to opt in); browser cross-origin requests are refused unless
+  `http_server.cors.allowed_origins` allows them (`["*"]` restores the old behaviour);
+  `X-Forwarded-For` is ignored unless the sender is in the new `http_server.trusted_proxies`.
+- Existing installs keep Torznab open after upgrading (migration 00029) until the API key check is
+  switched on in Settings › Security.
 - Defaults: `dht_crawler.scaling_factor` 10→1, `dht_crawler.save_files_threshold` 100→50,
   `log.level` info→warn.
 - Generic `docker-compose.yml` with no config mount or command; the tuned layout moved to
