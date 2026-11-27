@@ -1,0 +1,109 @@
+<ng-container *transloco="let t">
+  <app-document-title [parts]="[t('routes.overview')]" />
+  <div class="page">
+    <h2 class="page-title">{{ t("routes.overview") }}</h2>
+
+    <div class="cards">
+      <a class="card" routerLink="/system">
+        <span class="card-label">{{ t("overview.cards.health") }}</span>
+        @if (health(); as h) {
+          <span class="card-value status-{{ h.status }}">
+            <mat-icon>{{ h.icon }}</mat-icon>
+            {{ t("overview.health." + h.status) }}
+          </span>
+          <span class="card-sub">{{
+            t("overview.checks", { n: h.checks.length })
+          }}</span>
+        } @else {
+          <span class="card-value muted">…</span>
+        }
+      </a>
+
+      <a class="card" routerLink="/sources">
+        <span class="card-label">{{ t("overview.cards.added_24h") }}</span>
+        @if (sources() !== null) {
+          <span class="card-value">{{ added24h() | number }}</span>
+          <span class="card-sub">
+            @if (lastAdded(); as last) {
+              {{ t("overview.last_added", { when: (last | timeAgo) }) }}
+            } @else {
+              {{ t("overview.nothing_recent") }}
+            }
+          </span>
+        } @else {
+          <span class="card-value muted">…</span>
+        }
+      </a>
+
+      <a class="card" routerLink="/settings/storage">
+        <span class="card-label">{{ t("overview.cards.database") }}</span>
+        @if (system()?.database; as db) {
+          <span class="card-value">{{ db.sizeBytes | filesize }}</span>
+          <span class="card-sub">
+            @if (db.limitBytes > 0) {
+              {{
+                t("overview.of_limit", {
+                  pct: dbPercent(),
+                  limit: (db.limitBytes | filesize),
+                })
+              }}
+            } @else {
+              {{ t("overview.no_limit") }}
+            }
+          </span>
+          @if (db.limitBytes > 0) {
+            <mat-progress-bar
+              mode="determinate"
+              [value]="dbPercent()"
+              [class.warn]="(dbPercent() ?? 0) >= 90"
+            />
+          }
+        } @else {
+          <span class="card-value muted">…</span>
+        }
+      </a>
+
+      <a class="card" routerLink="/sources">
+        <span class="card-label">{{ t("overview.cards.prowlarr") }}</span>
+        @if (indexers(); as list) {
+          <span class="card-value">{{ selectedIndexers() }}</span>
+          <span class="card-sub">{{
+            t("overview.indexers_selected", { total: list.length })
+          }}</span>
+        } @else {
+          <span class="card-value muted">–</span>
+          <span class="card-sub">{{
+            t("overview.prowlarr_not_connected")
+          }}</span>
+        }
+      </a>
+    </div>
+
+    <section class="attention">
+      <h3>{{ t("overview.needs_attention") }}</h3>
+      @if (attention().length === 0) {
+        <p class="all-good">
+          <mat-icon>check_circle</mat-icon>{{ t("overview.all_good") }}
+        </p>
+      } @else {
+        <ul>
+          @for (a of attention(); track a.key + (a.params?.["name"] ?? "")) {
+            <li class="sev-{{ a.severity }}">
+              <mat-icon>{{ a.icon }}</mat-icon>
+              <span>{{
+                t("overview.attention." + a.key, a.params ?? {})
+              }}</span>
+              <a mat-button [routerLink]="a.link">{{ t("overview.open") }}</a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <app-ingest-status />
+
+    <section class="charts">
+      <app-torrent-metrics />
+    </section>
+  </div>
+</ng-container>

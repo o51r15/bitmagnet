@@ -1,5 +1,17 @@
+.rss-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  .intro {
+    flex: 1;
+    margin: 0;
+    opacity: 0.8;
+  }
+}
+
 .rss-feeds-container {
-  padding: 16px;
+  padding: 16px 0;
   max-width: 1200px;
   margin: 0 auto;
 

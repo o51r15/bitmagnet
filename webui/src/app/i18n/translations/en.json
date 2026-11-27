@@ -217,7 +217,10 @@
     "sponsor": "Sponsor",
     "support_bitmagnet": "Support bitmagnet",
     "translate": "Translate",
-    "log_out": "Log out"
+    "log_out": "Log out",
+    "menu": "Menu",
+    "collapse_menu": "Collapse menu",
+    "expand_menu": "Expand menu"
   },
   "paginator": {
     "first_page": "First page",
@@ -315,7 +318,12 @@
     "visualize": "Visualize",
     "prowlarr": "Prowlarr",
     "rss_feeds": "RSS Feeds",
-    "import": "Import"
+    "import": "Import",
+    "search": "Search",
+    "overview": "Overview",
+    "sources": "Sources",
+    "settings": "Settings",
+    "system": "System"
   },
   "torrents": {
     "classification": "Classification",
@@ -409,6 +417,255 @@
         "rate_limited": "Too many attempts. Wait a minute and try again.",
         "unavailable": "Can't reach bitmagnet right now."
       }
+    }
+  },
+  "overview": {
+    "cards": {
+      "health": "Health",
+      "added_24h": "Added in 24 h",
+      "database": "Database",
+      "prowlarr": "Prowlarr indexers"
+    },
+    "health": {
+      "up": "Healthy",
+      "degraded": "Degraded",
+      "error": "Unreachable",
+      "unknown": "Checking…",
+      "started": "Starting",
+      "inactive": "Inactive",
+      "down": "Down"
+    },
+    "checks": "{{n}} checks",
+    "last_added": "Last added {{when}}",
+    "nothing_recent": "Nothing added recently",
+    "of_limit": "{{pct}}% of {{limit}}",
+    "no_limit": "No size limit set",
+    "indexers_selected": "selected of {{total}}",
+    "prowlarr_not_connected": "Not connected",
+    "needs_attention": "Needs attention",
+    "all_good": "Nothing needs your attention.",
+    "open": "Open",
+    "attention": {
+      "check_down": "Health check \"{{name}}\" is failing.",
+      "indexer_error": "Prowlarr indexer \"{{name}}\" failed on its last crawl.",
+      "storage_full": "The database is at its size limit ({{pct}}%). New DHT torrents are paused.",
+      "storage_high": "The database is at {{pct}}% of its size limit.",
+      "restart_pending": "Saved settings are waiting for a restart.",
+      "no_password": "No password is set. Anyone who can reach bitmagnet can change it."
+    }
+  },
+  "sources": {
+    "tabs": {
+      "dht": "DHT"
+    },
+    "dht": {
+      "intro": "The DHT crawler finds torrents by listening to the BitTorrent network. It needs a VPN or a host you are happy to expose.",
+      "toggle": "Run the DHT crawler in this container",
+      "restart_to_apply": "Saved; restart bitmagnet to apply.",
+      "running": "Running now.",
+      "stopped": "Not running in this container.",
+      "arriving": "DHT torrents arriving",
+      "arriving_hint": "From any container, including a separate DHT sidecar.",
+      "added_24h": "{{n}} in 24 h",
+      "nothing_7d": "Nothing in the last 7 days",
+      "never": "No DHT torrents yet",
+      "health": "Health check",
+      "tuning": "Crawler tuning in Settings › Network",
+      "vpn_note": "The crawler announces this machine's IP address to the DHT. Run it behind a VPN unless you are sure."
+    }
+  },
+  "rss": {
+    "intro": "Poll RSS and Torznab feeds for new torrents.",
+    "add": "Add feed",
+    "edit": "Edit",
+    "locked": "Feeds are set by an environment variable",
+    "empty": "No feeds yet. Use Add feed to start polling one.",
+    "dialog": {
+      "add_title": "Add feed",
+      "edit_title": "Edit feed",
+      "name": "Name",
+      "name_hint": "Letters, numbers, - and _ (up to 40). Used to tag the torrents.",
+      "name_fixed": "The name can't change because torrents are tagged with it.",
+      "name_taken": "A feed with this name already exists.",
+      "url": "Feed URL",
+      "url_hint": "RSS or Torznab address, including any key it needs.",
+      "url_invalid": "Enter an http:// or https:// address.",
+      "interval": "Check every",
+      "interval_hint": "For example 15m, 1h or 1h30m.",
+      "enabled": "Enabled",
+      "restart_note": "Feed changes take effect after bitmagnet restarts.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
+  },
+  "settings": {
+    "sections": {
+      "general": "General",
+      "connections": "Connections",
+      "storage": "Storage",
+      "network": "Network",
+      "security": "Security",
+      "advanced": "Advanced"
+    },
+    "intros": {
+      "general": "Logging, which parts of bitmagnet run, and how hard it works.",
+      "connections": "API keys for metadata services that enrich torrents.",
+      "storage": "Keep the database to a size you can live with.",
+      "network": "DHT crawler tuning and web server options.",
+      "security": "Who can use bitmagnet, and the key the arr apps use.",
+      "advanced": "Every setting bitmagnet resolved and where it came from. Read-only."
+    },
+    "load_failed": "Settings could not be loaded.",
+    "duration_invalid": "Use a duration like 90s, 15m or 2h.",
+    "locked_by_env": "Set by the {{env}} environment variable; change it there.",
+    "source": {
+      "env": "Environment",
+      "saved": "Saved",
+      "yaml": "config.yml",
+      "default": "Default"
+    },
+    "restart_pending_field": "Saved; takes effect after a restart",
+    "reset": "Reset",
+    "reset_hint": "Remove the saved value and use the default or config.yml value",
+    "add_value": "Add a value and press Enter",
+    "secret": {
+      "stored": "Stored",
+      "replace": "Replace",
+      "clear": "Remove",
+      "cancel": "Cancel",
+      "undo": "Undo",
+      "will_clear": "Will be removed when you save",
+      "placeholder": "Paste the key"
+    },
+    "workers": {
+      "http_required": "Required for this page to work",
+      "http_server": "Web interface and API",
+      "queue_server": "Background jobs",
+      "dht_crawler": "DHT crawler",
+      "prowlarr_crawler": "Prowlarr import",
+      "rssfeed_poller": "RSS feeds",
+      "db_trim": "Database trim"
+    },
+    "fields": {
+      "auth__local_network_bypass": "Skip login on the local network",
+      "auth__require_torznab_key": "Require the API key for Torznab",
+      "db_trim__enabled": "Trim old torrents",
+      "db_trim__dry_run": "Dry run",
+      "db_trim__protect_prowlarr_sources": "Keep Prowlarr torrents",
+      "db_trim__protect_imported_sources": "Keep imported torrents",
+      "db_trim__sources": "Trim rules",
+      "dht_crawler__max_queue_depth": "Max queue depth",
+      "dht_crawler__rescrape_threshold": "Rescrape after",
+      "dht_crawler__save_files_threshold": "Save file lists up to",
+      "dht_crawler__save_pieces": "Save piece hashes",
+      "dht_crawler__scaling_factor": "Crawl speed",
+      "http_server__cors__allowed_origins": "Allowed browser origins",
+      "http_server__trusted_proxies": "Trusted reverse proxies",
+      "log__level": "Log level",
+      "omdb__enabled": "OMDb",
+      "omdb__api_key": "OMDb API key",
+      "processor__concurrency": "Classification jobs at once",
+      "storage_guard__max_database_size": "Database size limit",
+      "tmdb__enabled": "TMDB",
+      "tmdb__api_key": "TMDB API key",
+      "tpdb__enabled": "ThePornDB",
+      "tpdb__api_key": "ThePornDB API key",
+      "workers__enabled": "Running in this container"
+    },
+    "trim": {
+      "source": "Source",
+      "max_age": "Max age (days)",
+      "min_seeds": "Min seeders",
+      "no_seed_data": "Skip if no seed data",
+      "remove": "Remove rule",
+      "add": "Add rule",
+      "hint": "A torrent is removed only when it is older than the max age AND has fewer seeders than the minimum. -1 switches a limit off. The default row covers sources without their own rule."
+    },
+    "security": {
+      "set_password": "Set a password",
+      "change_password": "Change password",
+      "open_mode": "No password yet: everyone who can reach bitmagnet can use it. Setting one turns the login on.",
+      "auth_off": "Login is switched off by AUTH_METHOD=none. You can set a new password without the old one.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Repeat new password",
+      "min_length": "At least 8 characters",
+      "mismatch": "The passwords don't match.",
+      "need_current": "Enter your current password.",
+      "saved": "Password saved.",
+      "save_password": "Save password",
+      "api_key": "API key",
+      "api_key_desc": "Give this key to Prowlarr, Sonarr and Radarr. It also works as an X-Api-Key header for scripts.",
+      "show": "Show",
+      "hide": "Hide",
+      "copy": "Copy",
+      "copied": "Copied",
+      "regenerate": "New key",
+      "regenerate_confirm": "Confirm new key",
+      "regenerate_warning": "Anything using the current key stops working until you give it the new one.",
+      "torznab_open_title": "Torznab is still open",
+      "torznab_open_body": "Searches from Prowlarr work without the API key. Add the key to the bitmagnet indexer in Prowlarr, then switch on \"Require the API key for Torznab\" below."
+    },
+    "import": {
+      "title": "{{n}} settings found in config.yml",
+      "body": "Copy them here so you can change them from this page.",
+      "button": "Import",
+      "done": "Imported {{n}}."
+    },
+    "advanced": {
+      "path": "Setting",
+      "value": "Value",
+      "source": "From",
+      "env": "Environment variable",
+      "note": "Priority: environment, then saved here, then config.yml, then the default."
+    },
+    "extras": {
+      "toggle": "Show extra metadata services",
+      "hint": "OMDb and ThePornDB are optional and off by default."
+    },
+    "elsewhere": "Also configured from their own pages:",
+    "unsaved": "{{n}} unsaved change(s)",
+    "saved": "Saved.",
+    "discard": "Discard",
+    "save": "Save",
+    "dismiss": "OK"
+  },
+  "system": {
+    "about": "This instance",
+    "version": "Version",
+    "running_since": "Started",
+    "database": "Database size",
+    "dht_paused": "DHT paused (size limit)",
+    "unavailable": "System information is unavailable.",
+    "workers": "Running parts",
+    "workers_source": {
+      "default": "defaults",
+      "env": "set by WORKERS_ENABLED",
+      "database": "set in Settings",
+      "config_yml": "set in config.yml"
+    },
+    "worker": {
+      "running": "running",
+      "enabled_not_started": "enabled, not started",
+      "off": "off"
+    },
+    "change_workers": "Change in Settings",
+    "health": "Health checks",
+    "restart": {
+      "title": "Restarting bitmagnet…",
+      "stopping": "Stopping…",
+      "starting": "Waiting for bitmagnet to come back…",
+      "slow": "This is taking longer than usual. Large databases can take a minute.",
+      "failed_title": "bitmagnet didn't come back",
+      "failed_body": "Check the container. It needs a Docker restart policy (for example restart: unless-stopped) to start again on its own.",
+      "close": "Close",
+      "button": "Restart",
+      "confirm": "Confirm restart",
+      "cancel": "Cancel",
+      "hint": "Applies saved settings. Searches pause for a few seconds.",
+      "pending": "{{n}} saved setting(s) take effect after a restart.",
+      "now": "Restart now"
     }
   }
 }

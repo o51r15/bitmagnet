@@ -1,6 +1,11 @@
 import { Routes } from "@angular/router";
 import { authGuard, loginPageGuard } from "./auth/auth.guard";
 
+/** Asks before leaving a page with unsaved edits. */
+const unsavedChangesGuard = (c: { hasUnsavedChanges?: () => boolean }) =>
+  !c.hasUnsavedChanges?.() ||
+  window.confirm("You have unsaved changes. Leave anyway?");
+
 const appRoutes: Routes = [
   {
     path: "",
@@ -29,24 +34,59 @@ const appRoutes: Routes = [
     ],
   },
   {
-    path: "dashboard",
+    path: "overview",
     loadComponent: () =>
-      import("./dashboard/dashboard.component").then(
-        (c) => c.DashboardComponent,
-      ),
+      import("./overview/overview.component").then((c) => c.OverviewComponent),
+  },
+  {
+    path: "sources",
+    loadComponent: () =>
+      import("./sources/sources.component").then((c) => c.SourcesComponent),
     children: [
+      { path: "", pathMatch: "full", redirectTo: "dht" },
       {
-        path: "",
+        path: "dht",
         loadComponent: () =>
-          import("./dashboard/dashboard-home.component").then(
-            (c) => c.DashboardHomeComponent,
+          import("./sources/dht-source.component").then(
+            (c) => c.DhtSourceComponent,
           ),
       },
       {
-        path: "queues",
-        pathMatch: "full",
-        redirectTo: "queues/visualize",
+        path: "prowlarr",
+        loadComponent: () =>
+          import("./prowlarr/prowlarr.component").then(
+            (c) => c.ProwlarrComponent,
+          ),
+        canDeactivate: [unsavedChangesGuard],
       },
+      {
+        path: "rss",
+        loadComponent: () =>
+          import("./rss-feeds/rss-feeds.component").then(
+            (c) => c.RssFeedsComponent,
+          ),
+      },
+      {
+        path: "import",
+        loadComponent: () =>
+          import("./import/import.component").then((c) => c.ImportComponent),
+      },
+    ],
+  },
+  { path: "settings", pathMatch: "full", redirectTo: "settings/general" },
+  {
+    path: "settings/:section",
+    loadComponent: () =>
+      import("./settings/settings.component").then((c) => c.SettingsComponent),
+    canDeactivate: [unsavedChangesGuard],
+  },
+  {
+    path: "system",
+    loadComponent: () =>
+      import("./system/system.component").then((c) => c.SystemComponent),
+    children: [
+      { path: "", pathMatch: "full", redirectTo: "queues" },
+      { path: "queues", pathMatch: "full", redirectTo: "queues/visualize" },
       {
         path: "queues",
         loadComponent: () =>
@@ -77,37 +117,16 @@ const appRoutes: Routes = [
           },
         ],
       },
-      {
-        path: "torrents",
-        loadComponent: () =>
-          import("./dashboard/torrents/torrents-dashboard.component").then(
-            (c) => c.TorrentsDashboardComponent,
-          ),
-      },
     ],
   },
-  {
-    path: "prowlarr",
-    loadComponent: () =>
-      import("./prowlarr/prowlarr.component").then((c) => c.ProwlarrComponent),
-    canDeactivate: [
-      (c: { hasUnsavedChanges?: () => boolean }) =>
-        !c.hasUnsavedChanges?.() ||
-        window.confirm("You have unsaved indexer changes. Leave anyway?"),
-    ],
-  },
-  {
-    path: "rss-feeds",
-    loadComponent: () =>
-      import("./rss-feeds/rss-feeds.component").then(
-        (c) => c.RssFeedsComponent,
-      ),
-  },
-  {
-    path: "import",
-    loadComponent: () =>
-      import("./import/import.component").then((c) => c.ImportComponent),
-  },
+  // Old addresses keep working.
+  { path: "dashboard", pathMatch: "full", redirectTo: "overview" },
+  { path: "dashboard/torrents", redirectTo: "overview" },
+  { path: "dashboard/queues", redirectTo: "system/queues" },
+  { path: "dashboard/queues/:tab", redirectTo: "system/queues/:tab" },
+  { path: "prowlarr", redirectTo: "sources/prowlarr" },
+  { path: "rss-feeds", redirectTo: "sources/rss" },
+  { path: "import", redirectTo: "sources/import" },
   {
     path: "**",
     loadComponent: () =>

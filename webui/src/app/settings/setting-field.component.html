@@ -1,0 +1,222 @@
+<ng-container *transloco="let t">
+  @let f = field();
+  <div class="field" [class.locked]="f.locked" [class.dirty]="dirty()">
+    <div class="head">
+      <label class="label" [attr.for]="'f-' + f.path">{{
+        label(f.path)
+      }}</label>
+      <span class="badge source-{{ f.source }}">
+        @switch (f.source) {
+          @case ("env") {
+            <mat-icon inline>lock</mat-icon>{{ t("settings.source.env") }}
+          }
+          @case ("database") {
+            {{ t("settings.source.saved") }}
+          }
+          @case ("config.yml") {
+            {{ t("settings.source.yaml") }}
+          }
+          @default {
+            {{ t("settings.source.default") }}
+          }
+        }
+      </span>
+      @if (f.restartPending) {
+        <mat-icon
+          class="pending"
+          [matTooltip]="t('settings.restart_pending_field')"
+          >restart_alt</mat-icon
+        >
+      }
+      <span class="spacer"></span>
+      @if (f.source === "database" && !f.locked) {
+        <button
+          mat-button
+          type="button"
+          class="reset"
+          (click)="reset.emit()"
+          [matTooltip]="t('settings.reset_hint')"
+        >
+          {{ t("settings.reset") }}
+        </button>
+      }
+    </div>
+    <p class="desc">{{ f.desc }}</p>
+    @if (f.locked) {
+      <p class="lock-note">
+        {{ t("settings.locked_by_env", { env: f.envVar }) }}
+      </p>
+    }
+
+    <div class="control">
+      @if (f.secret) {
+        @if (isClearing()) {
+          <span class="secret-state">{{
+            t("settings.secret.will_clear")
+          }}</span>
+          <button mat-button type="button" (click)="cancelReplace()">
+            {{ t("settings.secret.undo") }}
+          </button>
+        } @else if (f.hasValue && !replacing()) {
+          <span class="secret-state"
+            ><mat-icon inline>key</mat-icon>
+            {{ t("settings.secret.stored") }}</span
+          >
+          <button
+            mat-button
+            type="button"
+            (click)="startReplace()"
+            [disabled]="f.locked"
+          >
+            {{ t("settings.secret.replace") }}
+          </button>
+          <button
+            mat-button
+            type="button"
+            (click)="clearStored()"
+            [disabled]="f.locked"
+          >
+            {{ t("settings.secret.clear") }}
+          </button>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              [id]="'f-' + f.path"
+              type="password"
+              autocomplete="off"
+              [value]="value() ?? ''"
+              [disabled]="f.locked"
+              [placeholder]="t('settings.secret.placeholder')"
+              (input)="valueChange.emit($any($event.target).value)"
+            />
+          </mat-form-field>
+          @if (replacing()) {
+            <button mat-button type="button" (click)="cancelReplace()">
+              {{ t("settings.secret.cancel") }}
+            </button>
+          }
+        }
+      } @else if (f.path === "workers.enabled") {
+        <div class="workers">
+          @for (w of workerOptions(); track w) {
+            <mat-checkbox
+              [checked]="list().includes(w)"
+              [disabled]="f.locked || w === 'http_server'"
+              (change)="toggleWorker(w, $event.checked)"
+              [matTooltip]="
+                w === 'http_server' ? t('settings.workers.http_required') : ''
+              "
+              >{{ workerLabel(w) }} <code>{{ w }}</code></mat-checkbox
+            >
+          }
+        </div>
+      } @else {
+        @switch (f.type) {
+          @case ("custom") {
+            <div class="custom-editor"><ng-content /></div>
+          }
+          @case ("bool") {
+            <mat-slide-toggle
+              [id]="'f-' + f.path"
+              [checked]="!!value()"
+              [disabled]="f.locked"
+              (change)="valueChange.emit($event.checked)"
+            />
+          }
+          @case ("enum") {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                [id]="'f-' + f.path"
+                [value]="value()"
+                [disabled]="f.locked"
+                (selectionChange)="valueChange.emit($event.value)"
+              >
+                @for (o of f.enum ?? []; track o) {
+                  <mat-option [value]="o">{{ o }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+          @case ("duration") {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input
+                matInput
+                [id]="'f-' + f.path"
+                [value]="durationText()"
+                [disabled]="f.locked"
+                spellcheck="false"
+                (input)="valueChange.emit($any($event.target).value)"
+              />
+              <mat-hint>
+                @if (durationHuman(); as h) {
+                  {{ h }}
+                } @else {
+                  <span class="bad">{{ t("settings.duration_invalid") }}</span>
+                }
+              </mat-hint>
+            </mat-form-field>
+          }
+          @case ("[]string") {
+            <mat-form-field
+              appearance="outline"
+              class="wide"
+              subscriptSizing="dynamic"
+            >
+              <mat-chip-grid #grid [disabled]="f.locked">
+                @for (v of list(); track v) {
+                  <mat-chip-row (removed)="removeChip(v)">
+                    {{ v }}
+                    <button matChipRemove [attr.aria-label]="'remove ' + v">
+                      <mat-icon>cancel</mat-icon>
+                    </button>
+                  </mat-chip-row>
+                }
+                <input
+                  [id]="'f-' + f.path"
+                  [placeholder]="t('settings.add_value')"
+                  [matChipInputFor]="grid"
+                  [matChipInputSeparatorKeyCodes]="separatorKeys"
+                  (matChipInputTokenEnd)="addChip($event)"
+                />
+              </mat-chip-grid>
+            </mat-form-field>
+          }
+          @default {
+            @if (f.type === "int" || f.type === "uint") {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  [id]="'f-' + f.path"
+                  type="number"
+                  [min]="f.type === 'uint' ? 0 : null"
+                  [value]="value() ?? ''"
+                  [disabled]="f.locked"
+                  (input)="emitNumber($any($event.target).value)"
+                />
+              </mat-form-field>
+            } @else {
+              <mat-form-field
+                appearance="outline"
+                class="wide"
+                subscriptSizing="dynamic"
+              >
+                <input
+                  matInput
+                  [id]="'f-' + f.path"
+                  [value]="value() ?? ''"
+                  [disabled]="f.locked"
+                  spellcheck="false"
+                  (input)="valueChange.emit($any($event.target).value)"
+                />
+              </mat-form-field>
+            }
+          }
+        }
+      }
+    </div>
+    @if (error(); as e) {
+      <p class="error" role="alert">{{ e }}</p>
+    }
+  </div>
+</ng-container>

@@ -1,0 +1,115 @@
+<ng-container *transloco="let t">
+  <app-document-title [parts]="[t('routes.system')]" />
+  <div class="page">
+    <h2 class="page-title">{{ t("routes.system") }}</h2>
+
+    <div class="grid">
+      <section class="panel">
+        <h3>{{ t("system.about") }}</h3>
+        @if (info(); as i) {
+          <dl>
+            <dt>{{ t("system.version") }}</dt>
+            <dd>
+              <code>{{ i.version || t("version.unknown") }}</code>
+            </dd>
+            <dt>{{ t("system.running_since") }}</dt>
+            <dd [matTooltip]="(i.startedAt | date: 'medium') ?? ''">
+              {{ i.startedAt | timeAgo }}
+            </dd>
+            @if (i.database; as db) {
+              <dt>{{ t("system.database") }}</dt>
+              <dd>
+                {{ db.sizeBytes | filesize }}
+                @if (db.limitBytes > 0) {
+                  / {{ db.limitBytes | filesize }}
+                  @if (db.paused) {
+                    <span class="warn">· {{ t("system.dht_paused") }}</span>
+                  }
+                }
+              </dd>
+            }
+          </dl>
+        } @else if (failed()) {
+          <p class="error">{{ t("system.unavailable") }}</p>
+        } @else {
+          <mat-progress-bar mode="indeterminate" />
+        }
+        <div class="restart">
+          <button
+            mat-stroked-button
+            [class.danger]="confirmRestart()"
+            (click)="restart()"
+            [disabled]="system.restartPhase() !== 'idle'"
+          >
+            <mat-icon>restart_alt</mat-icon>
+            {{
+              confirmRestart()
+                ? t("system.restart.confirm")
+                : t("system.restart.button")
+            }}
+          </button>
+          @if (confirmRestart()) {
+            <button mat-button (click)="confirmRestart.set(false)">
+              {{ t("system.restart.cancel") }}
+            </button>
+          }
+        </div>
+        <p class="muted small">{{ t("system.restart.hint") }}</p>
+      </section>
+
+      <section class="panel">
+        <h3>
+          {{ t("system.workers") }}
+          @if (info(); as i) {
+            <span class="muted small"
+              >·
+              {{
+                t("system.workers_source." + i.workersSource.replace(".", "_"))
+              }}</span
+            >
+          }
+        </h3>
+        <ul class="workers">
+          @for (w of workers(); track w.key) {
+            <li>
+              <mat-icon [class.on]="w.started">{{
+                w.started ? "play_circle" : "radio_button_unchecked"
+              }}</mat-icon>
+              <code>{{ w.key }}</code>
+              <span class="muted small">{{
+                w.started
+                  ? t("system.worker.running")
+                  : w.enabled
+                    ? t("system.worker.enabled_not_started")
+                    : t("system.worker.off")
+              }}</span>
+            </li>
+          }
+        </ul>
+        <a mat-button routerLink="/settings/general">
+          <mat-icon>tune</mat-icon>{{ t("system.change_workers") }}
+        </a>
+      </section>
+
+      <section class="panel">
+        <h3>{{ t("system.health") }}</h3>
+        @if (health(); as h) {
+          <ul class="checks">
+            @for (c of h.checks; track c.key) {
+              <li class="status-{{ c.status }}">
+                <mat-icon>{{ c.icon }}</mat-icon>
+                <span class="key">{{ c.key }}</span>
+                <span class="muted small">{{ c.status }}</span>
+                @if (c.error) {
+                  <span class="err small">{{ c.error }}</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+
+    <router-outlet />
+  </div>
+</ng-container>

@@ -1,0 +1,73 @@
+<ng-container *transloco="let t">
+  <h2 mat-dialog-title>
+    {{ editing ? t("rss.dialog.edit_title") : t("rss.dialog.add_title") }}
+  </h2>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content class="feed-form">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ t("rss.dialog.name") }}</mat-label>
+        <input matInput formControlName="name" autocomplete="off" />
+        <mat-hint>{{
+          editing ? t("rss.dialog.name_fixed") : t("rss.dialog.name_hint")
+        }}</mat-hint>
+        @if (form.controls.name.hasError("taken")) {
+          <mat-error>{{ t("rss.dialog.name_taken") }}</mat-error>
+        } @else if (form.controls.name.hasError("pattern")) {
+          <mat-error>{{ t("rss.dialog.name_hint") }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ t("rss.dialog.url") }}</mat-label>
+        <input
+          matInput
+          formControlName="url"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <mat-hint>{{ t("rss.dialog.url_hint") }}</mat-hint>
+        @if (form.controls.url.invalid) {
+          <mat-error>{{ t("rss.dialog.url_invalid") }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ t("rss.dialog.interval") }}</mat-label>
+        <input matInput formControlName="interval" autocomplete="off" />
+        <mat-hint>{{ t("rss.dialog.interval_hint") }}</mat-hint>
+        @if (form.controls.interval.invalid) {
+          <mat-error>{{ t("settings.duration_invalid") }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-slide-toggle formControlName="enabled">{{
+        t("rss.dialog.enabled")
+      }}</mat-slide-toggle>
+      <p class="restart-note">{{ t("rss.dialog.restart_note") }}</p>
+      @if (error(); as e) {
+        <p class="error" role="alert">{{ e }}</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions>
+      @if (editing) {
+        <button
+          mat-button
+          type="button"
+          class="delete"
+          (click)="remove()"
+          [disabled]="saving()"
+        >
+          {{ t("rss.dialog.delete") }}
+        </button>
+      }
+      <span class="spacer"></span>
+      <button mat-button type="button" mat-dialog-close>
+        {{ t("rss.dialog.cancel") }}
+      </button>
+      <button
+        mat-flat-button
+        type="submit"
+        [disabled]="form.invalid || saving()"
+      >
+        {{ t("rss.dialog.save") }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-container>

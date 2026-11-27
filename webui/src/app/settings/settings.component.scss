@@ -1,0 +1,120 @@
+@use "../shared-page";
+
+nav {
+  margin-bottom: 8px;
+}
+
+a[mat-tab-link] mat-icon {
+  margin-right: 8px;
+}
+
+@media (max-width: 799px) {
+  a[mat-tab-link] {
+    min-width: 0;
+    padding: 0 12px;
+    mat-icon {
+      margin-right: 0;
+    }
+    .tab-label {
+      display: none;
+    }
+  }
+}
+
+.section-intro {
+  margin: 16px 0;
+  opacity: 0.8;
+  max-width: 760px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 900px;
+}
+
+.card.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 900px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-secondary-container, rgba(127, 127, 127, 0.12));
+  color: var(--mat-sys-on-secondary-container, inherit);
+  &.warn {
+    background: var(--mat-sys-error-container, rgba(244, 67, 54, 0.15));
+    color: var(--mat-sys-on-error-container, inherit);
+  }
+}
+
+.notice-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.extras-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.elsewhere {
+  font-size: 13px;
+  margin: 16px 0 0;
+}
+
+mat-tab-nav-panel {
+  display: block;
+  padding-bottom: 72px; // room for the sticky save bar
+}
+
+.advanced {
+  overflow-x: auto;
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid
+      var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.25));
+    vertical-align: top;
+  }
+  .val {
+    max-width: 420px;
+    word-break: break-word;
+    font-family: monospace;
+  }
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  background: var(--mat-sys-surface-container-high, #333);
+  border-top: 1px solid var(--mat-sys-outline-variant, rgba(127, 127, 127, 0.3));
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.error {
+  color: var(--mat-sys-error, #f44336);
+}
+
+.ok {
+  color: var(--mat-sys-primary, inherit);
+}

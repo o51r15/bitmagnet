@@ -1,0 +1,22 @@
+@use "../shared-page";
+
+nav {
+  margin-bottom: 8px;
+}
+
+a[mat-tab-link] mat-icon {
+  margin-right: 8px;
+}
+
+@media (max-width: 599px) {
+  a[mat-tab-link] {
+    min-width: 0;
+    padding: 0 12px;
+    mat-icon {
+      margin-right: 0;
+    }
+    .tab-label {
+      display: none;
+    }
+  }
+}

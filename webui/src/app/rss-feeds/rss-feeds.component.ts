@@ -6,10 +6,16 @@ import {
   signal,
 } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
+import { MatDialog } from "@angular/material/dialog";
 import { Apollo, gql } from "apollo-angular";
 import { AppModule } from "../app.module";
 import { DocumentTitleComponent } from "../layout/document-title.component";
 import { ErrorsService } from "../errors/errors.service";
+import { SettingsService } from "../settings/settings.service";
+import {
+  FeedSetting,
+  RssFeedDialogComponent,
+} from "./rss-feed-dialog.component";
 
 interface FeedStatus {
   name: string;
@@ -68,6 +74,13 @@ export class RssFeedsComponent implements OnInit {
   private apollo = inject(Apollo);
   private http = inject(HttpClient);
   private errors = inject(ErrorsService);
+  private settings = inject(SettingsService);
+  private dialog = inject(MatDialog);
+
+  /** rss.feeds exactly as configured (the dialog saves the whole list). */
+  private feedSettings = signal<FeedSetting[]>([]);
+  /** rss.feeds is set by an environment variable: read-only here. */
+  locked = signal(false);
 
   feeds = signal<RssFeed[]>([]);
   loading = signal(true);
@@ -79,7 +92,33 @@ export class RssFeedsComponent implements OnInit {
     this.load();
   }
 
+  private loadSettings() {
+    this.settings.load().subscribe({
+      next: (tree) => {
+        const f = tree.fields.find((x) => x.path === "rss.feeds");
+        this.locked.set(!!f?.locked);
+        this.feedSettings.set((f?.value as FeedSetting[] | undefined) ?? []);
+      },
+      error: () => undefined,
+    });
+  }
+
+  openDialog(name?: string): void {
+    const all = this.feedSettings();
+    this.dialog
+      .open(RssFeedDialogComponent, {
+        data: { feed: all.find((f) => f.name === name), all },
+      })
+      .afterClosed()
+      .subscribe((saved?: boolean) => {
+        if (saved) {
+          this.loadSettings();
+        }
+      });
+  }
+
   private load() {
+    this.loadSettings();
     this.loading.set(true);
     // Fetch configured feeds and torrent-source counts in parallel.
     this.http.get<{ feeds: FeedStatus[] }>("/api/rss/feeds").subscribe({

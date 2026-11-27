@@ -1,0 +1,76 @@
+<ng-container *transloco="let t">
+  <app-document-title [parts]="[t('sources.tabs.dht'), t('routes.sources')]" />
+  <div class="dht">
+    <p class="intro">{{ t("sources.dht.intro") }}</p>
+
+    <div class="row">
+      <div class="row-text">
+        <strong>{{ t("sources.dht.toggle") }}</strong>
+        <span class="muted">
+          @if (workersField()?.locked) {
+            {{ t("settings.locked_by_env", { env: workersField()?.envVar }) }}
+          } @else if (pendingRestart()) {
+            {{ t("sources.dht.restart_to_apply") }}
+          } @else if (running()) {
+            {{ t("sources.dht.running") }}
+          } @else {
+            {{ t("sources.dht.stopped") }}
+          }
+        </span>
+      </div>
+      <mat-slide-toggle
+        [checked]="configuredOn()"
+        [disabled]="!workersField() || workersField()!.locked || saving()"
+        (change)="toggle($event.checked)"
+        [attr.aria-label]="t('sources.dht.toggle')"
+      />
+    </div>
+
+    <div class="row">
+      <div class="row-text">
+        <strong>{{ t("sources.dht.arriving") }}</strong>
+        <span class="muted">{{ t("sources.dht.arriving_hint") }}</span>
+      </div>
+      <div class="row-value">
+        @if (dht() === undefined) {
+          …
+        } @else if (dht(); as d) {
+          @if (d.lastAddedAt) {
+            {{ d.lastAddedAt | timeAgo }} ·
+            {{ t("sources.dht.added_24h", { n: (d.added24h | number) }) }}
+          } @else {
+            {{ t("sources.dht.nothing_7d") }}
+          }
+        } @else {
+          {{ t("sources.dht.never") }}
+        }
+      </div>
+    </div>
+
+    @if (check(); as c) {
+      <div class="row">
+        <div class="row-text">
+          <strong>{{ t("sources.dht.health") }}</strong>
+          @if (c.error) {
+            <span class="muted">{{ c.error }}</span>
+          }
+        </div>
+        <div class="row-value status-{{ c.status }}">
+          <mat-icon>{{ c.icon }}</mat-icon> {{ c.status }}
+        </div>
+      </div>
+    }
+
+    @if (error(); as e) {
+      <p class="error" role="alert">{{ e }}</p>
+    }
+
+    <p class="links">
+      <mat-icon>tune</mat-icon>
+      <a routerLink="/settings/network">{{ t("sources.dht.tuning") }}</a>
+    </p>
+    <p class="note">
+      <mat-icon>vpn_lock</mat-icon>{{ t("sources.dht.vpn_note") }}
+    </p>
+  </div>
+</ng-container>

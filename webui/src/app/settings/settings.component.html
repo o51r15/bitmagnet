@@ -1,0 +1,173 @@
+<ng-container *transloco="let t">
+  <app-document-title
+    [parts]="[t('settings.sections.' + current().key), t('routes.settings')]"
+  />
+  <div class="page">
+    <h2 class="page-title">{{ t("routes.settings") }}</h2>
+    <nav mat-tab-nav-bar [tabPanel]="panel" mat-stretch-tabs="false">
+      @for (s of sections; track s.key) {
+        <a
+          mat-tab-link
+          [routerLink]="['/settings', s.key]"
+          [active]="current().key === s.key"
+        >
+          <mat-icon>{{ s.icon }}</mat-icon>
+          <span class="tab-label">{{ t("settings.sections." + s.key) }}</span>
+        </a>
+      }
+    </nav>
+    <mat-tab-nav-panel #panel>
+      @if (loadError()) {
+        <p class="error">{{ t("settings.load_failed") }}</p>
+      } @else if (!tree()) {
+        <mat-progress-bar mode="indeterminate" />
+      } @else {
+        <p class="section-intro">
+          {{ t("settings.intros." + current().key) }}
+        </p>
+
+        @if (current().key === "general" && tree()!.yamlKeyCount > 0) {
+          <div class="card notice">
+            <mat-icon>upload</mat-icon>
+            <div class="notice-text">
+              <strong>{{
+                t("settings.import.title", { n: tree()!.yamlKeyCount })
+              }}</strong>
+              <span>{{ t("settings.import.body") }}</span>
+              @if (importedCount() !== null) {
+                <span class="ok">{{
+                  t("settings.import.done", { n: importedCount() })
+                }}</span>
+              }
+            </div>
+            <button
+              mat-stroked-button
+              (click)="importYaml()"
+              [disabled]="importing()"
+            >
+              {{ t("settings.import.button") }}
+            </button>
+          </div>
+        }
+
+        @if (current().key === "security") {
+          @if (torznabOpen()) {
+            <div class="card notice warn">
+              <mat-icon>warning</mat-icon>
+              <div class="notice-text">
+                <strong>{{ t("settings.security.torznab_open_title") }}</strong>
+                <span>{{ t("settings.security.torznab_open_body") }}</span>
+              </div>
+            </div>
+          }
+          <app-security-panel />
+        }
+
+        @if (current().key === "advanced") {
+          <div class="advanced">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ t("settings.advanced.path") }}</th>
+                  <th>{{ t("settings.advanced.value") }}</th>
+                  <th>{{ t("settings.advanced.source") }}</th>
+                  <th>{{ t("settings.advanced.env") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of tree()!.fields; track f.path) {
+                  <tr>
+                    <td>
+                      <code>{{ f.path }}</code>
+                    </td>
+                    <td class="val">{{ displayValue(f) }}</td>
+                    <td>{{ f.source }}</td>
+                    <td>
+                      <code>{{ f.envVar }}</code>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="muted">{{ t("settings.advanced.note") }}</p>
+          </div>
+        } @else {
+          @if (hasExtras()) {
+            <div class="extras-toggle">
+              <mat-slide-toggle
+                [checked]="extrasVisible()"
+                (change)="toggleExtras($event.checked)"
+                >{{ t("settings.extras.toggle") }}</mat-slide-toggle
+              >
+              <span class="muted">{{ t("settings.extras.hint") }}</span>
+            </div>
+          }
+          <div class="fields">
+            @for (f of fields(); track f.path) {
+              @if (f.path === "db_trim.sources") {
+                <app-setting-field
+                  [field]="f"
+                  [value]="valueOf(f)"
+                  [dirty]="isDirty(f.path)"
+                  [error]="errors()[f.path]"
+                  (reset)="reset(f.path)"
+                >
+                  <app-trim-rules
+                    [value]="valueOf(f)"
+                    [disabled]="f.locked"
+                    (valueChange)="setDraft(f.path, $event)"
+                  />
+                </app-setting-field>
+              } @else {
+                <app-setting-field
+                  [field]="f"
+                  [value]="valueOf(f)"
+                  [dirty]="isDirty(f.path)"
+                  [error]="errors()[f.path]"
+                  (valueChange)="setDraft(f.path, $event)"
+                  (reset)="reset(f.path)"
+                />
+              }
+            }
+          </div>
+          @if (current().key === "general") {
+            <p class="muted elsewhere">
+              <mat-icon inline>info</mat-icon>
+              {{ t("settings.elsewhere") }}
+              <a routerLink="/sources/rss">{{ t("routes.rss_feeds") }}</a>,
+              <a routerLink="/sources/prowlarr">{{ t("routes.prowlarr") }}</a>
+            </p>
+          }
+        }
+      }
+    </mat-tab-nav-panel>
+  </div>
+
+  @if (dirtyPaths().length > 0 || sectionError() || savedNote()) {
+    <div class="save-bar" role="region" [attr.aria-label]="t('settings.save')">
+      @if (sectionError(); as e) {
+        <span class="error">{{ e }}</span>
+      } @else if (dirtyPaths().length > 0) {
+        <span>{{ t("settings.unsaved", { n: dirtyPaths().length }) }}</span>
+      } @else {
+        <span class="ok">{{ t("settings.saved") }}</span>
+      }
+      <span class="spacer"></span>
+      @if (dirtyPaths().length > 0) {
+        <button mat-button (click)="discard()" [disabled]="saving()">
+          {{ t("settings.discard") }}
+        </button>
+        <button mat-flat-button (click)="save()" [disabled]="saving()">
+          {{ t("settings.save") }}
+        </button>
+      } @else {
+        <button
+          mat-button
+          (click)="savedNote.set(false); sectionError.set(null)"
+        >
+          {{ t("settings.dismiss") }}
+        </button>
+      }
+    </div>
+  }
+</ng-container>

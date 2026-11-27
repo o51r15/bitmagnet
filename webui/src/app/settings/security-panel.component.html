@@ -1,0 +1,112 @@
+<ng-container *transloco="let t">
+  <section class="panel">
+    <h4>
+      <mat-icon>password</mat-icon>
+      {{
+        passwordSet()
+          ? t("settings.security.change_password")
+          : t("settings.security.set_password")
+      }}
+    </h4>
+    @if (!passwordSet()) {
+      <p class="callout">{{ t("settings.security.open_mode") }}</p>
+    }
+    @if (authOff()) {
+      <p class="callout">{{ t("settings.security.auth_off") }}</p>
+    }
+    <form [formGroup]="form" (ngSubmit)="savePassword()" class="pw-form">
+      <!-- lets password managers associate the fields with an account -->
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ t("auth.login.username") }}</mat-label>
+        <input matInput formControlName="username" autocomplete="username" />
+      </mat-form-field>
+      @if (needsCurrent()) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ t("settings.security.current") }}</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="currentPassword"
+            autocomplete="current-password"
+          />
+        </mat-form-field>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ t("settings.security.new") }}</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="newPassword"
+          autocomplete="new-password"
+        />
+        <mat-hint>{{ t("settings.security.min_length") }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ t("settings.security.confirm") }}</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="confirm"
+          autocomplete="new-password"
+        />
+      </mat-form-field>
+      @if (form.hasError("mismatch") && form.controls.confirm.dirty) {
+        <p class="error">{{ t("settings.security.mismatch") }}</p>
+      }
+      @if (error(); as e) {
+        <p class="error" role="alert">
+          {{ e === "current" ? t("settings.security.need_current") : e }}
+        </p>
+      }
+      @if (saved()) {
+        <p class="ok" role="status">{{ t("settings.security.saved") }}</p>
+      }
+      <div class="actions">
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="form.invalid || saving()"
+        >
+          {{ t("settings.security.save_password") }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h4><mat-icon>vpn_key</mat-icon>{{ t("settings.security.api_key") }}</h4>
+    <p class="desc">{{ t("settings.security.api_key_desc") }}</p>
+    <div class="key-row">
+      <code class="key">{{
+        keyVisible() && apiKey() ? apiKey() : "••••••••••••••••••••••••••••••••"
+      }}</code>
+      <button mat-button type="button" (click)="showKey()">
+        <mat-icon>{{
+          keyVisible() ? "visibility_off" : "visibility"
+        }}</mat-icon>
+        {{
+          keyVisible()
+            ? t("settings.security.hide")
+            : t("settings.security.show")
+        }}
+      </button>
+      <button mat-button type="button" (click)="copyKey()">
+        <mat-icon>{{ copied() ? "check" : "content_copy" }}</mat-icon>
+        {{
+          copied() ? t("settings.security.copied") : t("settings.security.copy")
+        }}
+      </button>
+      <button mat-button type="button" class="danger" (click)="regenerate()">
+        <mat-icon>autorenew</mat-icon>
+        {{
+          confirmRegenerate()
+            ? t("settings.security.regenerate_confirm")
+            : t("settings.security.regenerate")
+        }}
+      </button>
+    </div>
+    @if (confirmRegenerate()) {
+      <p class="warn">{{ t("settings.security.regenerate_warning") }}</p>
+    }
+  </section>
+</ng-container>

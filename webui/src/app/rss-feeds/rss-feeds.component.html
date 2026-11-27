@@ -1,7 +1,17 @@
 <ng-container *transloco="let t">
-  <app-document-title [parts]="['RSS Feeds']" />
+  <app-document-title [parts]="[t('routes.rss_feeds')]" />
   <div class="rss-feeds-container">
-    <h2>RSS Feeds</h2>
+    <div class="rss-header">
+      <p class="intro">{{ t("rss.intro") }}</p>
+      <button
+        mat-flat-button
+        (click)="openDialog()"
+        [disabled]="locked()"
+        [matTooltip]="locked() ? t('rss.locked') : ''"
+      >
+        <mat-icon>add</mat-icon>{{ t("rss.add") }}
+      </button>
+    </div>
     @if (loading()) {
       <div class="loading-container">
         <mat-spinner diameter="40" />
@@ -17,21 +27,7 @@
       <mat-card class="state-card">
         <mat-card-content>
           <mat-icon>info</mat-icon>
-          <span>
-            No RSS feeds configured. Add feeds to your bitmagnet
-            <code>config.yml</code> under the <code>rss</code> key. Example:
-          </span>
-        </mat-card-content>
-      </mat-card>
-      <mat-card class="config-example-card">
-        <mat-card-content>
-          <pre>
-rss:
-  feeds:
-    - name: eztv
-      url: https://eztv.re/ezrss.xml
-      enabled: true
-      interval: 15m</pre>
+          <span>{{ t("rss.empty") }}</span>
         </mat-card-content>
       </mat-card>
     } @else {
@@ -82,6 +78,14 @@ rss:
               >
                 <mat-icon>refresh</mat-icon>
                 {{ isPolling(feed.name) ? "Polling…" : "Poll Now" }}
+              </button>
+              <button
+                mat-button
+                (click)="openDialog(feed.name)"
+                [disabled]="locked()"
+              >
+                <mat-icon>edit</mat-icon>
+                {{ t("rss.edit") }}
               </button>
             </mat-card-actions>
           </mat-card>
