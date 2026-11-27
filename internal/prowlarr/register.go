@@ -44,6 +44,9 @@ type RegisterResult struct {
 	Name    string `json:"name"`
 	Updated bool   `json:"updated"` // an existing indexer at the same address was updated
 	BaseURL string `json:"baseUrl"`
+	// Paused: saved disabled because bitmagnet has nothing searchable yet;
+	// bitmagnet switches it on once Prowlarr's test search succeeds.
+	Paused bool `json:"paused"`
 }
 
 // send performs a JSON request and returns the status and body.
@@ -262,7 +265,56 @@ type validationFailure struct {
 	ErrorMessage string `json:"errorMessage"`
 }
 
+// errOnlyNoResults: Prowlarr reached bitmagnet and the key worked, but its
+// test search found nothing, which is normal for a brand-new install. Prowlarr
+// treats that as an error (forceSave does not skip it), but does not test
+// disabled indexers, so such an indexer is saved paused.
+var errOnlyNoResults = errors.New("prowlarr's test search returned no results")
+
+// saveIndexer saves the indexer; when the only objection is an empty test
+// search it saves it disabled and reports Paused.
 func saveIndexer(ctx context.Context, cl *prowlarrClient, method, path string, obj jsonObject) (RegisterResult, error) {
+	res, err := saveIndexerOnce(ctx, cl, method, path, obj)
+	if !errors.Is(err, errOnlyNoResults) {
+		return res, err
+	}
+
+	obj["enable"] = false
+
+	res, err = saveIndexerOnce(ctx, cl, method, path, obj)
+	res.Paused = err == nil
+
+	return res, err
+}
+
+// enableIndexer switches a paused indexer on. Prowlarr tests it while saving;
+// errOnlyNoResults means "still nothing to find, try later".
+func enableIndexer(ctx context.Context, cl *prowlarrClient, id int) (exists bool, err error) {
+	status, body, err := cl.send(ctx, http.MethodGet, "indexer/"+strconv.Itoa(id), nil)
+	if err != nil {
+		return true, err
+	}
+
+	if status == http.StatusNotFound {
+		return false, nil
+	}
+
+	var obj jsonObject
+	if status != http.StatusOK || json.Unmarshal(body, &obj) != nil {
+		return true, fmt.Errorf("prowlarr: reading indexer %d returned status %d", id, status)
+	}
+
+	if obj["enable"] == true {
+		return true, nil
+	}
+
+	obj["enable"] = true
+	_, err = saveIndexerOnce(ctx, cl, http.MethodPut, "indexer/"+strconv.Itoa(id), obj)
+
+	return true, err
+}
+
+func saveIndexerOnce(ctx context.Context, cl *prowlarrClient, method, path string, obj jsonObject) (RegisterResult, error) {
 	// Prowlarr calls bitmagnet while saving; give it time.
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -301,7 +353,16 @@ func explainSaveError(status int, body []byte) error {
 
 	all := strings.ToLower(strings.Join(msgs, " "))
 
+	onlyNoResults := len(msgs) > 0
+	for _, m := range msgs {
+		if !strings.Contains(strings.ToLower(m), "no results were returned") {
+			onlyNoResults = false
+		}
+	}
+
 	switch {
+	case onlyNoResults:
+		return fmt.Errorf("%w: %s", errOnlyNoResults, strings.Join(msgs, "; "))
 	case strings.Contains(all, "unauthorized") || strings.Contains(all, "api key") ||
 		strings.Contains(all, "apikey") || strings.Contains(all, "credentials"):
 		return fmt.Errorf("%w: %s", ErrBitmagnetKeyRejected, strings.Join(msgs, "; "))
@@ -345,6 +406,14 @@ func (c *crawler) Register(ctx context.Context, req RegisterRequest) (RegisterRe
 		c.logger.Warnw("prowlarr: registered but could not record the indexer id", "id", res.ID, "error", err)
 	}
 
+	if res.Paused {
+		if err := c.store.SetPendingEnable(ctx, res.ID, true); err != nil {
+			c.logger.Warnw("prowlarr: could not record the paused indexer", "id", res.ID, "error", err)
+		}
+
+		c.logger.Infow("prowlarr: bitmagnet added to Prowlarr paused until it has searchable torrents", "id", res.ID)
+	}
+
 	c.rec.Kick()
 
 	return res, nil
@@ -379,4 +448,49 @@ func (c *crawler) Registered(ctx context.Context) (bool, error) {
 	}
 
 	return false, nil
+}
+
+// enablePendingLoop switches on indexers bitmagnet registered paused, once
+// Prowlarr's test search finds something. Indexers disabled by the user are
+// never touched: only IDs recorded at registration are tried.
+func (c *crawler) enablePendingLoop(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			c.enablePending(ctx)
+		}
+	}
+}
+
+func (c *crawler) enablePending(ctx context.Context) {
+	ids, err := c.store.PendingEnable(ctx)
+	if err != nil || len(ids) == 0 {
+		return
+	}
+
+	cl, _, err := c.liveClient(ctx)
+	if err != nil {
+		return
+	}
+
+	for _, id := range ids {
+		exists, err := enableIndexer(ctx, cl, id)
+
+		switch {
+		case !exists:
+			_ = c.store.SetPendingEnable(ctx, id, false)
+		case err == nil:
+			_ = c.store.SetPendingEnable(ctx, id, false)
+			c.logger.Infow("prowlarr: bitmagnet indexer switched on in Prowlarr", "id", id)
+		case errors.Is(err, errOnlyNoResults):
+			// nothing searchable yet; try again next tick
+		default:
+			c.logger.Warnw("prowlarr: could not switch on the bitmagnet indexer", "id", id, "error", err)
+		}
+	}
 }

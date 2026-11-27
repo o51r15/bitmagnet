@@ -7,9 +7,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+
+	"go.uber.org/zap"
 )
 
 // regProwlarr serves just enough of the API for registration.
@@ -19,6 +22,7 @@ type regProwlarr struct {
 	schema    []jsonObject
 	profiles  string
 	saveFails string // validation message returned on save, if set
+	byID      map[int]jsonObject
 	posted    []jsonObject
 	put       []jsonObject
 }
@@ -62,6 +66,13 @@ func (f *regProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && path == "indexer":
 		write(f.indexers)
+	case r.Method == http.MethodGet && strings.HasPrefix(path, "indexer/") && path != "indexer/schema":
+		id, _ := strconv.Atoi(strings.TrimPrefix(path, "indexer/"))
+		if obj, ok := f.byID[id]; ok {
+			write(obj)
+		} else {
+			w.WriteHeader(http.StatusNotFound)
+		}
 	case r.Method == http.MethodGet && path == "indexer/schema":
 		write(f.schema)
 	case r.Method == http.MethodGet && path == "appprofile":
@@ -70,7 +81,8 @@ func (f *regProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var obj jsonObject
 		_ = json.NewDecoder(r.Body).Decode(&obj)
 
-		if f.saveFails != "" {
+		// Like Prowlarr: disabled indexers are saved without a test.
+		if obj["enable"] != false && f.saveFails != "" {
 			w.WriteHeader(http.StatusBadRequest)
 			write([]validationFailure{{PropertyName: "BaseUrl", ErrorMessage: f.saveFails}})
 
@@ -84,6 +96,12 @@ func (f *regProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			f.put = append(f.put, obj)
 		}
+
+		if f.byID == nil {
+			f.byID = map[int]jsonObject{}
+		}
+
+		f.byID[intOf(obj["id"])] = obj
 
 		write(obj)
 	default:
@@ -212,5 +230,66 @@ func TestRegisteredIndexerIsSelf(t *testing.T) {
 	reused := Indexer{ID: 555, Implementation: "Cardigann", DefinitionName: "yts"}
 	if ok, _ := copyOfD.isSelf(context.Background(), reused); ok {
 		t.Fatal("a reused ID for another indexer must not count as self")
+	}
+}
+
+// A brand-new bitmagnet has nothing searchable, so Prowlarr's test search is
+// empty. Registration saves the indexer paused instead of failing; any other
+// failure still fails.
+func TestRegisterPausesWhenOnlyResultsAreMissing(t *testing.T) {
+	f, cl := setupReg(t)
+	f.saveFails = "Query successful, but no results were returned from your indexer. This may be an issue with the indexer"
+
+	res, err := register(context.Background(), cl, RegisterRequest{BitmagnetURL: "http://h:3333", APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !res.Paused || res.ID == 0 || len(f.posted) != 1 || f.posted[0]["enable"] != false {
+		t.Fatalf("result %+v, posted %v", res, f.posted)
+	}
+
+	f, cl = setupReg(t)
+	f.saveFails = "Unable to connect to indexer"
+
+	if _, err := register(context.Background(), cl, RegisterRequest{BitmagnetURL: "http://h:3333", APIKey: "k"}); err == nil || len(f.posted) != 0 {
+		t.Fatalf("a real failure must not be saved paused: err=%v posted=%d", err, len(f.posted))
+	}
+}
+
+// The paused indexer is switched on once Prowlarr's test search succeeds, and
+// forgotten if it is deleted from Prowlarr.
+func TestEnablePending(t *testing.T) {
+	f, cl := setupReg(t)
+	f.saveFails = "Query successful, but no results were returned from your indexer."
+
+	res, err := register(context.Background(), cl, RegisterRequest{BitmagnetURL: "http://h:3333", APIKey: "k"})
+	if err != nil || !res.Paused {
+		t.Fatalf("setup: %+v %v", res, err)
+	}
+
+	store := newFakeStore()
+	_ = store.SetPendingEnable(context.Background(), res.ID, true)
+	_ = store.SetPendingEnable(context.Background(), 999, true) // deleted from Prowlarr
+	c := &crawler{store: store, logger: zap.NewNop().Sugar()}
+	c.client.Store(cl)
+	c.config.URL, c.config.APIKey = cl.baseURL, cl.apiKey
+
+	c.enablePending(context.Background())
+
+	ids, _ := store.PendingEnable(context.Background())
+	if len(ids) != 1 || ids[0] != res.ID {
+		t.Fatalf("still nothing to find: want only %d pending, got %v", res.ID, ids)
+	}
+
+	f.saveFails = "" // bitmagnet now has torrents
+	c.enablePending(context.Background())
+
+	if ids, _ = store.PendingEnable(context.Background()); len(ids) != 0 {
+		t.Fatalf("should be switched on and forgotten: %v", ids)
+	}
+
+	if f.byID[res.ID]["enable"] != true {
+		t.Fatalf("indexer not enabled in Prowlarr: %v", f.byID[res.ID]["enable"])
 	}
 }

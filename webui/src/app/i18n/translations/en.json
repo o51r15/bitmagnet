@@ -740,7 +740,8 @@
       "manual_title": "Add it by hand instead",
       "manual_body": "In Prowlarr: Indexers › Add Indexer › Generic Torznab, then fill in:",
       "torznab_url": "URL",
-      "api_path": "API path"
+      "api_path": "API path",
+      "paused": "bitmagnet has no searchable torrents yet, so the indexer starts paused in Prowlarr. bitmagnet switches it on by itself once torrents arrive (usually within a few minutes)."
     },
     "done": {
       "finish": "Finish",

@@ -29,6 +29,8 @@ export interface RegisterResult {
   name: string;
   updated: boolean;
   baseUrl: string;
+  /** Saved disabled until bitmagnet has searchable torrents; switches on by itself. */
+  paused: boolean;
 }
 
 const base = "/api/setup";

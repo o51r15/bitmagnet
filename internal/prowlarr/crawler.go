@@ -80,6 +80,7 @@ func (c *crawler) start() {
 	}
 
 	go c.rec.Run(ctx)
+	go c.enablePendingLoop(ctx, 2*time.Minute)
 
 	for {
 		select {

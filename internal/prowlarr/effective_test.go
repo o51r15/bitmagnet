@@ -16,6 +16,36 @@ type fakeStore struct {
 	indexers map[int]IndexerState
 	crawls   map[int]int
 	selfIDs  []int
+	pending  map[int]bool
+}
+
+func (f *fakeStore) PendingEnable(context.Context) ([]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	var out []int
+	for id := range f.pending {
+		out = append(out, id)
+	}
+
+	return out, nil
+}
+
+func (f *fakeStore) SetPendingEnable(_ context.Context, id int, pending bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.pending == nil {
+		f.pending = map[int]bool{}
+	}
+
+	if pending {
+		f.pending[id] = true
+	} else {
+		delete(f.pending, id)
+	}
+
+	return nil
 }
 
 func (f *fakeStore) SelfIndexerIDs(context.Context) ([]int, error) {

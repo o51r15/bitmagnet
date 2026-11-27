@@ -213,6 +213,9 @@
                   : t("setup.arr.added", { name: r.name })
               }}
             </p>
+            @if (r.paused) {
+              <p class="hint">{{ t("setup.arr.paused") }}</p>
+            }
             <p class="hint">{{ t("setup.arr.sync_note") }}</p>
           }
           @if (registerError(); as e) {

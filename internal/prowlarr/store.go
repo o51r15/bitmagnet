@@ -73,12 +73,16 @@ type Store interface {
 	// SelfIndexerIDs are the Prowlarr indexers bitmagnet registered as itself.
 	SelfIndexerIDs(ctx context.Context) ([]int, error)
 	AddSelfIndexerID(ctx context.Context, id int) error
+	// PendingEnable lists self indexers saved paused (see register.go).
+	PendingEnable(ctx context.Context) ([]int, error)
+	SetPendingEnable(ctx context.Context, id int, pending bool) error
 }
 
 const (
 	connectionKey = "prowlarr.connection"
 	managedKey    = "prowlarr.selection_managed"
 	selfIDsKey    = "prowlarr.self_indexer_ids"
+	pendingKey    = "prowlarr.self_pending_enable"
 )
 
 // SelectionManaged reports whether indexer selections have been saved from
@@ -355,4 +359,53 @@ func (s gormStore) AddSelfIndexerID(ctx context.Context, id int) error {
 
 	return d.Exec(`INSERT INTO settings (key, value, updated_at) VALUES (?, ?::jsonb, now())
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, selfIDsKey, string(v)).Error
+}
+
+func (s gormStore) intList(ctx context.Context, key string) ([]int, error) {
+	d, err := s.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var raw string
+	if err := d.Raw(`SELECT COALESCE((SELECT value::text FROM settings WHERE key = ?), '[]')`, key).
+		Scan(&raw).Error; err != nil {
+		return nil, err
+	}
+
+	var ids []int
+
+	return ids, json.Unmarshal([]byte(raw), &ids)
+}
+
+func (s gormStore) PendingEnable(ctx context.Context) ([]int, error) {
+	return s.intList(ctx, pendingKey)
+}
+
+func (s gormStore) SetPendingEnable(ctx context.Context, id int, pending bool) error {
+	ids, err := s.intList(ctx, pendingKey)
+	if err != nil {
+		return err
+	}
+
+	out := make([]int, 0, len(ids)+1)
+	for _, x := range ids {
+		if x != id {
+			out = append(out, x)
+		}
+	}
+
+	if pending {
+		out = append(out, id)
+	}
+
+	d, err := s.get(ctx)
+	if err != nil {
+		return err
+	}
+
+	v, _ := json.Marshal(out)
+
+	return d.Exec(`INSERT INTO settings (key, value, updated_at) VALUES (?, ?::jsonb, now())
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, pendingKey, string(v)).Error
 }
