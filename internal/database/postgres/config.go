@@ -17,6 +17,9 @@ type Config struct {
 	SSLCertPath       string
 	SSLKeyPath        string
 	SSLRootCertPath   string
+	// MaxConns caps the connection pool. 0 keeps the pgx default of
+	// max(4, number of CPUs). Ignored when DSN is set (use pool_max_conns there).
+	MaxConns uint `validate:"max=200"`
 }
 
 func NewDefaultConfig() Config {
@@ -68,6 +71,7 @@ func dbValues(cfg *Config) map[string]string {
 	setIfNotEmpty(p, "sslcert", cfg.SSLCertPath)
 	setIfNotEmpty(p, "sslkey", cfg.SSLKeyPath)
 	setIfNotEmpty(p, "sslrootcert", cfg.SSLRootCertPath)
+	setIfPositive(p, "pool_max_conns", cfg.MaxConns)
 
 	return p
 }
