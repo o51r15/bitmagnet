@@ -6,17 +6,25 @@
 # Postgres data volume and stop the DHT crawler before disk
 # exhaustion kills Postgres non-gracefully.
 #
+# Optional: the app has a built-in guard (storage_guard.max_database_size)
+# that pauses DHT ingestion at a database size limit without stopping
+# anything. This script is a host-level backstop for a nearly full disk.
+#
 # Cron example (check every 15 minutes):
-#   */15 * * * * /home/o51r15/docker/bitmagnet/scripts/disk-check.sh >> /var/log/bitmagnet-disk.log 2>&1
+#   */15 * * * * /path/to/disk-check.sh /path/to/postgres-data >> /var/log/bitmagnet-disk.log 2>&1
 #
 # Usage:
-#   ./disk-check.sh [threshold_percent]   default threshold: 85
+#   ./disk-check.sh <postgres_data_dir> [threshold_percent]   default threshold: 85
+#   (or set BITMAGNET_DATA_DIR instead of the first argument)
 # ============================================================
 
-THRESHOLD=${1:-85}
-# Paths can be overridden via environment variables so the script works
-# without edits on different hosts or after a deployment path change.
-DATA_DIR="${BITMAGNET_DATA_DIR:-/home/o51r15/docker/bitmagnet/data/postgres}"
+DATA_DIR="${1:-$BITMAGNET_DATA_DIR}"
+THRESHOLD=${2:-85}
+
+if [ -z "$DATA_DIR" ]; then
+    echo "usage: $0 <postgres_data_dir> [threshold_percent]  (or set BITMAGNET_DATA_DIR)" >&2
+    exit 64
+fi
 BITMAGNET_CONTAINER="${BITMAGNET_CONTAINER_NAME:-bitmagnet}"
 LOG_PREFIX="[bitmagnet disk-check]"
 

@@ -23,6 +23,14 @@ func (c *crawler) runPersistTorrents(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case is := <-c.persistTorrents.Out():
+			// Storage guard: once the database hits its size limit, drop new
+			// torrents (the guard logs the transition once). Seed updates for
+			// existing torrents and non-DHT sources carry on.
+			if c.storageGuard != nil && c.storageGuard.Exceeded() {
+				c.persistedTotal.With(prometheus.Labels{"entity": "SkippedStorageLimit"}).Add(float64(len(is)))
+				continue
+			}
+
 			torrentsToPersist := make([]*model.Torrent, 0, len(is))
 
 			var torrentFilesToPersist []*model.TorrentFile

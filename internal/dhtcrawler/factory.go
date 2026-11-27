@@ -14,6 +14,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/ktable"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/banning"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainforequester"
+	"github.com/bitmagnet-io/bitmagnet/internal/storageguard"
 	"github.com/bitmagnet-io/bitmagnet/internal/worker"
 	"github.com/prometheus/client_golang/prometheus"
 	boom "github.com/tylertreat/BoomFilters"
@@ -32,6 +33,7 @@ type Params struct {
 	Dao               lazy.Lazy[*dao.Query]
 	BlockingManager   lazy.Lazy[blocking.Manager]
 	DiscoveredNodes   concurrency.BatchingChannel[ktable.Node] `name:"dht_discovered_nodes"`
+	StorageGuard      *storageguard.Guard
 	Logger            *zap.SugaredLogger
 }
 
@@ -129,6 +131,7 @@ func New(params Params) Result {
 						logger:          params.Logger.Named("dht_crawler"),
 						maxQueueDepth:   params.Config.MaxQueueDepth,
 						queueDepth:      &concurrency.AtomicValue[int64]{},
+						storageGuard:    params.StorageGuard,
 					}
 					c.soughtNodeID.Set(protocol.RandomNodeID())
 

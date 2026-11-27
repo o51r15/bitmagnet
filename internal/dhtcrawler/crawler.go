@@ -16,6 +16,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/banning"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainforequester"
+	"github.com/bitmagnet-io/bitmagnet/internal/storageguard"
 	"github.com/prometheus/client_golang/prometheus"
 	boom "github.com/tylertreat/BoomFilters"
 	"go.uber.org/zap"
@@ -59,6 +60,8 @@ type crawler struct {
 	// maxQueueDepth and queueDepth support the queue backpressure valve. (M0.5)
 	maxQueueDepth uint
 	queueDepth    *concurrency.AtomicValue[int64]
+	// storageGuard pauses persisting new torrents once the DB hits its size limit.
+	storageGuard *storageguard.Guard
 }
 
 func (c *crawler) start() {

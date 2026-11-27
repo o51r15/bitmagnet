@@ -123,6 +123,7 @@ See the [Wiki](https://github.com/o51r15/bitmagnet/wiki) for all options. Key se
 | `dht_crawler.rescrape_threshold` | `720h` | Age before a torrent's seeder/leecher counts are refreshed |
 | `processor.concurrency` | `1` | Classification jobs run at once. `2` measured ~40% faster with no errors on a 4-core host; capped at half of `postgres.max_conns` |
 | `postgres.max_conns` | `0` | Database connection pool size; `0` = max(4, CPU count). Raise it before raising `processor.concurrency` above 2 |
+| `storage_guard.max_database_size` | `0` (off) | e.g. `200GB`. At this database size new DHT torrents pause (seed updates, Prowlarr, RSS and imports continue) and the `storage` health check reports down |
 | `tmdb.enabled` | `true` | Classify movies and TV against TMDB |
 | `log.level` | `warn` | Reduce log I/O under sustained crawl load; set `info` when troubleshooting |
 
