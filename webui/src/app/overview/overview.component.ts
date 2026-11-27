@@ -24,6 +24,7 @@ import { FilesizePipe } from "../pipes/filesize.pipe";
 import { IndexerView, ProwlarrService } from "../prowlarr/prowlarr.service";
 import { SettingsService } from "../settings/settings.service";
 import { SystemInfo, SystemService } from "../system/system.service";
+import { SetupService, setupSteps } from "../setup/setup.service";
 import { TorrentMetricsComponent } from "../dashboard/torrents/torrent-metrics.component";
 
 export interface Attention {
@@ -60,6 +61,20 @@ export class OverviewComponent implements OnInit {
   private settings = inject(SettingsService);
   private systemService = inject(SystemService);
   auth = inject(AuthService);
+  setup = inject(SetupService);
+  /** Wizard steps not done yet (skipped or never visited). */
+  setupOpen = computed(() => {
+    const s = this.setup.status();
+    return s ? setupSteps.filter((k) => s.steps[k] !== "done") : [];
+  });
+  setupDismissed = signal(false);
+
+  dismissSetup(): void {
+    for (const k of this.setupOpen()) {
+      this.setup.skip(k).subscribe({ error: () => undefined });
+    }
+    this.setupDismissed.set(true);
+  }
   health = toSignal(inject(HealthService).result$);
 
   sources = signal<SourceStatus[] | null>(null);
@@ -141,6 +156,7 @@ export class OverviewComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.setup.load().subscribe({ error: () => undefined });
     timer(0, pollMs)
       .pipe(
         switchMap(() =>

@@ -1,5 +1,6 @@
 import { Routes } from "@angular/router";
 import { authGuard, loginPageGuard } from "./auth/auth.guard";
+import { setupGuard } from "./setup/setup.guard";
 
 /** Asks before leaving a page with unsaved edits. */
 const unsavedChangesGuard = (c: { hasUnsavedChanges?: () => boolean }) =>
@@ -144,8 +145,14 @@ export const routes: Routes = [
       import("./auth/login.component").then((c) => c.LoginComponent),
   },
   {
+    path: "setup",
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import("./setup/setup.component").then((c) => c.SetupComponent),
+  },
+  {
     path: "",
-    canActivateChild: [authGuard],
+    canActivateChild: [authGuard, setupGuard],
     children: appRoutes,
   },
 ];

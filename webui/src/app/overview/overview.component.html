@@ -79,6 +79,29 @@
       </a>
     </div>
 
+    @let s = setup.status();
+    @if (s && !setupDismissed() && setupOpen().length > 0) {
+      @if (!s || setupOpen().some((k) => s.steps[k] === "todo")) {
+        <section class="setup-card">
+          <mat-icon>checklist</mat-icon>
+          <div class="setup-text">
+            <strong>{{ t("overview.setup.title") }}</strong>
+            <span>{{
+              setupOpen()
+                .map((k) => t("setup.steps." + k))
+                .join(" · ")
+            }}</span>
+          </div>
+          <a mat-flat-button routerLink="/setup">{{
+            t("overview.setup.open")
+          }}</a>
+          <button mat-button (click)="dismissSetup()">
+            {{ t("overview.setup.dismiss") }}
+          </button>
+        </section>
+      }
+    }
+
     <section class="attention">
       <h3>{{ t("overview.needs_attention") }}</h3>
       @if (attention().length === 0) {

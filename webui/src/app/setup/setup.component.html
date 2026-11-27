@@ -1,0 +1,309 @@
+<ng-container *transloco="let t">
+  <app-document-title [parts]="[t('setup.title')]" />
+  <div class="page">
+    <h2 class="page-title">{{ t("setup.title") }}</h2>
+    <p class="lead">{{ t("setup.lead") }}</p>
+
+    @if (error(); as e) {
+      <p class="error" role="alert">{{ e }}</p>
+    }
+
+    <mat-stepper
+      #stepper
+      orientation="vertical"
+      [linear]="false"
+      (selectionChange)="
+        error.set(null); $event.selectedIndex === 5 && refreshChecklist()
+      "
+    >
+      <!-- 1. Login -->
+      <mat-step [label]="t('setup.steps.password')">
+        @if (passwordSet()) {
+          <p class="ok">
+            <mat-icon inline>check_circle</mat-icon>
+            {{ t("setup.password.already") }}
+          </p>
+          <div class="actions">
+            <button mat-flat-button (click)="saveLogin()">
+              {{ t("setup.next") }}
+            </button>
+          </div>
+        } @else {
+          <p>{{ t("setup.password.intro") }}</p>
+          <form [formGroup]="loginForm" (ngSubmit)="saveLogin()" class="form">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ t("auth.login.username") }}</mat-label>
+              <input
+                matInput
+                formControlName="username"
+                autocomplete="username"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ t("settings.security.new") }}</mat-label>
+              <input
+                matInput
+                type="password"
+                formControlName="password"
+                autocomplete="new-password"
+              />
+              <mat-hint>{{ t("settings.security.min_length") }}</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ t("settings.security.confirm") }}</mat-label>
+              <input
+                matInput
+                type="password"
+                formControlName="confirm"
+                autocomplete="new-password"
+              />
+            </mat-form-field>
+            @if (
+              loginForm.hasError("mismatch") && loginForm.controls.confirm.dirty
+            ) {
+              <p class="error">{{ t("settings.security.mismatch") }}</p>
+            }
+            <mat-slide-toggle formControlName="lanBypass">{{
+              t("settings.fields.auth__local_network_bypass")
+            }}</mat-slide-toggle>
+            <p class="hint">{{ t("setup.password.bypass_hint") }}</p>
+            <div class="actions">
+              <button
+                mat-flat-button
+                type="submit"
+                [disabled]="loginForm.invalid || busy()"
+              >
+                {{ t("setup.password.save") }}
+              </button>
+              <button mat-button type="button" (click)="skip('password')">
+                {{ t("setup.skip") }}
+              </button>
+            </div>
+            <p class="hint warn">{{ t("setup.password.skip_warning") }}</p>
+          </form>
+        }
+      </mat-step>
+
+      <!-- 2. TMDB -->
+      <mat-step [label]="t('setup.steps.tmdb')">
+        <p>{{ t("setup.tmdb.intro") }}</p>
+        <p class="hint">
+          <a
+            href="https://www.themoviedb.org/settings/api"
+            target="_blank"
+            rel="noopener"
+            >{{ t("setup.tmdb.get_key") }}</a
+          >
+        </p>
+        <div class="form">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ t("settings.fields.tmdb__api_key") }}</mat-label>
+            <input
+              matInput
+              [formControl]="tmdbKey"
+              type="password"
+              autocomplete="off"
+              (input)="tmdbTest.set(null)"
+            />
+          </mat-form-field>
+          @if (tmdbTest(); as r) {
+            <p [class]="r.ok ? 'ok' : 'error'">
+              {{
+                r.ok
+                  ? t("setup.tmdb.valid")
+                  : (r.error ?? t("setup.tmdb.invalid"))
+              }}
+            </p>
+          }
+          <div class="actions">
+            @if (tmdbTest()?.ok) {
+              <button mat-flat-button (click)="saveTmdb()" [disabled]="busy()">
+                {{ t("setup.save_continue") }}
+              </button>
+            } @else {
+              <button
+                mat-flat-button
+                (click)="testTmdb()"
+                [disabled]="!tmdbKey.value || busy()"
+              >
+                {{ t("setup.tmdb.test") }}
+              </button>
+            }
+            <button mat-button (click)="skip('tmdb')">
+              {{ t("setup.skip") }}
+            </button>
+          </div>
+          <p class="hint warn">{{ t("setup.tmdb.skip_warning") }}</p>
+        </div>
+      </mat-step>
+
+      <!-- 3. Storage -->
+      <mat-step [label]="t('setup.steps.mode')">
+        <form [formGroup]="modeForm" (ngSubmit)="saveMode()" class="form">
+          <mat-radio-group formControlName="mode" class="modes">
+            <mat-radio-button value="recent">
+              <strong>{{ t("setup.mode.recent") }}</strong>
+              <span class="hint block">{{ t("setup.mode.recent_desc") }}</span>
+            </mat-radio-button>
+            <mat-radio-button value="keep">
+              <strong>{{ t("setup.mode.keep") }}</strong>
+              <span class="hint block">{{ t("setup.mode.keep_desc") }}</span>
+            </mat-radio-button>
+          </mat-radio-group>
+          @if (modeForm.controls.mode.value === "recent") {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ t("setup.mode.days") }}</mat-label>
+              <input matInput type="number" min="1" formControlName="dhtDays" />
+            </mat-form-field>
+            <p class="hint">{{ t("setup.mode.and_logic") }}</p>
+          }
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              t("settings.fields.storage_guard__max_database_size")
+            }}</mat-label>
+            <input matInput formControlName="maxDatabaseSize" />
+            <mat-hint>{{ t("setup.mode.size_hint") }}</mat-hint>
+          </mat-form-field>
+          <div class="actions">
+            <button mat-flat-button type="submit" [disabled]="busy()">
+              {{ t("setup.save_continue") }}
+            </button>
+          </div>
+        </form>
+      </mat-step>
+
+      <!-- 4. Prowlarr -->
+      <mat-step [label]="t('setup.steps.prowlarr')">
+        <!-- Created only when the step opens: the Prowlarr page polls and sets the title. -->
+        <ng-template matStepContent>
+          <p>{{ t("setup.prowlarr.intro") }}</p>
+          <div class="embedded">
+            <app-prowlarr />
+          </div>
+          <div class="actions">
+            <button mat-flat-button (click)="stepper.next()">
+              {{ t("setup.next") }}
+            </button>
+            <button mat-button (click)="skip('prowlarr')">
+              {{ t("setup.skip") }}
+            </button>
+          </div>
+        </ng-template>
+      </mat-step>
+
+      <!-- 5. Add to Prowlarr -->
+      <mat-step [label]="t('setup.steps.arr')">
+        <p>{{ t("setup.arr.intro") }}</p>
+        <div class="form">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="wide"
+          >
+            <mat-label>{{ t("setup.arr.url") }}</mat-label>
+            <input matInput [formControl]="bitmagnetUrl" spellcheck="false" />
+            <mat-hint>{{ t("setup.arr.url_hint") }}</mat-hint>
+          </mat-form-field>
+          @if (registered(); as r) {
+            <p class="ok">
+              <mat-icon inline>check_circle</mat-icon>
+              {{
+                r.updated
+                  ? t("setup.arr.updated", { name: r.name })
+                  : t("setup.arr.added", { name: r.name })
+              }}
+            </p>
+            <p class="hint">{{ t("setup.arr.sync_note") }}</p>
+          }
+          @if (registerError(); as e) {
+            <p class="error" role="alert">
+              {{ t("setup.arr.errors." + e.code, { message: e.message }) }}
+            </p>
+          }
+          <div class="actions">
+            @if (registered()) {
+              <button mat-flat-button (click)="stepper.next()">
+                {{ t("setup.next") }}
+              </button>
+            } @else {
+              <button mat-flat-button (click)="register()" [disabled]="busy()">
+                {{ t("setup.arr.add") }}
+              </button>
+              <button mat-button (click)="skip('arr')">
+                {{ t("setup.skip") }}
+              </button>
+            }
+          </div>
+          <details class="manual">
+            <summary>{{ t("setup.arr.manual_title") }}</summary>
+            <p class="hint">{{ t("setup.arr.manual_body") }}</p>
+            <dl>
+              <dt>{{ t("setup.arr.torznab_url") }}</dt>
+              <dd>
+                <code>{{ torznabUrl() }}</code>
+                <button mat-button (click)="copy('url')">
+                  {{
+                    copied() === "url"
+                      ? t("settings.security.copied")
+                      : t("settings.security.copy")
+                  }}
+                </button>
+              </dd>
+              <dt>{{ t("setup.arr.api_path") }}</dt>
+              <dd><code>/api</code></dd>
+              <dt>{{ t("settings.security.api_key") }}</dt>
+              <dd>
+                <code>{{ apiKey() ?? "••••••••••••••••" }}</code>
+                <button mat-button (click)="loadKey()">
+                  {{ t("settings.security.show") }}
+                </button>
+                <button mat-button (click)="copy('key')">
+                  {{
+                    copied() === "key"
+                      ? t("settings.security.copied")
+                      : t("settings.security.copy")
+                  }}
+                </button>
+              </dd>
+            </dl>
+          </details>
+        </div>
+      </mat-step>
+
+      <!-- 6. Done -->
+      <mat-step [label]="t('setup.steps.done')">
+        <ul class="checklist">
+          @for (s of steps; track s) {
+            @let state = setup.status()?.steps?.[s] ?? "todo";
+            <li class="state-{{ state }}">
+              <mat-icon>{{
+                state === "done"
+                  ? "check_circle"
+                  : state === "skipped"
+                    ? "remove_circle_outline"
+                    : "radio_button_unchecked"
+              }}</mat-icon>
+              <span>{{ t("setup.steps." + s) }}</span>
+              <span class="hint">{{ t("setup.state." + state) }}</span>
+            </li>
+          }
+        </ul>
+        @if (modeSaved()?.skipped?.length) {
+          <p class="hint">
+            {{
+              t("setup.mode.env_skipped", {
+                keys: modeSaved()!.skipped!.join(", "),
+              })
+            }}
+          </p>
+        }
+        <p class="hint">{{ t("setup.done.restart_note") }}</p>
+        <div class="actions">
+          <button mat-flat-button (click)="finish()" [disabled]="busy()">
+            {{ t("setup.done.finish") }}
+          </button>
+        </div>
+      </mat-step>
+    </mat-stepper>
+  </div>
+</ng-container>

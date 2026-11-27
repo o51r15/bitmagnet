@@ -452,6 +452,11 @@
       "storage_high": "The database is at {{pct}}% of its size limit.",
       "restart_pending": "Saved settings are waiting for a restart.",
       "no_password": "No password is set. Anyone who can reach bitmagnet can change it."
+    },
+    "setup": {
+      "title": "Finish setting up",
+      "open": "Continue setup",
+      "dismiss": "Dismiss"
     }
   },
   "sources": {
@@ -666,6 +671,80 @@
       "hint": "Applies saved settings. Searches pause for a few seconds.",
       "pending": "{{n}} saved setting(s) take effect after a restart.",
       "now": "Restart now"
+    }
+  },
+  "setup": {
+    "title": "Set up bitmagnet",
+    "lead": "A few quick steps. Everything here can be changed later in Settings.",
+    "next": "Next",
+    "skip": "Skip",
+    "save_continue": "Save and continue",
+    "steps": {
+      "password": "Create a login",
+      "tmdb": "Movie and TV matching (TMDB)",
+      "mode": "Storage",
+      "prowlarr": "Connect Prowlarr",
+      "arr": "Add bitmagnet to Prowlarr",
+      "done": "Done"
+    },
+    "state": {
+      "done": "done",
+      "skipped": "skipped",
+      "todo": "not done"
+    },
+    "password": {
+      "intro": "Protect bitmagnet with a password. Sonarr, Radarr and Prowlarr use an API key instead.",
+      "already": "A password is already set.",
+      "save": "Create login",
+      "bypass_hint": "Handy at home: devices on your local network won't need to sign in. Leave it off if bitmagnet is reachable from outside.",
+      "skip_warning": "Without a password, anyone who can reach bitmagnet can change its settings."
+    },
+    "tmdb": {
+      "intro": "bitmagnet matches torrents to movies and shows using The Movie Database. A free personal key is much faster than the shared one.",
+      "get_key": "Get a free TMDB API key",
+      "test": "Test key",
+      "valid": "The key works.",
+      "invalid": "TMDB rejected the key.",
+      "skip_warning": "Skipping uses the shared key, which is limited to one request per second."
+    },
+    "mode": {
+      "recent": "Recent cache (recommended)",
+      "recent_desc": "Keep DHT torrents for a set number of days. Torrents from Prowlarr, RSS and imports are always kept.",
+      "keep": "Keep everything",
+      "keep_desc": "Never remove anything. The database grows without limit unless you set a size limit.",
+      "days": "Keep DHT torrents for (days)",
+      "and_logic": "Only torrents that are both older than this and poorly seeded are removed. The first day is a dry run that only logs.",
+      "size_hint": "New DHT torrents pause at this size, for example 100GB. 0 = no limit.",
+      "env_skipped": "Left unchanged because environment variables set them: {{keys}}"
+    },
+    "prowlarr": {
+      "intro": "Connect Prowlarr to import torrents from your indexers, then pick which indexers to use."
+    },
+    "arr": {
+      "intro": "Add bitmagnet to Prowlarr as an indexer. Prowlarr then offers it to Sonarr and Radarr.",
+      "url": "bitmagnet's address, as Prowlarr reaches it",
+      "url_hint": "Usually this page's address. Use the host IP if Prowlarr runs in another container.",
+      "add": "Add to Prowlarr",
+      "added": "Added \"{{name}}\" to Prowlarr.",
+      "updated": "Updated the existing \"{{name}}\" indexer in Prowlarr.",
+      "sync_note": "If Sonarr and Radarr are connected in Prowlarr (Settings › Apps) with full sync, they get bitmagnet automatically.",
+      "errors": {
+        "bitmagnet_unreachable": "Prowlarr could not reach bitmagnet at that address. Try the host's IP address instead of localhost. ({{message}})",
+        "key_rejected": "bitmagnet rejected the key Prowlarr sent. ({{message}})",
+        "no_template": "This Prowlarr has no Generic Torznab template or no sync profile. Add bitmagnet by hand below.",
+        "not_connected": "Connect Prowlarr in the previous step first.",
+        "prowlarr_unreachable": "bitmagnet can't reach Prowlarr right now.",
+        "prowlarr_unauthorized": "Prowlarr rejected bitmagnet's saved API key. Reconnect it in the previous step.",
+        "error": "Adding the indexer failed: {{message}}"
+      },
+      "manual_title": "Add it by hand instead",
+      "manual_body": "In Prowlarr: Indexers › Add Indexer › Generic Torznab, then fill in:",
+      "torznab_url": "URL",
+      "api_path": "API path"
+    },
+    "done": {
+      "finish": "Finish",
+      "restart_note": "Some choices take effect after a restart; the bar at the top of the page offers one."
     }
   }
 }
