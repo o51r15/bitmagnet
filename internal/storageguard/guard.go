@@ -45,6 +45,10 @@ type Guard struct {
 	measured atomic.Bool
 	exceeded atomic.Bool
 	warned   atomic.Bool
+
+	// On-demand measurements for display when the guard itself is off.
+	displayMu sync.Mutex
+	displayAt time.Time
 }
 
 // ParseLimit parses a human size ("200GB", "1.5 TiB"). 0 means off.
@@ -80,6 +84,36 @@ func (g *Guard) Limit() uint64 { return g.limit }
 func (g *Guard) Size() (uint64, bool) {
 	g.start()
 	return g.size.Load(), g.measured.Load()
+}
+
+// DisplaySize returns the database size for status pages. With the guard on it
+// is the monitor's latest value; with it off the size is measured on demand and
+// cached for the check interval, so polling pages never hammer the database.
+func (g *Guard) DisplaySize(ctx context.Context) (uint64, bool) {
+	if g.Enabled() {
+		return g.Size()
+	}
+
+	g.displayMu.Lock()
+	defer g.displayMu.Unlock()
+
+	if g.measured.Load() && time.Since(g.displayAt) < g.interval {
+		return g.size.Load(), true
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	size, err := g.sizeFn(ctx)
+	if err != nil {
+		return g.size.Load(), g.measured.Load()
+	}
+
+	g.size.Store(size)
+	g.measured.Store(true)
+	g.displayAt = time.Now()
+
+	return size, true
 }
 
 // Exceeded reports whether new DHT torrents should be skipped. It never

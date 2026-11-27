@@ -115,3 +115,26 @@ func TestMeasureErrorKeepsLastState(t *testing.T) {
 		t.Fatal("a failed measurement must not clear the paused state")
 	}
 }
+
+func TestDisplaySizeWhenGuardOffIsCached(t *testing.T) {
+	var calls atomic.Int32
+
+	g := New(Config{MaxDatabaseSize: "0"}, func(context.Context) (uint64, error) {
+		calls.Add(1)
+		return 1234, nil
+	}, zap.NewNop().Sugar())
+
+	for i := 0; i < 3; i++ {
+		if size, ok := g.DisplaySize(context.Background()); !ok || size != 1234 {
+			t.Fatalf("DisplaySize = %d, %v", size, ok)
+		}
+	}
+
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("size measured %d times, want 1 (cached)", n)
+	}
+
+	if g.Exceeded() {
+		t.Fatal("guard off must never report exceeded")
+	}
+}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/bitmagnet-io/bitmagnet/internal/config"
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
+	"github.com/bitmagnet-io/bitmagnet/internal/storageguard"
 	"github.com/bitmagnet-io/bitmagnet/internal/version"
 	"github.com/bitmagnet-io/bitmagnet/internal/worker"
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,7 @@ type Params struct {
 	fx.In
 	Resolved config.ResolvedConfig
 	Logger   *zap.SugaredLogger
+	Storage  *storageguard.Guard `optional:"true"`
 }
 
 type Result struct {
@@ -88,6 +90,13 @@ type info struct {
 	StartedAt     time.Time    `json:"startedAt"`
 	Workers       []workerInfo `json:"workers"`
 	WorkersSource string       `json:"workersSource"`
+	Database      *dbInfo      `json:"database,omitempty"`
+}
+
+type dbInfo struct {
+	SizeBytes  uint64 `json:"sizeBytes"`
+	LimitBytes uint64 `json:"limitBytes"` // 0 = storage guard off
+	Paused     bool   `json:"paused"`     // new DHT torrents paused by the guard
 }
 
 // restartDelay lets the HTTP response reach the browser before shutdown.
@@ -100,6 +109,11 @@ func (b builder) Apply(e *gin.Engine) error {
 		out := info{Version: version.GitTag, StartedAt: b.startedAt, WorkersSource: workersSource(b.p.Resolved)}
 		for _, w := range b.ref.workers() {
 			out.Workers = append(out.Workers, workerInfo{Key: w.Key(), Enabled: w.Enabled(), Started: w.Started()})
+		}
+		if g := b.p.Storage; g != nil {
+			if size, ok := g.DisplaySize(c.Request.Context()); ok {
+				out.Database = &dbInfo{SizeBytes: size, LimitBytes: g.Limit(), Paused: g.Exceeded()}
+			}
 		}
 		c.JSON(http.StatusOK, out)
 	})
