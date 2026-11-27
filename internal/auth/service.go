@@ -349,6 +349,16 @@ func (s *Service) SetPassword(ctx context.Context, ip string, ch PasswordChange)
 	return tok, exp, nil
 }
 
+// PublicStatus is the request-independent part of the status (for setup).
+func (s *Service) PublicStatus(ctx context.Context) (Status, error) {
+	st, err := s.state(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+
+	return Status{Method: s.cfg.Method, PasswordSet: st.passwordSet()}, nil
+}
+
 // APIKey returns the current API key.
 func (s *Service) APIKey(ctx context.Context) (string, error) {
 	st, err := s.state(ctx)

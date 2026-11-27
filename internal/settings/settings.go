@@ -264,6 +264,24 @@ func isClear(raw json.RawMessage) bool {
 // Apply validates the whole change against the real resolver and stores it in
 // one transaction. It returns the paths that need a restart to take effect.
 func (s *Service) Apply(ctx context.Context, ch Change) ([]string, error) {
+	return s.apply(ctx, ch, false)
+}
+
+// ApplyInternal is Apply for bitmagnet's own presets (the setup wizard): it may
+// also write hidden settings such as db_trim.live_after. Environment locks and
+// read-only settings are still refused.
+func (s *Service) ApplyInternal(ctx context.Context, ch Change) ([]string, error) {
+	return s.apply(ctx, ch, true)
+}
+
+// IsLocked reports whether an environment variable sets path.
+func (s *Service) IsLocked(path string) bool {
+	n, ok := s.leaves[path]
+
+	return ok && n.ResolverKey == "env"
+}
+
+func (s *Service) apply(ctx context.Context, ch Change, allowHidden bool) ([]string, error) {
 	verr := &ValidationError{}
 	set := map[string]json.RawMessage{}
 	reset := map[string]bool{}
@@ -295,7 +313,7 @@ func (s *Service) Apply(ctx context.Context, ch Change) ([]string, error) {
 		switch {
 		case !ok:
 			verr.Fields = append(verr.Fields, FieldError{p, "unknown setting"})
-		case !editable(n):
+		case !editable(n) && !(allowHidden && n.UI == "hidden" && !strings.HasPrefix(n.PathString, "prowlarr.")):
 			verr.Fields = append(verr.Fields, FieldError{p, "this setting cannot be changed here"})
 		case n.ResolverKey == "env":
 			verr.Locked = true

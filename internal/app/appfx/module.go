@@ -1,7 +1,6 @@
 package appfx
 
 import (
-	"github.com/bitmagnet-io/bitmagnet/internal/auth/authfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cli"
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cli/args"
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cli/hooks"
@@ -10,6 +9,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cmd/processcmd"
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cmd/reprocesscmd"
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cmd/workercmd"
+	"github.com/bitmagnet-io/bitmagnet/internal/auth/authfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/blocking/blockingfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier/classifierfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/config/configfx"
@@ -17,28 +17,29 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/database/migrations"
 	"github.com/bitmagnet-io/bitmagnet/internal/dbimport/dbimportfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/dbtrim/dbtrimfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/omdb/omdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/dhtcrawler/dhtcrawlerfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/gql/gqlfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/health/healthfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver/httpserverfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/importer/importerfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/ingeststatus/ingeststatusfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/settings/settingsfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/storageguard/storageguardfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/system"
 	"github.com/bitmagnet-io/bitmagnet/internal/logging/loggingfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metrics/metricsfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/omdb/omdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/processor/processorfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/dhtfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/prowlarr/prowlarrfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/rssfeed/rssfeedfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainfofx"
+	"github.com/bitmagnet-io/bitmagnet/internal/prowlarr/prowlarrfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/queue/queuefx"
+	"github.com/bitmagnet-io/bitmagnet/internal/rssfeed/rssfeedfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/settings/settingsfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/setup/setupfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/storageguard/storageguardfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/system"
 	"github.com/bitmagnet-io/bitmagnet/internal/telemetry/telemetryfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/tmdb/tmdbfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/tpdb/tpdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/torznab/torznabfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/tpdb/tpdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/validation/validationfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/version/versionfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/webui"
@@ -73,6 +74,7 @@ func New() fx.Option {
 		queuefx.New(),
 		storageguardfx.New(),
 		settingsfx.New(),
+		setupfx.New(),
 		system.Module(),
 		telemetryfx.New(),
 		tmdbfx.New(),
