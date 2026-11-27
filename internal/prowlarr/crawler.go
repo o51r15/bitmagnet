@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/importer"
@@ -20,14 +21,6 @@ const defaultCrawlInterval = time.Hour
 // Exported so the GraphQL mutation resolver can call it.
 type CrawlNowFunc func(indexerID int)
 
-// indexerMeta caches the name and configured categories for an active indexer.
-// Used by the on-demand trigger handler so it reproduces the same crawl
-// parameters as the scheduled ticker loop.
-type indexerMeta struct {
-	name       string
-	categories []int
-}
-
 // seedUpdate holds seed/leech data for a single torrent hash.
 type seedUpdate struct {
 	id       protocol.ID
@@ -36,14 +29,20 @@ type seedUpdate struct {
 }
 
 type crawler struct {
-	config        Config
-	client        *prowlarrClient
-	db            lazy.Lazy[*gorm.DB]
-	imp           lazy.Lazy[importer.Importer]
-	logger        *zap.SugaredLogger
-	triggerChan   chan int
-	stopped       chan struct{}
-	knownIndexers map[int]indexerMeta // populated on start, used by trigger handler
+	config Config
+	// connFromEnv is true when PROWLARR_URL and PROWLARR_API_KEY came from the
+	// environment; the UI then shows the connection read-only.
+	connFromEnv bool
+	client      atomic.Pointer[prowlarrClient] // nil while not configured
+	store       Store
+	db          lazy.Lazy[*gorm.DB]
+	imp         lazy.Lazy[importer.Importer]
+	logger      *zap.SugaredLogger
+	triggerChan chan int
+	stopped     chan struct{}
+
+	rec    *reconciler
+	prober *prober
 
 	// inflight guards against overlapping crawls of the same indexer (a
 	// scheduled tick and an on-demand trigger racing). Access under inflightMu.
@@ -51,120 +50,61 @@ type crawler struct {
 	inflight   map[int]bool
 
 	self selfDetector
+
+	// crawlFn is crawlIndexer; tests replace it.
+	crawlFn func(ctx context.Context, indexerID int, spec loopSpec)
 }
 
-func (c *crawler) start(ctx context.Context) {
-	// Retry fetching indexers until Prowlarr is reachable. On a Pi where
-	// container startup isn't perfectly sequenced, Prowlarr may not be ready
-	// at the exact moment bitmagnet starts. Without this loop the per-indexer
-	// ticker goroutines are never spawned and the crawler stays permanently
-	// dead until the next container restart.
-	var indexers []Indexer
-	for {
-		var err error
-		indexers, err = c.client.getIndexers(ctx)
-		if err == nil {
-			break
-		}
-		c.logger.Warnw("prowlarr: failed to fetch indexers, retrying in 60s", "error", err)
-		select {
-		case <-c.stopped:
-			return
-		case <-time.After(60 * time.Second):
-		}
-	}
+func (c *crawler) effective(ctx context.Context) (Effective, error) {
+	return resolveEffective(ctx, c.store, c.config, c.connFromEnv)
+}
 
-	// Index configured entries by ID for fast lookup
-	configured := make(map[int]IndexerConfig)
-	for _, ic := range c.config.Indexers {
-		configured[ic.ID] = ic
-	}
+// start runs the reconciler and the on-demand trigger handler until stopped.
+// The reconciler starts, stops and restarts per-indexer loops whenever the
+// configuration changes, so connections and selections apply without a restart.
+func (c *crawler) start() {
+	ctx, cancel := context.WithCancel(context.Background())
 
-	// Build knownIndexers and start a ticker goroutine per enabled indexer.
-	c.knownIndexers = make(map[int]indexerMeta)
-	for _, idx := range indexers {
-		if idx.Protocol != "torrent" || !idx.Enable {
-			continue
-		}
-		ic, ok := configured[idx.ID]
-		if !ok || !ic.Enabled {
-			continue
-		}
-		if self, how := c.self.isSelf(ctx, idx); self {
-			c.logger.Warnw("prowlarr: skipping indexer that points back at bitmagnet (would re-import our own results)",
-				"indexer_id", idx.ID, "name", idx.Name, "detected_by", how)
-			continue
-		}
-		c.knownIndexers[idx.ID] = indexerMeta{name: idx.Name, categories: ic.Categories}
-	}
-
-	// Startup hash compatibility check: probe each configured indexer with a
-	// small search to confirm it returns infoHash values. Indexers that never
-	// return hashes (private trackers, NZB-only sources) are skipped and a
-	// WARN is logged so users can update their config. (Confirmed broken in
-	// Session 10: Torrenting id:70, LimeTorrents id:15.)
-	for id, meta := range c.knownIndexers {
-		results, probeErr := c.client.search(ctx, id, meta.categories)
-		if probeErr != nil {
-			c.logger.Warnw("prowlarr: indexer probe failed, will still attempt crawls",
-				"indexer_id", id, "name", meta.name, "error", probeErr)
-			continue
-		}
-		hasHash := false
-		for _, r := range results {
-			if r.InfoHash != "" {
-				hasHash = true
-				break
-			}
-		}
-		if !hasHash && len(results) > 0 {
-			c.logger.Warnw("prowlarr: indexer returned no infoHash values, skipping"+
-				" (NZB-only or private tracker — configure a torrent-capable indexer)",
-				"indexer_id", id, "name", meta.name)
-			delete(c.knownIndexers, id)
-		}
-	}
-
-	// Start a ticker goroutine for each indexer that passed the hash check.
-	for id, meta := range c.knownIndexers {
-		interval := defaultCrawlInterval
-		for _, ic := range c.config.Indexers {
-			if ic.ID == id && ic.Interval > 0 {
-				interval = ic.Interval
-				break
-			}
-		}
-		go c.runIndexerLoop(ctx, id, meta.name, meta.categories, interval)
-	}
-
-	// On-demand trigger loop — look up name and categories from knownIndexers
-	// so triggered crawls use the same parameters as the scheduled ticker.
 	go func() {
-		for {
-			select {
-			case <-c.stopped:
-				return
-			case indexerID := <-c.triggerChan:
-				meta := c.knownIndexers[indexerID]
-				go c.crawlIndexer(ctx, indexerID, meta.name, meta.categories)
-			}
-		}
+		<-c.stopped
+		cancel()
 	}()
-}
 
-func (c *crawler) runIndexerLoop(ctx context.Context, indexerID int, indexerName string, categories []int, interval time.Duration) {
-	// Crawl immediately on start, then repeat on interval
-	c.crawlIndexer(ctx, indexerID, indexerName, categories)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
+	go c.rec.Run(ctx)
+
 	for {
 		select {
-		case <-c.stopped:
+		case <-ctx.Done():
+			return
+		case indexerID := <-c.triggerChan:
+			// Only indexers with a running loop can be crawled on demand, with the
+			// same name and categories as their scheduled crawls.
+			if spec, ok := c.rec.spec(indexerID); ok {
+				go c.crawlFn(ctx, indexerID, spec)
+			}
+		}
+	}
+}
+
+func (c *crawler) runIndexerLoop(ctx context.Context, indexerID int, spec loopSpec) {
+	// Crawl immediately on start, then repeat on interval
+	c.crawlFn(ctx, indexerID, spec)
+
+	ticker := time.NewTicker(spec.interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			c.crawlIndexer(ctx, indexerID, indexerName, categories)
+			c.crawlFn(ctx, indexerID, spec)
 		}
 	}
+}
+
+func (c *crawler) crawlSpec(ctx context.Context, indexerID int, spec loopSpec) {
+	c.crawlIndexer(ctx, indexerID, spec.name, spec.categories)
 }
 
 func (c *crawler) crawlIndexer(ctx context.Context, indexerID int, indexerName string, categories []int) {
@@ -189,9 +129,18 @@ func (c *crawler) crawlIndexer(ctx context.Context, indexerID int, indexerName s
 	// Load high-water mark for this indexer
 	lastSeen := c.loadLastSeen(indexerID)
 
-	results, err := c.client.search(ctx, indexerID, categories)
+	cl := c.client.Load()
+	if cl == nil {
+		return
+	}
+
+	results, err := cl.search(ctx, indexerID, categories)
 	if err != nil {
+		if ctx.Err() != nil {
+			return // loop cancelled by a configuration change
+		}
 		c.logger.Warnw("prowlarr: search failed", "indexer_id", indexerID, "error", err)
+		c.recordCrawl(indexerID, 0, err)
 		return
 	}
 
@@ -297,8 +246,23 @@ func (c *crawler) crawlIndexer(ctx context.Context, indexerID int, indexerName s
 	if !maxDate.IsZero() {
 		c.saveLastSeen(indexerID, maxDate)
 	}
+	c.recordCrawl(indexerID, imported, nil)
 	c.logger.Infow("prowlarr: crawl complete",
 		"indexer_id", indexerID, "imported", imported, "new_results", len(results), "last_seen", maxDate)
+}
+
+// recordCrawl stores the outcome of a crawl for the Prowlarr page.
+func (c *crawler) recordCrawl(indexerID, imported int, crawlErr error) {
+	if c.store == nil {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := c.store.RecordCrawl(ctx, indexerID, imported, crawlErr); err != nil {
+		c.logger.Debugw("prowlarr: could not record crawl", "indexer_id", indexerID, "error", err)
+	}
 }
 
 // applySeedCounts writes the indexer-reported seeders/leechers onto the
