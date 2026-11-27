@@ -1,263 +1,250 @@
 <ng-container *transloco="let t">
-  <app-document-title [parts]="['Import']" />
+  <app-document-title [parts]="[t('routes.import'), t('routes.sources')]" />
   <div class="import-container">
-    <h2>Database Import</h2>
-
     @if (error()) {
-      <mat-card class="state-card error-card">
-        <mat-card-content>
-          <mat-icon color="warn">error</mat-icon>
-          <span>{{ error() }}</span>
-        </mat-card-content>
-      </mat-card>
+      <div class="bm-problem bm-problem-danger" role="alert">
+        <span class="bm-ico">error</span>
+        <div class="bm-problem-body">{{ error() }}</div>
+      </div>
     }
 
-    <!-- Phase: Upload -->
     @if (phase() === "upload" || phase() === "analyze") {
-      <mat-card class="upload-card">
-        <mat-card-content>
-          <p>
-            Upload a torrent database file (CSV, NDJSON, SQL dump, or SQLite).
-            The file will be analyzed to detect its format and content
-            categories.
-          </p>
-          <div class="upload-row">
-            <button mat-raised-button (click)="fileInput.click()">
-              <mat-icon>upload_file</mat-icon>
-              Choose File
-            </button>
-            <input
-              #fileInput
-              type="file"
-              accept=".csv,.json,.ndjson,.jsonl,.sql,.sqlite,.db"
-              (change)="onFileSelected($event)"
-              hidden
-            />
-            @if (selectedFile()) {
-              <span class="file-name">{{ selectedFile()!.name }}</span>
-            }
-          </div>
+      <app-section-card
+        [title]="t('import.title')"
+        [subtitle]="t('import.upload_intro')"
+        icon="upload_file"
+        tone="info"
+      >
+        <div class="upload-row">
+          <button type="button" class="bm-btn" (click)="fileInput.click()">
+            <span class="bm-ico">folder_open</span>{{ t("import.choose_file") }}
+          </button>
+          <input
+            #fileInput
+            type="file"
+            accept=".csv,.json,.ndjson,.jsonl,.sql,.sqlite,.db"
+            (change)="onFileSelected($event)"
+            hidden
+          />
+          @if (selectedFile()) {
+            <span class="file-name bm-mono">{{ selectedFile()!.name }}</span>
+          }
+          <span class="bm-grow"></span>
           <button
-            mat-flat-button
-            color="primary"
+            type="button"
+            class="bm-btn bm-btn-primary"
             [disabled]="!selectedFile() || analyzing()"
             (click)="analyzeFile()"
           >
             @if (analyzing()) {
-              <mat-spinner diameter="20" />
+              <mat-spinner diameter="16" />
             } @else {
-              <mat-icon>analytics</mat-icon>
+              <span class="bm-ico">analytics</span>
             }
-            {{ analyzing() ? "Analyzing..." : "Analyze" }}
+            {{ analyzing() ? t("import.analyzing") : t("import.analyze") }}
           </button>
-        </mat-card-content>
-      </mat-card>
+        </div>
+      </app-section-card>
     }
 
-    <!-- Bootstrap Resources -->
     @if (phase() === "upload") {
-      <mat-card class="resources-card">
-        <mat-card-header>
-          <mat-icon mat-card-avatar>dataset_linked</mat-icon>
-          <mat-card-title>Bootstrap Resources</mat-card-title>
-          <mat-card-subtitle>
-            Kickstart your index with community database dumps
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          <div class="resource-list">
-            <a
-              class="resource-item"
-              href="https://tnt.maiti.info/dhtd/"
-              target="_blank"
-              rel="noopener"
-            >
-              <mat-icon>storage</mat-icon>
-              <div class="resource-info">
-                <span class="resource-name">Magnetico DHT Dumps</span>
-                <span class="resource-desc">
-                  30M+ torrents from DHT crawling — updated regularly. Download
-                  the SQLite database and import it here.
-                </span>
-              </div>
-              <mat-icon class="resource-link-icon">open_in_new</mat-icon>
-            </a>
-          </div>
-        </mat-card-content>
-      </mat-card>
+      <app-section-card
+        [title]="t('import.resources_title')"
+        [subtitle]="t('import.resources_sub')"
+        icon="dataset_linked"
+        flush
+      >
+        <a
+          class="resource-item"
+          href="https://tnt.maiti.info/dhtd/"
+          target="_blank"
+          rel="noopener"
+        >
+          <span class="bm-ico">storage</span>
+          <span class="resource-info">
+            <span class="resource-name">{{ t("import.magnetico_name") }}</span>
+            <span class="resource-desc">{{ t("import.magnetico_desc") }}</span>
+          </span>
+          <span class="bm-ico bm-ico-sm resource-link-icon">open_in_new</span>
+        </a>
+      </app-section-card>
     }
 
-    <!-- Phase: Configure -->
     @if (phase() === "configure") {
-      <mat-card class="config-card">
-        <mat-card-header>
-          <mat-icon mat-card-avatar>description</mat-icon>
-          <mat-card-title>Analysis Complete</mat-card-title>
-          <mat-card-subtitle>
-            Format: {{ analysis()!.format | uppercase }} &middot;
-            {{ analysis()!.totalRows }} torrents found
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          <!-- Source Name -->
-          <mat-form-field appearance="outline" class="source-name-field">
-            <mat-label>Source Name</mat-label>
-            <input
-              matInput
-              placeholder="e.g. my-database"
-              [value]="sourceName()"
-              (input)="sourceName.set($any($event.target).value)"
-              maxlength="64"
-              pattern="[a-zA-Z0-9_-]+"
-            />
-            <mat-hint>
-              Letters, numbers, hyphens, underscores only. Will appear as
-              "import-{{ sourceName() || "..." }}"
-            </mat-hint>
-          </mat-form-field>
+      <app-section-card
+        [title]="t('import.analysis_done')"
+        [subtitle]="
+          t('import.analysis_sub', {
+            format: (analysis()!.format | uppercase),
+            n: (analysis()!.totalRows | number),
+          })
+        "
+        icon="description"
+        tone="ok"
+      >
+        <div class="bm-field source-field">
+          <label class="bm-label" for="import-source">{{
+            t("import.source_name")
+          }}</label>
+          <input
+            id="import-source"
+            class="bm-input"
+            [placeholder]="t('import.source_placeholder')"
+            [value]="sourceName()"
+            (input)="sourceName.set($any($event.target).value)"
+            maxlength="64"
+            pattern="[a-zA-Z0-9_-]+"
+          />
+          <span class="bm-hint">{{
+            t("import.source_hint", { name: sourceName() || "…" })
+          }}</span>
+        </div>
 
-          <!-- Categories -->
-          <div class="categories-section">
-            <div class="categories-header">
-              <span class="categories-label">Categories</span>
-              <button mat-button (click)="selectAll()">Select All</button>
-              <button mat-button (click)="deselectAll()">Deselect All</button>
-            </div>
-            <div class="categories-grid">
-              @for (cat of categories(); track cat.key) {
-                <mat-checkbox
+        <div class="categories-section">
+          <div class="categories-header">
+            <span class="bm-label bm-grow">{{ t("import.categories") }}</span>
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-sm"
+              (click)="selectAll()"
+            >
+              {{ t("import.select_all") }}
+            </button>
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-sm"
+              (click)="deselectAll()"
+            >
+              {{ t("import.deselect_all") }}
+            </button>
+          </div>
+          <div class="categories-grid">
+            @for (cat of categories(); track cat.key) {
+              <label class="category">
+                <input
+                  type="checkbox"
+                  class="bm-check"
                   [checked]="cat.selected"
                   (change)="toggleCategory(cat.key)"
-                >
-                  {{ cat.key }} ({{ cat.count }})
-                </mat-checkbox>
-              }
-            </div>
+                />
+                <span class="bm-grow">{{ cat.key }}</span>
+                <span class="bm-dim count">{{ cat.count | number }}</span>
+              </label>
+            }
           </div>
-        </mat-card-content>
-        <mat-card-actions>
-          <button mat-button (click)="reset()">
-            <mat-icon>arrow_back</mat-icon> Back
+        </div>
+
+        <div class="actions">
+          <button type="button" class="bm-btn bm-btn-ghost" (click)="reset()">
+            <span class="bm-ico">arrow_back</span>{{ t("import.back") }}
           </button>
           <button
-            mat-flat-button
-            color="primary"
+            type="button"
+            class="bm-btn bm-btn-primary"
             [disabled]="!sourceName().trim() || importing()"
             (click)="executeImport()"
           >
-            <mat-icon>download</mat-icon>
-            Import
+            <span class="bm-ico">download</span>{{ t("import.import") }}
           </button>
-        </mat-card-actions>
-      </mat-card>
+        </div>
+      </app-section-card>
     }
 
-    <!-- Phase: Importing (with live progress) -->
     @if (phase() === "importing") {
-      <mat-card class="progress-card">
-        <mat-card-header>
-          <mat-icon mat-card-avatar>hourglass_top</mat-icon>
-          <mat-card-title>Import In Progress</mat-card-title>
-          @if (currentJob()) {
-            <mat-card-subtitle>
-              Source: {{ currentJob()!.source }} &middot; {{ getElapsed() }}
-            </mat-card-subtitle>
-          }
-        </mat-card-header>
-        <mat-card-content>
-          @if (currentJob(); as job) {
-            <div class="progress-details">
-              <div class="progress-phase">
-                @switch (job.phase) {
-                  @case ("uploading") {
-                    <mat-spinner diameter="24" />
-                    <span>Uploading file to server...</span>
-                  }
-                  @case ("parsing") {
-                    <mat-spinner diameter="24" />
-                    <span>Parsing file and preparing import...</span>
-                  }
-                  @case ("importing") {
-                    <mat-spinner diameter="24" />
-                    <span>Importing torrents into database...</span>
-                  }
+      <app-section-card
+        [title]="t('import.in_progress')"
+        [subtitle]="
+          currentJob()
+            ? t('import.source_elapsed', {
+                source: currentJob()!.source,
+                elapsed: getElapsed(),
+              })
+            : ''
+        "
+        icon="hourglass_top"
+        tone="info"
+      >
+        @if (currentJob(); as job) {
+          <div class="progress-phase">
+            <mat-spinner diameter="20" />
+            <span>
+              @switch (job.phase) {
+                @case ("uploading") {
+                  {{ t("import.phase_uploading") }}
                 }
-              </div>
-              @if (job.phase === "importing") {
-                <div class="progress-stats">
-                  <div class="stat">
-                    <span class="stat-value">{{
-                      formatNumber(job.imported)
-                    }}</span>
-                    <span class="stat-label">Imported</span>
-                  </div>
-                  <div class="stat">
-                    <span class="stat-value">{{
-                      formatNumber(job.skipped)
-                    }}</span>
-                    <span class="stat-label">Skipped</span>
-                  </div>
-                  <div class="stat">
-                    <span class="stat-value">{{
-                      formatNumber(job.imported + job.skipped)
-                    }}</span>
-                    <span class="stat-label">Processed</span>
-                  </div>
-                </div>
+                @case ("parsing") {
+                  {{ t("import.phase_parsing") }}
+                }
+                @default {
+                  {{ t("import.phase_importing") }}
+                }
               }
-            </div>
-          } @else {
-            <div class="progress-phase">
-              <mat-spinner diameter="24" />
-              <span>Starting import...</span>
+            </span>
+          </div>
+          @if (job.phase === "importing") {
+            <div class="bm-grid progress-stats">
+              <div class="bm-stat">
+                <span class="bm-stat-value">{{
+                  formatNumber(job.imported)
+                }}</span>
+                <span class="bm-stat-label">{{ t("import.imported") }}</span>
+              </div>
+              <div class="bm-stat">
+                <span class="bm-stat-value">{{
+                  formatNumber(job.skipped)
+                }}</span>
+                <span class="bm-stat-label">{{ t("import.skipped") }}</span>
+              </div>
+              <div class="bm-stat">
+                <span class="bm-stat-value">{{
+                  formatNumber(job.imported + job.skipped)
+                }}</span>
+                <span class="bm-stat-label">{{ t("import.processed") }}</span>
+              </div>
             </div>
           }
-          <p class="progress-note">
-            This runs in the background — you can close this page and come back
-            to check progress.
-          </p>
-        </mat-card-content>
-      </mat-card>
+        } @else {
+          <div class="progress-phase">
+            <mat-spinner diameter="20" />
+            <span>{{ t("import.starting") }}</span>
+          </div>
+        }
+        <p class="progress-note">{{ t("import.background_note") }}</p>
+      </app-section-card>
     }
 
-    <!-- Phase: Done -->
     @if (phase() === "done" && importResult()) {
-      <mat-card class="result-card">
-        <mat-card-header>
-          <mat-icon mat-card-avatar color="primary">check_circle</mat-icon>
-          <mat-card-title>Import Complete</mat-card-title>
-          <mat-card-subtitle>
-            Source: {{ importResult()!.source }}
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          <p>
-            <strong>{{ formatNumber(importResult()!.imported) }}</strong>
-            torrents imported,
-            <strong>{{ formatNumber(importResult()!.skipped) }}</strong>
-            skipped.
-          </p>
-          <p>
-            Torrents will be queued for TMDB/OMDb classification automatically.
-            Check the Dashboard for progress.
-          </p>
-        </mat-card-content>
-        <mat-card-actions>
-          <button mat-button (click)="reset()">
-            <mat-icon>add</mat-icon> Import Another
+      <app-section-card
+        [title]="t('import.done')"
+        [subtitle]="t('import.done_source', { source: importResult()!.source })"
+        icon="check_circle"
+        tone="ok"
+      >
+        <p class="done-counts">
+          {{
+            t("import.done_counts", {
+              imported: formatNumber(importResult()!.imported),
+              skipped: formatNumber(importResult()!.skipped),
+            })
+          }}
+        </p>
+        <p class="bm-muted">{{ t("import.done_next") }}</p>
+        <div class="actions">
+          <button type="button" class="bm-btn bm-btn-ghost" (click)="reset()">
+            <span class="bm-ico">add</span>{{ t("import.import_another") }}
           </button>
           <a
-            mat-button
+            class="bm-btn bm-btn-primary"
             routerLink="/torrents"
             [queryParams]="{
               facets: 'torrent_source',
               torrent_source: importResult()!.source,
             }"
           >
-            <mat-icon>search</mat-icon> View Torrents
+            <span class="bm-ico">search</span>{{ t("import.view_torrents") }}
           </a>
-        </mat-card-actions>
-      </mat-card>
+        </div>
+      </app-section-card>
     }
   </div>
 </ng-container>

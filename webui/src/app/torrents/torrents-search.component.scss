@@ -71,7 +71,7 @@ $detail-w: 460px;
       inset: 0;
       z-index: 40;
       border: 0;
-      background: rgba(0, 0, 0, 0.45);
+      background: var(--scrim);
     }
   }
 }

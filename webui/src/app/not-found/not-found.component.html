@@ -1,10 +1,17 @@
 <ng-container *transloco="let t">
   <app-document-title [parts]="[t('general.page_not_found')]" />
-  <mat-card class="card-not-found">
-    <mat-card-header>
-      <mat-card-title>
-        <h2>{{ t("general.page_not_found") }}</h2>
-      </mat-card-title>
-    </mat-card-header>
-  </mat-card>
+  <div class="page">
+    <div class="bm-card">
+      <app-state
+        icon="explore_off"
+        [title]="t('general.page_not_found')"
+        [message]="t('general.page_not_found_hint')"
+      >
+        <a class="bm-btn bm-btn-primary" routerLink="/torrents">{{
+          t("routes.search")
+        }}</a>
+        <a class="bm-btn" routerLink="/overview">{{ t("routes.overview") }}</a>
+      </app-state>
+    </div>
+  </div>
 </ng-container>

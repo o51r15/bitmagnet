@@ -1,7 +1,6 @@
-.card-not-found {
-  max-width: 960px;
-  margin: 20px auto;
-  h2 {
-    margin-top: 10px;
-  }
+@use "../shared-page";
+
+.bm-card {
+  max-width: 640px;
+  margin: var(--space-8) auto 0;
 }

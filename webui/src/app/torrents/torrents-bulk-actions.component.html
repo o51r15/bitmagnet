@@ -54,7 +54,10 @@
       <ng-template matTabContent>
         <mat-card>
           <mat-form-field class="form-edit-tags" subscriptSizing="dynamic">
-            <mat-chip-grid #chipGrid aria-label="Enter tags">
+            <mat-chip-grid
+              #chipGrid
+              [attr.aria-label]="t('torrents.tags.enter_tags')"
+            >
               @for (tagName of editedTags; let j = $index; track tagName) {
                 <mat-chip-row
                   [editable]="true"

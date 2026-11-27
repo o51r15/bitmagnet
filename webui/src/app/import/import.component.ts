@@ -8,6 +8,7 @@ import {
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { AppModule } from "../app.module";
 import { DocumentTitleComponent } from "../layout/document-title.component";
+import { SectionCardComponent } from "../ui";
 import { apiErrorMessage } from "../util/api-error";
 
 interface AnalysisResult {
@@ -43,7 +44,7 @@ interface CategoryOption {
 
 @Component({
   selector: "app-import",
-  imports: [AppModule, DocumentTitleComponent],
+  imports: [AppModule, DocumentTitleComponent, SectionCardComponent],
   templateUrl: "./import.component.html",
   styleUrl: "./import.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

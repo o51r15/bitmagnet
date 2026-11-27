@@ -1,43 +1,47 @@
-<section class="ingest-status">
-  <h3><mat-icon>schedule</mat-icon>Last added by source</h3>
-  @if (failed()) {
-    <p class="muted">Ingest status is unavailable right now.</p>
-  }
-  @if (sources(); as list) {
-    @if (list.length === 0) {
-      <p class="muted">No torrent sources yet.</p>
-    } @else {
-      <table class="ingest-table">
-        <thead>
-          <tr>
-            <th>Source</th>
-            <th>Last added</th>
-            <th class="num">24 h</th>
-            <th class="num">7 days</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (s of list; track s.source) {
-            <tr [class.idle]="s.lastAddedAt === null">
-              <td>
-                {{ s.name }}
-                @if (s.name !== s.source) {
-                  <span class="muted key">{{ s.source }}</span>
-                }
-              </td>
-              <td>
-                @if (s.lastAddedAt) {
-                  {{ s.lastAddedAt | timeAgo }}
-                } @else {
-                  <span class="muted">nothing in 7 days</span>
-                }
-              </td>
-              <td class="num">{{ s.added24h | number }}</td>
-              <td class="num">{{ s.added7d | number }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+<ng-container *transloco="let t">
+  <section class="ingest-status">
+    <h3><mat-icon>schedule</mat-icon>{{ t("overview.ingest.title") }}</h3>
+    @if (failed()) {
+      <p class="muted pad">{{ t("overview.ingest.unavailable") }}</p>
     }
-  }
-</section>
+    @if (sources(); as list) {
+      @if (list.length === 0) {
+        <p class="muted pad">{{ t("overview.ingest.none_yet") }}</p>
+      } @else {
+        <table class="ingest-table">
+          <thead>
+            <tr>
+              <th>{{ t("overview.ingest.col_source") }}</th>
+              <th>{{ t("overview.ingest.col_last") }}</th>
+              <th class="num">{{ t("overview.ingest.col_24h") }}</th>
+              <th class="num">{{ t("overview.ingest.col_7d") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of list; track s.source) {
+              <tr [class.idle]="s.lastAddedAt === null">
+                <td>
+                  {{ s.name }}
+                  @if (s.name !== s.source) {
+                    <span class="muted key">{{ s.source }}</span>
+                  }
+                </td>
+                <td>
+                  @if (s.lastAddedAt) {
+                    {{ s.lastAddedAt | timeAgo }}
+                  } @else {
+                    <span class="muted">{{
+                      t("overview.ingest.nothing_7d")
+                    }}</span>
+                  }
+                </td>
+                <td class="num">{{ s.added24h | number }}</td>
+                <td class="num">{{ s.added7d | number }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+  </section>
+</ng-container>

@@ -3,22 +3,42 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: var(--space-4);
   box-sizing: border-box;
-  background: var(--mat-sys-surface);
+  background:
+    radial-gradient(
+      ellipse 60% 50% at 50% 0%,
+      var(--accent-soft),
+      transparent 70%
+    ),
+    var(--bg);
 }
 
 .login-card {
   width: 100%;
   max-width: 380px;
+  --mat-card-outlined-container-color: var(--card);
+  --mat-card-outlined-outline-color: var(--border);
+  --mat-card-title-text-font: var(--font);
+  --mat-card-title-text-weight: 700;
+  --mat-card-title-text-size: var(--fs-xl);
+  --mat-card-subtitle-text-color: var(--text-muted);
+  box-shadow: var(--shadow);
+  padding: var(--space-2);
 
   mat-card-header {
-    margin-bottom: 16px;
+    margin-bottom: var(--space-4);
   }
 
   mat-icon[mat-card-avatar] {
     width: 40px;
     height: 40px;
+    padding: 9px;
+    box-sizing: border-box;
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+    color: var(--accent);
+    fill: currentColor;
   }
 
   mat-form-field {
@@ -28,11 +48,11 @@
 
 .error {
   color: var(--danger-fg);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .hint {
-  font-size: 12px;
-  opacity: 0.7;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
   margin: 0;
 }

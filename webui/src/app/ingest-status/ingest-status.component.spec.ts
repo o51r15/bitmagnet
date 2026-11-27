@@ -11,8 +11,22 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { provideNoopAnimations } from "@angular/platform-browser/animations";
-import { provideTransloco } from "@jsverse/transloco";
+import { Injectable } from "@angular/core";
+import {
+  provideTransloco,
+  Translation,
+  TranslocoLoader,
+} from "@jsverse/transloco";
+import { of } from "rxjs";
+import translations from "../i18n/translations";
 import { IngestStatusComponent } from "./ingest-status.component";
+
+@Injectable()
+class StaticEnLoader implements TranslocoLoader {
+  getTranslation() {
+    return of(translations.en as Translation);
+  }
+}
 
 describe("IngestStatusComponent", () => {
   let fixture: ComponentFixture<IngestStatusComponent>;
@@ -25,8 +39,14 @@ describe("IngestStatusComponent", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
+        // Real English strings, so the test checks what users read.
         provideTransloco({
-          config: { availableLangs: ["en"], defaultLang: "en" },
+          config: {
+            availableLangs: ["en"],
+            defaultLang: "en",
+            missingHandler: { logMissingKey: false },
+          },
+          loader: StaticEnLoader,
         }),
       ],
     }).compileComponents();

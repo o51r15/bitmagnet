@@ -121,7 +121,8 @@
     "none": "None",
     "page_not_found": "Page not found",
     "refresh": "Refresh",
-    "status": "Status"
+    "status": "Status",
+    "page_not_found_hint": "The address may be old or mistyped."
   },
   "health": {
     "bitmagnet_is_status": "bitmagnet is {{status}}",
@@ -246,7 +247,7 @@
   },
   "paginator": {
     "first_page": "First page",
-    "items_per_page": "Items per page",
+    "items_per_page": "Rows per page",
     "last_page": "Last page",
     "next_page": "Next page",
     "page_x": "Page {{x}}",
@@ -416,7 +417,8 @@
       "put": "Put tags",
       "put_tip": "Add tags to the selected torrents",
       "set": "Set tags",
-      "set_tip": "Replace tags of the selected torrents"
+      "set_tip": "Replace tags of the selected torrents",
+      "enter_tags": "Enter tags"
     },
     "title": "Title",
     "toggle_drawer": "Toggle Drawer",
@@ -501,7 +503,17 @@
     },
     "subtitle": "What bitmagnet is doing right now.",
     "health_detail": "{{n}} health checks. Details are on the System page.",
-    "view_system": "View system"
+    "view_system": "View system",
+    "ingest": {
+      "title": "Last added by source",
+      "unavailable": "Ingest status is unavailable right now.",
+      "none_yet": "No torrent sources yet.",
+      "col_source": "Source",
+      "col_last": "Last added",
+      "col_24h": "24 h",
+      "col_7d": "7 days",
+      "nothing_7d": "nothing in 7 days"
+    }
   },
   "sources": {
     "tabs": {
@@ -547,7 +559,17 @@
       "delete": "Delete",
       "cancel": "Cancel",
       "save": "Save"
-    }
+    },
+    "load_failed": "Could not load the RSS feeds.",
+    "enabled": "enabled",
+    "disabled": "disabled",
+    "every": "every {{interval}}",
+    "torrents": "torrents",
+    "last_new_item": "Last new item: {{when}}",
+    "not_polled": "Not polled yet",
+    "view_torrents": "View torrents",
+    "polling": "Polling…",
+    "poll_now": "Poll now"
   },
   "settings": {
     "sections": {
@@ -794,5 +816,42 @@
       "finish": "Finish",
       "restart_note": "Some choices take effect after a restart; the bar at the top of the page offers one."
     }
+  },
+  "import": {
+    "title": "Import a database",
+    "upload_intro": "Upload a torrent database file (CSV, NDJSON, SQL dump or SQLite). It is analyzed first to detect its format and content categories.",
+    "choose_file": "Choose file",
+    "analyze": "Analyze",
+    "analyzing": "Analyzing…",
+    "resources_title": "Starter data",
+    "resources_sub": "Kick-start your index with community database dumps",
+    "magnetico_name": "Magnetico DHT dumps",
+    "magnetico_desc": "30M+ torrents from DHT crawling, updated regularly. Download the SQLite database and import it here.",
+    "analysis_done": "Analysis complete",
+    "analysis_sub": "Format {{format}} · {{n}} torrents found",
+    "source_name": "Source name",
+    "source_placeholder": "e.g. my-database",
+    "source_hint": "Letters, numbers, hyphens and underscores. Shows as \"import-{{name}}\".",
+    "categories": "Categories",
+    "select_all": "Select all",
+    "deselect_all": "Deselect all",
+    "back": "Back",
+    "import": "Import",
+    "in_progress": "Import in progress",
+    "source_elapsed": "Source {{source}} · {{elapsed}}",
+    "phase_uploading": "Uploading the file…",
+    "phase_parsing": "Reading the file and preparing the import…",
+    "phase_importing": "Importing torrents…",
+    "starting": "Starting the import…",
+    "imported": "Imported",
+    "skipped": "Skipped",
+    "processed": "Processed",
+    "background_note": "This runs in the background. You can leave this page and come back to check progress.",
+    "done": "Import complete",
+    "done_source": "Source {{source}}",
+    "done_counts": "{{imported}} torrents imported, {{skipped}} skipped.",
+    "done_next": "The new torrents are queued for TMDB/OMDb classification automatically; progress shows on the Overview page.",
+    "import_another": "Import another",
+    "view_torrents": "View torrents"
   }
 }

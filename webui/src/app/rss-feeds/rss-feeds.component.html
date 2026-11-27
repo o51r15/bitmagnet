@@ -20,7 +20,7 @@
       <mat-card class="state-card">
         <mat-card-content>
           <mat-icon color="warn">error</mat-icon>
-          <span>Failed to load RSS feeds.</span>
+          <span>{{ t("rss.load_failed") }}</span>
         </mat-card-content>
       </mat-card>
     } @else if (feeds().length === 0) {
@@ -39,11 +39,11 @@
               <mat-card-title>{{ feed.name }}</mat-card-title>
               <mat-card-subtitle>
                 @if (feed.enabled) {
-                  <span class="badge badge-on">enabled</span>
+                  <span class="badge badge-on">{{ t("rss.enabled") }}</span>
                 } @else {
-                  <span class="badge badge-off">disabled</span>
+                  <span class="badge badge-off">{{ t("rss.disabled") }}</span>
                 }
-                every {{ feed.interval }}
+                {{ t("rss.every", { interval: feed.interval }) }}
               </mat-card-subtitle>
             </mat-card-header>
             <mat-card-content>
@@ -51,13 +51,17 @@
                 <strong
                   >{{ feed.count }}{{ feed.isEstimate ? "+" : "" }}</strong
                 >
-                torrents
+                {{ t("rss.torrents") }}
               </p>
               <p class="feed-meta">
                 @if (feed.lastPolled) {
-                  Last new item: {{ feed.lastPolled | date: "medium" }}
+                  {{
+                    t("rss.last_new_item", {
+                      when: (feed.lastPolled | date: "medium"),
+                    })
+                  }}
                 } @else {
-                  Not polled yet
+                  {{ t("rss.not_polled") }}
                 }
               </p>
             </mat-card-content>
@@ -69,7 +73,7 @@
                 [queryParams]="getSearchParams(feed.sourceKey)"
               >
                 <mat-icon>search</mat-icon>
-                View Torrents
+                {{ t("rss.view_torrents") }}
               </a>
               <button
                 mat-button
@@ -77,7 +81,9 @@
                 (click)="pollNow(feed.name)"
               >
                 <mat-icon>refresh</mat-icon>
-                {{ isPolling(feed.name) ? "Polling…" : "Poll Now" }}
+                {{
+                  isPolling(feed.name) ? t("rss.polling") : t("rss.poll_now")
+                }}
               </button>
               <button
                 mat-button
