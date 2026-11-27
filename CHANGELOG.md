@@ -5,6 +5,42 @@ and the commit that implements the fix.
 
 ---
 
+## [Unreleased]
+
+Modernization phases 0–1: safety net, toolchain, and zero-config boot.
+
+### Fixed
+
+- **Queue jobs now actually run concurrently** (`e08844b`). The poller only looked for the next job
+  after the current one finished, so every queue was serial whatever its concurrency setting.
+- **Processor concurrency cannot starve the database pool** (`c28e79e`). Each running job holds a
+  pooled connection; at concurrency >= pool size the whole app stalled. Effective concurrency is now
+  capped at half the pool, with a warning.
+- **Bloom filter flush race** (`6b1e35d`). Two processes flushing at once caused `tuple concurrently
+  updated` and a first-run duplicate key; now serialized with a Postgres advisory lock.
+- **Prowlarr self-loop** (`f9153b4`). Indexers pointing back at bitmagnet (bitmagnet definition,
+  own address, or a Torznab server titled "bitmagnet") are skipped instead of re-importing our own results.
+
+### Added
+
+- `processor.concurrency` is a real setting (default 1; it was silently ignored before) and
+  `postgres.max_conns` sizes the connection pool.
+- Warnings for config-file keys nothing reads, with "did you mean" hints.
+- `workers.enabled` / `WORKERS_ENABLED` and an image default `CMD ["worker","run"]`: no `command:` needed.
+- `storage_guard.max_database_size`: pause new DHT torrents at a database size; `storage` health check.
+- `/api/status/ingest` and a dashboard card showing the last torrent added per source.
+- Postgres-backed test helper and tests for RSS/import parsers, config resolution, DB trim, queue and Prowlarr.
+
+### Changed
+
+- Defaults: `dht_crawler.scaling_factor` 10→1, `dht_crawler.save_files_threshold` 100→50,
+  `log.level` info→warn.
+- Generic `docker-compose.yml` with no config mount or command; the tuned layout moved to
+  `deploy/examples/8gb-host.yml`. `scripts/disk-check.sh` now takes the data directory as an argument.
+- Go 1.27.4 build images, Alpine 3.24; web UI on Angular 21 / Apollo Client 4.
+
+---
+
 ## [0.2.0] — 2026-06-25
 
 All v1 stability milestones complete. This release addresses the remaining crash and lockup
