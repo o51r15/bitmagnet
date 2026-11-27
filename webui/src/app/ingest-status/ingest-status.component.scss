@@ -1,0 +1,45 @@
+.ingest-status {
+  padding: 8px 16px 16px;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 12px;
+  }
+}
+
+.ingest-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    text-align: left;
+    padding: 6px 12px 6px 0;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+  }
+
+  th {
+    font-weight: 500;
+    opacity: 0.8;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  tr.idle td {
+    opacity: 0.6;
+  }
+}
+
+.muted {
+  opacity: 0.6;
+}
+
+.key {
+  margin-left: 6px;
+  font-size: 0.85em;
+}

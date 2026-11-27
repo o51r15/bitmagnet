@@ -1,0 +1,43 @@
+<section class="ingest-status">
+  <h3><mat-icon>schedule</mat-icon>Last added by source</h3>
+  @if (failed()) {
+    <p class="muted">Ingest status is unavailable right now.</p>
+  }
+  @if (sources(); as list) {
+    @if (list.length === 0) {
+      <p class="muted">No torrent sources yet.</p>
+    } @else {
+      <table class="ingest-table">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Last added</th>
+            <th class="num">24 h</th>
+            <th class="num">7 days</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of list; track s.source) {
+            <tr [class.idle]="s.lastAddedAt === null">
+              <td>
+                {{ s.name }}
+                @if (s.name !== s.source) {
+                  <span class="muted key">{{ s.source }}</span>
+                }
+              </td>
+              <td>
+                @if (s.lastAddedAt) {
+                  {{ s.lastAddedAt | timeAgo }}
+                } @else {
+                  <span class="muted">nothing in 7 days</span>
+                }
+              </td>
+              <td class="num">{{ s.added24h | number }}</td>
+              <td class="num">{{ s.added7d | number }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
