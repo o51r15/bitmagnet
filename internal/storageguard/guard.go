@@ -17,7 +17,7 @@ type Config struct {
 	// MaxDatabaseSize stops new DHT torrents once the database reaches this
 	// size, e.g. "200GB". "0" or empty disables the guard. Seed updates,
 	// Prowlarr, RSS and imports are not affected.
-	MaxDatabaseSize string
+	MaxDatabaseSize string `desc:"Pause new DHT torrents once the database reaches this size, e.g. 200GB (0 = off)"`
 }
 
 func NewDefaultConfig() Config {

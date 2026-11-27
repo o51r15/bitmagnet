@@ -3,8 +3,8 @@ package omdb
 import "time"
 
 type Config struct {
-	Enabled        bool
-	APIKey         string
+	Enabled        bool   `desc:"Add ratings and awards from OMDb (needs an API key)" ui:"extras"`
+	APIKey         string `desc:"OMDb API key from omdbapi.com" secret:"true" ui:"extras"`
 	BaseURL        string
 	RateLimit      time.Duration
 	RateLimitBurst int

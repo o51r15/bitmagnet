@@ -5,18 +5,18 @@ package dbtrim
 // per-source rules to start purging data.
 type Config struct {
 	// Enabled is the master switch for the trim worker.
-	Enabled bool `yaml:"enabled"`
+	Enabled bool `yaml:"enabled" desc:"Periodically remove old, poorly seeded torrents according to the rules below"`
 	// DryRun when true logs what would be removed without actually deleting.
-	DryRun bool `yaml:"dry_run"`
+	DryRun bool `yaml:"dry_run" desc:"Only log what would be removed; delete nothing"`
 	// ProtectProwlarrSources when true prevents trimming any torrent that also
 	// exists in a Prowlarr source, regardless of other sources' trim rules.
-	ProtectProwlarrSources bool `yaml:"protect_prowlarr_sources"`
+	ProtectProwlarrSources bool `yaml:"protect_prowlarr_sources" desc:"Never remove torrents that came from Prowlarr"`
 	// ProtectImportedSources when true prevents trimming any torrent that also
 	// exists in an imported source (source key starts with "import-").
-	ProtectImportedSources bool `yaml:"protect_imported_sources"`
+	ProtectImportedSources bool `yaml:"protect_imported_sources" desc:"Never remove torrents that came from imports"`
 	// Sources lists per-source trim rules. The special source name "default"
 	// applies to any source not explicitly listed.
-	Sources []SourceTrimConfig `yaml:"sources"`
+	Sources []SourceTrimConfig `yaml:"sources" desc:"Trim rules per source" ui:"custom"`
 }
 
 // SourceTrimConfig defines trim thresholds for a single source.

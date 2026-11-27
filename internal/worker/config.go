@@ -3,7 +3,7 @@ package worker
 // Config selects the workers `worker run` starts when neither --keys nor --all
 // is given (env: WORKERS_ENABLED=http_server,queue_server,...).
 type Config struct {
-	Enabled []string
+	Enabled []string `desc:"Which parts of bitmagnet run in this container"`
 }
 
 // DefaultEnabled is everything a single-container install needs. The optional

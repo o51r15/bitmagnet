@@ -14,7 +14,7 @@ type CorsConfig struct {
 	// (i.e.: http://*.domain.com). Usage of wildcards implies a small performance penalty.
 	// Only one wildcard can be used per origin.
 	// Default value is ["*"]
-	AllowedOrigins []string
+	AllowedOrigins []string `desc:"Web origins allowed to call the API from a browser (* = any)"`
 	// AllowedMethods is a list of methods the client is allowed to use with
 	// cross-domain requests. Default value is simple methods (HEAD, GET and POST).
 	AllowedMethods []string

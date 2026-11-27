@@ -91,6 +91,20 @@ type ResolvedNode struct {
 	ValueLabel   string
 	DefaultLabel string
 	ChildMap     map[string]ResolvedNode
+	// Desc is one line of help from the `desc` struct tag. Fields without one
+	// are not shown in the UI.
+	Desc string
+	// Secret values (`secret:"true"`) are never sent to the browser.
+	Secret bool
+	// UI is the `ui` struct tag: "hidden", "readonly", "custom", "extras" or "".
+	UI string
+	// Enum lists the allowed values from the `enum` tag (comma separated).
+	Enum []string
+}
+
+// Visible reports whether the settings UI should show this leaf.
+func (r ResolvedNode) Visible() bool {
+	return r.Desc != "" && r.UI != "hidden"
 }
 
 func (r ResolvedNode) Children() []ResolvedNode {
@@ -190,6 +204,10 @@ func resolveStructNode(
 				ValueRaw:     rv,
 				ValueLabel:   createValueLabel(rv),
 				DefaultLabel: createValueLabel(dv),
+				Desc:         field.Tag.Get("desc"),
+				Secret:       field.Tag.Get("secret") == "true",
+				UI:           field.Tag.Get("ui"),
+				Enum:         splitEnum(field.Tag.Get("enum")),
 			}
 		}
 	}
@@ -239,6 +257,14 @@ func resolveStructNode(
 		ValueRaw:   valueMap,
 		ChildMap:   children,
 	}, nil
+}
+
+func splitEnum(tag string) []string {
+	if tag == "" {
+		return nil
+	}
+
+	return strings.Split(tag, ",")
 }
 
 func createValueLabel(value interface{}) string {

@@ -9,24 +9,24 @@ type Config struct {
 	// pipeline channels are multiplied by this value. This fork defaults to 1 (upstream: 10): the DHT server has a
 	// global UDP semaphore that bounds in-flight queries regardless of this value, so higher factors mostly add
 	// memory and Postgres write pressure. Raise it only on hosts with spare RAM and disk I/O.
-	ScalingFactor                uint
+	ScalingFactor                uint `desc:"How hard the DHT crawler works; raise only on hosts with spare RAM and disk I/O"`
 	BootstrapNodes               []string
 	ReseedBootstrapNodesInterval time.Duration
 	// SaveFilesThreshold specifies a maximum number of files in a torrent before file information is discarded.
 	// Some torrents contain thousands of files which can severely impact performance and uses a lot of disk space.
-	SaveFilesThreshold uint
+	SaveFilesThreshold uint `desc:"Torrents with more files than this keep only their summary, saving disk space"`
 	// SavePieces when true, torrent pieces will be persisted to the database.
 	// The pieces take up quite a lot of space, and aren't currently very useful,
 	// but they may be used by future features.
-	SavePieces bool
+	SavePieces bool `desc:"Store torrent piece hashes (large, rarely useful)"`
 	// RescrapeThreshold is the amount of time that must pass before a torrent is rescraped
 	// to count seeders and leechers.
-	RescrapeThreshold time.Duration
+	RescrapeThreshold time.Duration `desc:"How old seeder and leecher counts may get before they are refreshed"`
 	// MaxQueueDepth is the maximum number of pending+retry queue jobs before the crawler
 	// stops adding new classification jobs. 0 disables the check. When the threshold is
 	// reached, torrents are still written to the DB but skipped for classification until
 	// the queue drains. Prevents unbounded queue_jobs table growth under TMDB rate limits.
-	MaxQueueDepth uint
+	MaxQueueDepth uint `desc:"Stop queueing new torrents for classification above this many waiting jobs (0 = no limit)"`
 	// SidecarEnabled indicates that the DHT crawler runs in a separate sidecar container
 	// (e.g. behind gluetun VPN). When true, the dashboard health check probes the sidecar
 	// URL instead of checking for a local dht_crawler worker.

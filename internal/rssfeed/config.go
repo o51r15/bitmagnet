@@ -5,7 +5,7 @@ import "time"
 // Config holds RSS feed integration settings.
 // Feeds lists per-feed poll settings; only explicitly listed and enabled feeds are polled.
 type Config struct {
-	Feeds []FeedConfig `yaml:"feeds"`
+	Feeds []FeedConfig `yaml:"feeds" desc:"RSS and Torznab feeds to poll" ui:"custom"`
 }
 
 // FeedConfig defines settings for one RSS/Torznab feed.

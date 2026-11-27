@@ -3,9 +3,9 @@ package tmdb
 import "time"
 
 type Config struct {
-	Enabled        bool
+	Enabled        bool `desc:"Match movies and TV shows against The Movie Database"`
 	BaseURL        string
-	APIKey         string
+	APIKey         string `desc:"Your own free TMDB key gives faster, more reliable matching than the shared default" secret:"true"`
 	RateLimit      time.Duration
 	RateLimitBurst int
 }

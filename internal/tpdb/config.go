@@ -3,8 +3,8 @@ package tpdb
 import "time"
 
 type Config struct {
-	Enabled        bool
-	APIKey         string
+	Enabled        bool   `desc:"Add adult-content metadata from ThePornDB (needs an API key)" ui:"extras"`
+	APIKey         string `desc:"ThePornDB API key" secret:"true" ui:"extras"`
 	BaseURL        string
 	RateLimit      time.Duration
 	RateLimitBurst int
