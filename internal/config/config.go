@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -19,15 +20,25 @@ type Params struct {
 	Specs     []Spec                    `group:"config_specs"`
 	Resolvers []configresolver.Resolver `group:"config_resolvers"`
 	Validate  *validator.Validate
+	// Loader, when provided, reads settings saved from the UI. It receives the
+	// resolved postgres config (resolved without the database layer).
+	Loader SettingsLoader `optional:"true"`
 }
+
+// SettingsLoader returns settings-table rows ("config/<path>" -> JSON).
+type SettingsLoader interface {
+	Load(postgresConfig interface{}) (map[string]json.RawMessage, error)
+}
+
+// bootstrapSpecKey is resolved before the database layer exists.
+const bootstrapSpecKey = "postgres"
 
 type Result struct {
 	fx.Out
 	Resolved ResolvedConfig
 }
 
-func New(p Params) (r Result, err error) {
-	resolvers := p.Resolvers
+func sortResolvers(resolvers []configresolver.Resolver) {
 	sort.Slice(resolvers, func(i, j int) bool {
 		if resolvers[i].Priority() == resolvers[j].Priority() {
 			return strings.Compare(resolvers[i].Key(), resolvers[j].Key()) < 0
@@ -35,14 +46,64 @@ func New(p Params) (r Result, err error) {
 
 		return resolvers[i].Priority() < resolvers[j].Priority()
 	})
+}
+
+// loadDBLayer resolves the postgres spec from the static resolvers and asks
+// the loader for the stored settings.
+func loadDBLayer(p Params, resolvers []configresolver.Resolver) (map[string]json.RawMessage, error) {
+	for _, spec := range p.Specs {
+		if spec.Key != bootstrapSpecKey {
+			continue
+		}
+
+		pg, err := resolveRootNode(resolvers, p.Validate, spec)
+		if err != nil {
+			return nil, err
+		}
+
+		return p.Loader.Load(pg.Value)
+	}
+
+	return nil, nil
+}
+
+func New(p Params) (r Result, err error) {
+	resolvers := append([]configresolver.Resolver(nil), p.Resolvers...)
+	sortResolvers(resolvers)
 
 	res := &ResolvedConfig{
 		NodeMap: make(map[string]ResolvedNode),
 	}
 
+	if p.Loader != nil {
+		rows, loadErr := loadDBLayer(p, resolvers)
+		if loadErr != nil {
+			err = loadErr
+			return
+		}
+
+		if len(rows) > 0 {
+			dbResolver, dbErr := configresolver.NewDB(rows, p.Validate)
+			if dbErr != nil {
+				err = dbErr
+				return
+			}
+
+			resolvers = append(resolvers, dbResolver)
+			sortResolvers(resolvers)
+		}
+
+		res.DBRows = rows
+	}
+
 	for _, spec := range p.Specs {
 		resolved, resolveErr := resolveRootNode(resolvers, p.Validate, spec)
 		if resolveErr != nil {
+			if len(res.DBRows) > 0 {
+				// Fail rather than silently fall back: a bad stored value could
+				// otherwise drop a protection setting such as trim rules.
+				resolveErr = fmt.Errorf("config %q (check settings saved from the web UI): %w", spec.Key, resolveErr)
+			}
 			err = resolveErr
 			return
 		}
@@ -65,6 +126,8 @@ type Spec struct {
 type ResolvedConfig struct {
 	NodeMap     map[string]ResolvedNode
 	UnknownKeys []UnknownKey
+	// DBRows are the settings-table rows this process started with.
+	DBRows map[string]json.RawMessage
 }
 
 func (r ResolvedConfig) Nodes() []ResolvedNode {

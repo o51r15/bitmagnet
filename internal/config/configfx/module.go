@@ -7,6 +7,7 @@ import (
 	"github.com/adrg/xdg"
 	"github.com/bitmagnet-io/bitmagnet/internal/config"
 	"github.com/bitmagnet-io/bitmagnet/internal/config/configresolver"
+	"github.com/bitmagnet-io/bitmagnet/internal/config/settingsloader"
 	"github.com/go-playground/validator/v10"
 	"go.uber.org/fx"
 )
@@ -41,6 +42,7 @@ func New() fx.Option {
 
 	options = append(options,
 		fx.Provide(config.New),
+		fx.Provide(func() config.SettingsLoader { return settingsloader.New() }),
 		fx.Invoke(warnUnknownKeys),
 		fx.Provide(fx.Annotated{
 			Group: "config_resolvers",
