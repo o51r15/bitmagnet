@@ -8,6 +8,13 @@ type Resolver interface {
 	Resolve(path []string, valueType reflect.Type) (interface{}, bool, error)
 }
 
+// PathLister is implemented by resolvers that can enumerate every leaf key
+// they hold (e.g. a YAML file). It is used to warn about keys that no config
+// spec consumes, which are otherwise silently ignored.
+type PathLister interface {
+	Paths() [][]string
+}
+
 type baseResolver struct {
 	key      string
 	priority int

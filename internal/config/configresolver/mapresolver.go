@@ -3,6 +3,8 @@ package configresolver
 import (
 	"fmt"
 	"reflect"
+	"sort"
+	"strings"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/go-viper/mapstructure/v2"
@@ -69,6 +71,31 @@ func (r mapResolver) Resolve(path []string, valueType reflect.Type) (any, bool, 
 	}
 
 	return nil, false, nil
+}
+
+// Paths returns the path of every leaf in the map, sorted. A leaf is any value
+// that is not a non-empty map (scalars, slices, empty maps).
+func (r mapResolver) Paths() [][]string {
+	var paths [][]string
+
+	var walk func(prefix []string, m map[string]interface{})
+	walk = func(prefix []string, m map[string]interface{}) {
+		for k, v := range m {
+			p := append(append(make([]string, 0, len(prefix)+1), prefix...), k)
+			if child, ok := v.(map[string]interface{}); ok && len(child) > 0 {
+				walk(p, child)
+			} else {
+				paths = append(paths, p)
+			}
+		}
+	}
+	walk(nil, r.m)
+
+	sort.Slice(paths, func(i, j int) bool {
+		return strings.Join(paths[i], ".") < strings.Join(paths[j], ".")
+	})
+
+	return paths
 }
 
 func (r mapResolver) resolveSlice(currentPath []string, sliceV []any, valueType reflect.Type) (any, error) {

@@ -41,6 +41,7 @@ func New() fx.Option {
 
 	options = append(options,
 		fx.Provide(config.New),
+		fx.Invoke(warnUnknownKeys),
 		fx.Provide(fx.Annotated{
 			Group: "config_resolvers",
 			Target: func() (configresolver.Resolver, error) {

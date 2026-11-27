@@ -50,6 +50,8 @@ func New(p Params) (r Result, err error) {
 		res.NodeMap[spec.Key] = resolved
 	}
 
+	res.UnknownKeys = findUnknownKeys(resolvers, res.NodeMap)
+
 	r.Resolved = *res
 
 	return
@@ -61,7 +63,8 @@ type Spec struct {
 }
 
 type ResolvedConfig struct {
-	NodeMap map[string]ResolvedNode
+	NodeMap     map[string]ResolvedNode
+	UnknownKeys []UnknownKey
 }
 
 func (r ResolvedConfig) Nodes() []ResolvedNode {
