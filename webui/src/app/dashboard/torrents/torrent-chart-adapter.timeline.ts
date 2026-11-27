@@ -3,7 +3,7 @@ import { inject, Injectable } from "@angular/core";
 import { TranslocoService } from "@jsverse/transloco";
 import { format as formatDate } from "date-fns/format";
 import { ChartAdapter, FactoryParams } from "../../charting/types";
-import { ThemeBaseColor } from "../../themes/theme-types";
+import { ThemeBaseColor, ThemeColor } from "../../themes/theme-types";
 import { createThemeColor } from "../../themes/theme-utils";
 import { ThemeInfoService } from "../../themes/theme-info.service";
 import { resolveDateLocale } from "../../dates/dates.locales";
@@ -15,7 +15,29 @@ import {
 import { BucketParams, EventName, Result } from "./torrent-metrics.types";
 import { normalizeBucket } from "./torrent-metrics.utils";
 
-const eventColors: Record<EventName, ThemeBaseColor> = {
+/** Categorical palette for sources: distinct hues first, then lighter tints. */
+const sourcePalette: ThemeBaseColor[] = [
+  "primary",
+  "secondary",
+  "success",
+  "caution",
+  "tertiary",
+  "error",
+];
+
+function sourceColour(
+  colors: Partial<Record<ThemeColor, string>>,
+  index: number,
+  dark: boolean,
+): string | undefined {
+  const base = sourcePalette[index % sourcePalette.length];
+  const round = Math.floor(index / sourcePalette.length) % 2;
+  const hue = round === 0 ? (dark ? 60 : 50) : dark ? 80 : 40;
+  return colors[createThemeColor(base, hue)];
+}
+
+// Kept for the event-only colours some callers may still reference.
+export const eventColors: Record<EventName, ThemeBaseColor> = {
   created: "primary",
   updated: "secondary",
 };
@@ -73,19 +95,24 @@ export class TorrentChartAdapterTimeline implements ChartAdapter<
                   ?.count ?? 0,
               );
             }
+            // One colour per source (categorical palette); "updated" is dashed.
+            const colour = sourceColour(
+              colors,
+              nonEmptySources.indexOf(source),
+              this.themeInfo.isDark,
+            );
             datasets.push({
               yAxisID: "yCount",
               label: [source.source, event].join("/"),
               data: series,
-              borderColor: colors[createThemeColor(eventColors[event], 50)],
-              pointBackgroundColor:
-                colors[createThemeColor(eventColors[event], 20)],
-              pointBorderColor:
-                colors[createThemeColor(eventColors[event], 80)],
-              pointHoverBackgroundColor:
-                colors[createThemeColor(eventColors[event], 40)],
-              pointHoverBorderColor:
-                colors[createThemeColor(eventColors[event], 60)],
+              borderColor: colour,
+              backgroundColor: colour,
+              borderDash: event === "updated" ? [5, 4] : undefined,
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              pointBackgroundColor: colour,
+              pointBorderColor: colour,
             });
           }
         }
@@ -104,7 +131,9 @@ export class TorrentChartAdapterTimeline implements ChartAdapter<
         scales: {
           yCount: {
             position: "left",
+            beginAtZero: true,
             ticks: {
+              precision: 0,
               callback: (v) =>
                 parseInt(v as string).toLocaleString(
                   this.transloco.getActiveLang(),

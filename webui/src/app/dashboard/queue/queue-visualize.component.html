@@ -1,469 +1,203 @@
 <ng-container *transloco="let t">
   <app-document-title
-    [parts]="[t('routes.visualize'), t('routes.queues'), t('routes.dashboard')]"
+    [parts]="[t('routes.visualize'), t('routes.queues'), t('routes.system')]"
   />
-  <mat-card>
-    <mat-card-content>
-      <mat-grid-list
-        [cols]="
-          breakpoints.sizeAtLeast('Large')
-            ? 5
-            : breakpoints.sizeAtLeast('Medium')
-              ? 3
-              : breakpoints.sizeAtLeast('Small')
-                ? 2
-                : 1
+  @let c = queueMetricsController;
+  @let tf = c.params.buckets.timeframe;
+  @let tfIndex = timeframeNames.indexOf(tf);
+
+  <div class="bm-toolbar viz-toolbar">
+    <div
+      class="group"
+      role="group"
+      [attr.aria-label]="t('dashboard.metrics.timeframe')"
+    >
+      <button
+        type="button"
+        class="bm-btn bm-btn-icon bm-btn-sm"
+        [disabled]="tfIndex <= 0"
+        [matTooltip]="t('dashboard.queues.shorter_range')"
+        [attr.aria-label]="t('dashboard.queues.shorter_range')"
+        (click)="c.setTimeframe(timeframeNames[tfIndex - 1])"
+      >
+        <span class="bm-ico bm-ico-sm">chevron_left</span>
+      </button>
+      <select
+        class="bm-select range"
+        [attr.aria-label]="t('dashboard.metrics.timeframe')"
+        (change)="c.setTimeframe($any($event.target).value)"
+      >
+        @for (name of timeframeNames; track name) {
+          <option [value]="name" [selected]="name === tf">
+            {{ t("dashboard.interval." + name) }}
+          </option>
+        }
+      </select>
+      <button
+        type="button"
+        class="bm-btn bm-btn-icon bm-btn-sm"
+        [disabled]="tfIndex >= timeframeNames.length - 1"
+        [matTooltip]="t('dashboard.queues.longer_range')"
+        [attr.aria-label]="t('dashboard.queues.longer_range')"
+        (click)="c.setTimeframe(timeframeNames[tfIndex + 1])"
+      >
+        <span class="bm-ico bm-ico-sm">chevron_right</span>
+      </button>
+    </div>
+
+    <div
+      class="group"
+      role="group"
+      [attr.aria-label]="t('dashboard.metrics.resolution')"
+    >
+      <span class="group-label">{{
+        t("dashboard.queues.resolution_value")
+      }}</span>
+      <input
+        type="number"
+        class="bm-input mult"
+        min="1"
+        step="1"
+        [attr.aria-label]="t('dashboard.metrics.resolution')"
+        [placeholder]="
+          (c.result$ | async)?.params?.buckets?.multiplier?.toString() ?? ''
         "
-        rowHeight="100px"
+        [value]="
+          c.params.buckets.multiplier === 'AUTO'
+            ? ''
+            : c.params.buckets.multiplier
+        "
+        (change)="handleMultiplierEvent($event)"
+      />
+      <select
+        class="bm-select unit"
+        [attr.aria-label]="t('dashboard.metrics.resolution')"
+        (change)="c.setBucketDuration($any($event.target).value)"
       >
-        <mat-grid-tile [colspan]="1" [rowspan]="2">
-          <mat-card class="form-timeframe">
-            <mat-card-header>
-              <mat-card-title
-                ><h4>{{ t("dashboard.metrics.timeframe") }}</h4></mat-card-title
-              >
-            </mat-card-header>
-            <mat-card-content>
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-select
-                  [value]="queueMetricsController.params.buckets.timeframe"
-                  (valueChange)="queueMetricsController.setTimeframe($event)"
-                >
-                  @for (name of timeframeNames; track name) {
-                    <mat-option [value]="name">{{
-                      t("dashboard.interval." + name)
-                    }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <div class="paginator actions">
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    timeframeNames.indexOf(
-                      queueMetricsController.params.buckets.timeframe
-                    ) <= 0
-                  "
-                  (click)="
-                    queueMetricsController.setTimeframe(timeframeNames[0])
-                  "
-                >
-                  <mat-icon>first_page</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    timeframeNames.indexOf(
-                      queueMetricsController.params.buckets.timeframe
-                    ) <= 0
-                  "
-                  (click)="
-                    queueMetricsController.setTimeframe(
-                      timeframeNames[
-                        timeframeNames.indexOf(
-                          queueMetricsController.params.buckets.timeframe
-                        ) - 1
-                      ]
-                    )
-                  "
-                >
-                  <mat-icon>navigate_before</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    timeframeNames.indexOf(
-                      queueMetricsController.params.buckets.timeframe
-                    ) >=
-                    timeframeNames.length - 1
-                  "
-                  (click)="
-                    queueMetricsController.setTimeframe(
-                      timeframeNames[
-                        timeframeNames.indexOf(
-                          queueMetricsController.params.buckets.timeframe
-                        ) + 1
-                      ]
-                    )
-                  "
-                >
-                  <mat-icon>navigate_next</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    timeframeNames.indexOf(
-                      queueMetricsController.params.buckets.timeframe
-                    ) >=
-                    timeframeNames.length - 1
-                  "
-                  (click)="
-                    queueMetricsController.setTimeframe(
-                      timeframeNames[timeframeNames.length - 1]
-                    )
-                  "
-                >
-                  <mat-icon>last_page</mat-icon>
-                </button>
-              </div>
-            </mat-card-content>
-          </mat-card>
-        </mat-grid-tile>
-        <mat-grid-tile [colspan]="1" [rowspan]="2">
-          <mat-card class="form-resolution">
-            <mat-card-header>
-              <mat-card-title
-                ><h4>
-                  {{ t("dashboard.metrics.resolution") }}
-                </h4></mat-card-title
-              >
-            </mat-card-header>
-            <mat-card-content>
-              <mat-form-field
-                subscriptSizing="dynamic"
-                class="form-input-multiplier"
-              >
-                <input
-                  type="number"
-                  matInput
-                  min="1"
-                  step="1"
-                  [placeholder]="
-                    (
-                      queueMetricsController.result$ | async
-                    )?.params?.buckets?.multiplier?.toString() ?? ''
-                  "
-                  [value]="queueMetricsController.params.buckets.multiplier"
-                  (change)="handleMultiplierEvent($event)"
-                />
-              </mat-form-field>
-              <mat-form-field
-                subscriptSizing="dynamic"
-                class="form-select-duration"
-              >
-                <mat-select
-                  [value]="queueMetricsController.bucketDuration"
-                  (valueChange)="
-                    queueMetricsController.setBucketDuration($event)
-                  "
-                >
-                  @for (name of resolutionNames; track name) {
-                    <mat-option [value]="name">{{
-                      t("dashboard.interval." + name + "s")
-                    }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <div class="paginator actions">
-                <button
-                  mat-icon-button
-                  [disabled]="queueMetricsController.bucketMultiplier === 1"
-                  (click)="
-                    queueMetricsController.setBucketMultiplier(
-                      queueMetricsController.bucketMultiplier - 1
-                    )
-                  "
-                >
-                  <mat-icon>remove</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  (click)="
-                    queueMetricsController.setBucketMultiplier(
-                      queueMetricsController.bucketMultiplier + 1
-                    )
-                  "
-                >
-                  <mat-icon>add</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    resolutionNames.indexOf(
-                      queueMetricsController.bucketDuration
-                    ) <= 0
-                  "
-                  (click)="
-                    queueMetricsController.setBucketDuration(resolutionNames[0])
-                  "
-                >
-                  <mat-icon>first_page</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    resolutionNames.indexOf(
-                      queueMetricsController.bucketDuration
-                    ) <= 0
-                  "
-                  (click)="
-                    queueMetricsController.setBucketDuration(
-                      resolutionNames[
-                        resolutionNames.indexOf(
-                          queueMetricsController.bucketDuration
-                        ) - 1
-                      ]
-                    )
-                  "
-                >
-                  <mat-icon>navigate_before</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    resolutionNames.indexOf(
-                      queueMetricsController.bucketDuration
-                    ) >=
-                    resolutionNames.length - 1
-                  "
-                  (click)="
-                    queueMetricsController.setBucketDuration(
-                      resolutionNames[
-                        resolutionNames.indexOf(
-                          queueMetricsController.bucketDuration
-                        ) + 1
-                      ]
-                    )
-                  "
-                >
-                  <mat-icon>navigate_next</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [disabled]="
-                    resolutionNames.indexOf(
-                      queueMetricsController.bucketDuration
-                    ) >=
-                    resolutionNames.length - 1
-                  "
-                  (click)="
-                    queueMetricsController.setBucketDuration(
-                      resolutionNames[resolutionNames.length - 1]
-                    )
-                  "
-                >
-                  <mat-icon>last_page</mat-icon>
-                </button>
-              </div>
-            </mat-card-content>
-          </mat-card>
-        </mat-grid-tile>
-        <mat-grid-tile [colspan]="1" [rowspan]="2">
-          <mat-card>
-            <mat-card-header>
-              <mat-card-title>
-                <h4>{{ t("dashboard.queues.queue") }}</h4>
-              </mat-card-title>
-            </mat-card-header>
-            <mat-card-content>
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-select
-                  [value]="queueMetricsController.params.queue ?? '_all'"
-                  (valueChange)="
-                    queueMetricsController.setQueue(
-                      $event === '_all' ? null : $event
-                    )
-                  "
-                >
-                  <mat-option value="_all">{{ t("general.all") }}</mat-option>
-                  @for (queue of availableQueueNames; track queue) {
-                    <mat-option [value]="queue">{{ queue }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <div class="actions">
-                <button
-                  mat-icon-button
-                  [matTooltip]="t('general.all')"
-                  [class]="
-                    queueMetricsController.params.queue
-                      ? 'deselected'
-                      : 'selected'
-                  "
-                  (click)="queueMetricsController.setQueue(null)"
-                >
-                  <mat-icon fontSet="material-icons">workspaces</mat-icon>
-                </button>
-                @for (queue of availableQueueNames; track queue) {
-                  <button
-                    mat-icon-button
-                    [class]="
-                      queueMetricsController.params.queue === queue
-                        ? 'selected'
-                        : 'deselected'
-                    "
-                    [matTooltip]="queue"
-                    (click)="
-                      queueMetricsController.params.queue === queue ||
-                        queueMetricsController.setQueue(queue)
-                    "
-                  >
-                    <mat-icon>{{
-                      queueMetricsController.params.queue === queue
-                        ? "radio_button_checked"
-                        : "radio_button_unchecked"
-                    }}</mat-icon>
-                  </button>
-                }
-              </div>
-            </mat-card-content>
-          </mat-card>
-        </mat-grid-tile>
-        <mat-grid-tile [colspan]="1" [rowspan]="2">
-          <mat-card>
-            <mat-card-header>
-              <mat-card-title>
-                <h4>{{ t("dashboard.metrics.event") }}</h4>
-              </mat-card-title>
-            </mat-card-header>
-            <mat-card-content>
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-select
-                  [value]="queueMetricsController.params.event ?? '_all'"
-                  (valueChange)="
-                    queueMetricsController.setEvent(
-                      $event === '_all' ? null : $event
-                    )
-                  "
-                >
-                  <mat-option value="_all">All</mat-option>
-                  @for (event of eventNames; track event) {
-                    <mat-option [value]="event">{{
-                      t("dashboard.event." + event)
-                    }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <div class="actions">
-                <button
-                  mat-icon-button
-                  [matTooltip]="t('general.all')"
-                  [class]="
-                    !queueMetricsController.params.event
-                      ? 'selected'
-                      : 'deselected'
-                  "
-                  (click)="queueMetricsController.setEvent(null)"
-                >
-                  <mat-icon fontSet="material-icons"
-                    >radio_button_checked</mat-icon
-                  >
-                </button>
-                <button
-                  mat-icon-button
-                  [matTooltip]="t('dashboard.queues.created')"
-                  [class]="
-                    queueMetricsController.params.event === 'created'
-                      ? 'selected'
-                      : 'deselected'
-                  "
-                  (click)="
-                    queueMetricsController.params.event === 'created' ||
-                      queueMetricsController.setEvent('created')
-                  "
-                >
-                  <mat-icon>add_circle</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [matTooltip]="t('dashboard.queues.processed')"
-                  [class]="
-                    queueMetricsController.params.event === 'processed'
-                      ? 'selected'
-                      : 'deselected'
-                  "
-                  (click)="
-                    queueMetricsController.params.event === 'processed' ||
-                      queueMetricsController.setEvent('processed')
-                  "
-                >
-                  <mat-icon>check_circle</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  [matTooltip]="t('dashboard.queues.failed')"
-                  [class]="
-                    queueMetricsController.params.event === 'failed'
-                      ? 'selected'
-                      : 'deselected'
-                  "
-                  (click)="
-                    queueMetricsController.params.event === 'failed' ||
-                      queueMetricsController.setEvent('failed')
-                  "
-                >
-                  <mat-icon>error</mat-icon>
-                </button>
-              </div>
-            </mat-card-content>
-          </mat-card>
-        </mat-grid-tile>
-        <mat-grid-tile [colspan]="1" [rowspan]="2">
-          <mat-card class="form-refresh">
-            <mat-card-header>
-              <mat-card-title>
-                <h4>{{ t("general.refresh") }}</h4>
-              </mat-card-title>
-            </mat-card-header>
-            <mat-card-content>
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-select
-                  [value]="queueMetricsController.params.autoRefresh"
-                  (valueChange)="
-                    queueMetricsController.setAutoRefreshInterval($event)
-                  "
-                >
-                  @for (name of autoRefreshIntervalNames; track name) {
-                    <mat-option [value]="name">{{
-                      t("dashboard.interval." + name)
-                    }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <div class="actions">
-                <button
-                  mat-icon-button
-                  [matTooltip]="t('general.refresh')"
-                  (click)="queueMetricsController.refresh()"
-                >
-                  <mat-icon>sync</mat-icon>
-                </button>
-              </div>
-            </mat-card-content>
-          </mat-card>
-        </mat-grid-tile>
-      </mat-grid-list>
-      <div class="progress-bar-container">
-        <mat-progress-bar
-          [mode]="
-            queueMetricsController.loading ? 'indeterminate' : 'determinate'
-          "
-          [value]="0"
-        ></mat-progress-bar>
+        @for (name of resolutionNames; track name) {
+          <option [value]="name" [selected]="name === c.bucketDuration">
+            {{ t("dashboard.interval." + name + "s") }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <span class="bm-grow"></span>
+
+    <div
+      class="group"
+      role="group"
+      [attr.aria-label]="t('dashboard.queues.auto_refresh')"
+    >
+      <span class="bm-ico bm-ico-sm bm-dim" aria-hidden="true">autorenew</span>
+      <select
+        class="bm-select refresh"
+        [attr.aria-label]="t('dashboard.queues.auto_refresh')"
+        [matTooltip]="t('dashboard.queues.auto_refresh')"
+        (change)="c.setAutoRefreshInterval($any($event.target).value)"
+      >
+        @for (name of autoRefreshIntervalNames; track name) {
+          <option [value]="name" [selected]="name === c.params.autoRefresh">
+            {{ t("dashboard.interval." + name) }}
+          </option>
+        }
+      </select>
+      <button
+        type="button"
+        class="bm-btn bm-btn-icon bm-btn-sm"
+        [matTooltip]="t('general.refresh')"
+        [attr.aria-label]="t('general.refresh')"
+        (click)="c.refresh()"
+      >
+        <span class="bm-ico bm-ico-sm" [class.spin]="c.loading">refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="chip-rows">
+    <div class="bm-chips">
+      <span class="chips-label">{{ t("dashboard.queues.queue") }}</span>
+      <button
+        type="button"
+        class="bm-chip"
+        [class.on]="!c.params.queue"
+        (click)="c.setQueue(null)"
+      >
+        {{ t("general.all") }}
+      </button>
+      @for (queue of availableQueueNames; track queue) {
+        <button
+          type="button"
+          class="bm-chip bm-mono"
+          [class.on]="c.params.queue === queue"
+          (click)="c.params.queue === queue || c.setQueue(queue)"
+        >
+          {{ queue }}
+        </button>
+      }
+    </div>
+    <div class="bm-chips">
+      <span class="chips-label">{{ t("dashboard.metrics.event") }}</span>
+      <button
+        type="button"
+        class="bm-chip"
+        [class.on]="!c.params.event"
+        (click)="c.setEvent(null)"
+      >
+        {{ t("general.all") }}
+      </button>
+      @for (event of eventNames; track event) {
+        <button
+          type="button"
+          class="bm-chip"
+          [class.on]="c.params.event === event"
+          (click)="c.params.event === event || c.setEvent(event)"
+        >
+          <span class="bm-dot bm-dot-{{ eventTone[event] }}"></span>
+          {{ t("dashboard.queues." + event) }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (totals$ | async; as tot) {
+    <div class="bm-grid stats">
+      @for (s of statusNames; track s) {
+        <div class="bm-card bm-stat">
+          <span class="bm-stat-label"
+            ><span class="bm-dot bm-dot-{{ statusTone[s] }}"></span
+            >{{ t("dashboard.queues." + s) }}</span
+          >
+          <span class="bm-stat-value">{{ tot.counts[s] | number }}</span>
+          <span class="bm-stat-hint">{{ t("dashboard.queues.jobs_now") }}</span>
+        </div>
+      }
+    </div>
+    @if (tot.empty && !c.loading) {
+      <div class="bm-card">
+        <app-state
+          icon="query_stats"
+          [title]="t('dashboard.queues.no_jobs')"
+          [message]="t('dashboard.queues.no_jobs_hint')"
+        />
       </div>
-      <mat-grid-list
-        [cols]="breakpoints.sizeAtLeast('Large') ? 2 : 1"
-        rowHeight="100px"
-      >
-        <mat-grid-tile [colspan]="1" [rowspan]="5">
-          <app-chart
-            [title]="t('dashboard.queues.total_counts_by_status')"
-            [adapter]="totals"
-            [$data]="queueMetricsController.result$"
-            [height]="400"
-            [width]="550"
-          />
-        </mat-grid-tile>
-        <mat-grid-tile [colspan]="1" [rowspan]="5">
-          <app-chart
-            [title]="t('dashboard.metrics.throughput')"
-            [adapter]="timeline"
-            [$data]="queueMetricsController.result$"
-            [height]="400"
-            [width]="550"
-          />
-        </mat-grid-tile>
-      </mat-grid-list>
-    </mat-card-content>
-  </mat-card>
+    }
+  }
+
+  <div class="charts">
+    <app-chart
+      [title]="t('dashboard.queues.total_counts_by_status')"
+      [adapter]="totals"
+      [$data]="c.result$"
+      [height]="320"
+      [width]="560"
+    />
+    <app-chart
+      [title]="t('dashboard.metrics.throughput')"
+      [adapter]="timeline"
+      [$data]="c.result$"
+      [height]="320"
+      [width]="560"
+    />
+  </div>
 </ng-container>

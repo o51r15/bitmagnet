@@ -1,19 +1,34 @@
-.icon-toggle-legend {
-  cursor: pointer;
-  position: relative;
-  top: 4px;
-  margin-right: 8px;
-  opacity: 0.6;
-  &.icon-toggle-legend-active {
-    opacity: 1;
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.chart-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  .bm-btn.on {
+    color: var(--accent);
+  }
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
   }
 }
 
-.app-chart {
+.chart-body {
   position: relative;
-}
-
-.app-chart-small {
-  position: relative;
-  width: calc(40vw + 100px);
+  width: 100%;
+  padding: var(--space-4);
+  box-sizing: border-box;
 }

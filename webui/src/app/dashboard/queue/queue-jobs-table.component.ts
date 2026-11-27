@@ -20,6 +20,7 @@ import { TimeAgoPipe } from "../../pipes/time-ago.pipe";
 import * as generated from "../../graphql/generated";
 import { AppModule } from "../../app.module";
 import { QueueJobsDatasource } from "./queue-jobs.datasource";
+import { queueStatusTone } from "./queue.constants";
 
 @Component({
   selector: "app-queue-jobs-table",
@@ -82,6 +83,16 @@ export class QueueJobsTableComponent implements OnInit {
     } else {
       this.expandedId.next(id);
     }
+  }
+
+  /** Status chip colour; the same mapping the queue charts use. */
+  statusTone(status: string): string {
+    return queueStatusTone[status as keyof typeof queueStatusTone] ?? "neutral";
+  }
+
+  /** First 8 characters of an ID; the full ID is on hover and in the detail. */
+  shortId(id: string): string {
+    return id.length > 10 ? id.slice(0, 8) + "…" : id;
   }
 
   /**

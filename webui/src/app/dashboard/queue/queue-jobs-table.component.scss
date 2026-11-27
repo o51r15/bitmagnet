@@ -1,46 +1,126 @@
-.item-detail {
-  > :first-child {
-    padding-top: 20px;
+:host {
+  display: block;
+  overflow-x: auto;
+  --mat-table-header-headline-color: var(--text-dim);
+  --mat-table-header-headline-size: var(--fs-xs);
+  --mat-table-header-headline-weight: 600;
+  --mat-table-header-container-height: 40px;
+  --mat-table-row-item-container-height: 44px;
+  --mat-table-row-item-label-text-size: var(--fs-sm);
+  --mat-table-row-item-outline-color: var(--border);
+}
+
+.progress-bar-container {
+  height: 3px;
+  overflow: hidden;
+  --mat-progress-bar-track-color: transparent;
+}
+
+table {
+  width: 100%;
+}
+
+th.mat-mdc-header-cell {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.time {
+  color: var(--text-muted);
+}
+
+tr.summary-row {
+  cursor: pointer;
+  &:hover {
+    background: var(--card-hover);
   }
-  > :last-child {
-    margin-bottom: 20px;
+  &.expanded {
+    background: var(--card-hover);
+    td {
+      border-bottom: 0;
+    }
   }
 }
 
-tr:not(.expanded-detail-row) td {
-  cursor: pointer;
+.expander {
+  color: var(--text-dim);
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+
+.error-cell {
+  max-width: 320px;
+}
+
+.error-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--danger-fg);
+  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
 }
 
 tr.expanded-detail-row {
   height: 0;
-  h5 {
-    margin: 0;
-    padding-top: 8px;
+  td {
+    background: var(--inset);
   }
-  p {
-    margin: 0;
-    padding-top: 8px;
-    padding-bottom: 4px;
-  }
-  span.copy {
-    cursor: crosshair;
-    text-decoration: underline;
-    text-decoration-style: dotted;
+  &:not(.expanded) td {
+    border-bottom: 0;
   }
 }
 
-pre {
-  opacity: 0;
-  max-height: 200px;
-  max-width: 100px;
-  overflow: scroll;
-  background: rgba(#777, 0.2);
-  padding: 10px;
+.item-detail {
+  overflow: hidden;
 }
 
-.expanded-detail-row.expanded {
-  pre {
-    opacity: 1;
-    max-width: 1200px;
+.detail-grid {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+}
+
+.detail-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  margin-bottom: var(--space-1);
+}
+
+.bm-code-block {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.bm-problem .bm-code-block {
+  margin: var(--space-2) 0;
+  color: var(--danger-fg);
+}
+
+.copy-btn {
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 600px) {
+  .expander {
+    display: none;
+  }
+  .error-cell {
+    max-width: none;
   }
 }

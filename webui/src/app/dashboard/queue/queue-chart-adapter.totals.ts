@@ -10,8 +10,10 @@ import { ThemeInfoService } from "../../themes/theme-info.service";
 import { statusNames } from "./queue.constants";
 import { Result } from "./queue-metrics.types";
 
+// Same status colours everywhere: pending = info blue, processed = green,
+// retry = amber, failed = red (see queueStatusTone in queue.constants).
 const statusColors: Record<QueueJobStatus, ThemeBaseColor> = {
-  pending: "primary",
+  pending: "secondary",
   processed: "success",
   failed: "error",
   retry: "caution",
@@ -72,6 +74,7 @@ export class QueueChartAdapterTotals implements ChartAdapter<Result> {
         scales: {
           x: {
             ticks: {
+              precision: 0,
               callback: (v) =>
                 parseInt(v as string).toLocaleString(
                   this.transloco.getActiveLang(),

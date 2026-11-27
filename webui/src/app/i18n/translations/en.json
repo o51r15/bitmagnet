@@ -78,7 +78,17 @@
       "queues": "Queues",
       "ran_at": "Ran at",
       "retry": "Retry",
-      "total_counts_by_status": "Total counts by status"
+      "total_counts_by_status": "Total counts by status",
+      "no_jobs": "No jobs in this range",
+      "no_jobs_hint": "Pick a longer time range or another queue.",
+      "auto_refresh": "Auto-refresh",
+      "shorter_range": "Shorter range",
+      "longer_range": "Longer range",
+      "resolution_value": "Points every",
+      "jobs_now": "jobs now",
+      "purge_explain": "Removes jobs from the queue history. Torrents are not affected.",
+      "reprocess_explain": "Runs classification again on torrents already stored, for example after adding a TMDB key.",
+      "choose": "Choose options…"
     }
   },
   "facets": {

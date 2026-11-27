@@ -5,7 +5,9 @@
 // tertiary = violet, error / caution / success = the status tones.
 @use "sass:map";
 
-:host {
+// Global (ViewEncapsulation.None): the coloured elements live in the child
+// ThemeEmitterColorComponent, which scoped styles would not reach.
+app-theme-emitter {
   display: none;
 }
 

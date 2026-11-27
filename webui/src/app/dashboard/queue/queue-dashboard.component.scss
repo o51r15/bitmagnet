@@ -1,24 +1,28 @@
-mat-card-header {
-  flex-wrap: wrap;
-  h2 {
-    font-size: 18px;
-    margin: 0 60px 0 48px;
-    height: 48px;
-    line-height: 48px;
-    mat-icon {
-      position: relative;
-      top: 6px;
-      margin-right: 14px;
-      line-height: 1.25rem;
-    }
+:host {
+  display: block;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-8) 0 var(--space-2);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  .bm-ico {
+    color: var(--text-dim);
   }
-  nav {
-    flex: 0 0 100%;
-    a {
-      margin-top: 2px;
-      mat-icon {
-        margin-right: 12px;
-      }
-    }
-  }
+}
+
+a[mat-tab-link] mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  margin-right: 8px;
+}
+
+.panel {
+  display: block;
+  padding-top: var(--space-4);
 }

@@ -1,118 +1,106 @@
 <ng-container *transloco="let t">
   <app-document-title
-    [parts]="[t('routes.jobs'), t('routes.queues'), t('routes.dashboard')]"
+    [parts]="[t('routes.jobs'), t('routes.queues'), t('routes.system')]"
   />
-  <mat-drawer-container class="drawer-container">
-    <mat-drawer
-      #drawer
-      class="drawer"
-      [attr.role]="breakpoints.sizeAtLeast('Medium') ? 'navigation' : 'dialog'"
-      [mode]="breakpoints.sizeAtLeast('Medium') ? 'side' : 'over'"
-      [opened]="breakpoints.sizeAtLeast('Medium')"
-    >
+  <div class="bm-toolbar jobs-toolbar">
+    <div class="chip-rows">
       @for (facet of facets$ | async; track facet.key) {
-        <mat-card>
-          <mat-card-header>
-            <mat-card-title>
-              {{ t("facets." + facet.key) }}
-            </mat-card-title>
-          </mat-card-header>
-          @if (facet.filter?.length) {
-            <mat-card-content class="filtered">
-              @for (agg of facet.aggregations; track agg.value) {
-                <mat-checkbox
-                  [checked]="facet.filter?.includes(agg.value)"
-                  (change)="
-                    $event.checked
-                      ? controller.activateFilter(facet, agg.value)
-                      : controller.deactivateFilter(facet, agg.value)
-                  "
-                >
-                  {{ agg.label }}
-                  <small>{{ agg.count | number }}</small>
-                </mat-checkbox>
-              }
-            </mat-card-content>
-          } @else {
-            <mat-card-content class="unfiltered">
-              @for (agg of facet.aggregations; track agg.value) {
-                <mat-checkbox
-                  checked="true"
-                  (change)="controller.activateFilter(facet, agg.value)"
-                >
-                  {{ agg.label }}
-                  <small>{{ agg.count | number }}</small>
-                </mat-checkbox>
-              }
-            </mat-card-content>
-          }
-        </mat-card>
-      }
-    </mat-drawer>
-    <mat-drawer-content>
-      <div class="query-form">
         <div
-          class="form-field-container button-container button-container-toggle-drawer"
+          class="bm-chips"
+          role="group"
+          [attr.aria-label]="t('facets.' + facet.key)"
         >
+          <span class="chips-label">{{ t("facets." + facet.key) }}</span>
           <button
             type="button"
-            class="button-toggle-drawer"
-            mat-icon-button
-            (click)="drawer.toggle()"
-            [matTooltip]="t('torrents.toggle_drawer')"
+            class="bm-chip"
+            [class.on]="!facet.filter?.length"
+            (click)="clearFacet(facet)"
           >
-            <mat-icon fontSet="material-icons">{{
-              drawer.opened ? "arrow_circle_left" : "arrow_circle_right"
-            }}</mat-icon>
+            {{ t("general.all") }}
           </button>
-        </div>
-        <div class="form-field-container form-field-container-order-by">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>{{ t("torrents.order_by") }}</mat-label>
-            <mat-select
-              [value]="controls.orderBy.field"
-              (valueChange)="controller.selectOrderBy($event)"
+          @for (agg of facet.aggregations; track agg.value) {
+            <button
+              type="button"
+              class="bm-chip"
+              [class.on]="facet.filter?.includes(agg.value)"
+              [attr.aria-pressed]="!!facet.filter?.includes(agg.value)"
+              (click)="
+                facet.filter?.includes(agg.value)
+                  ? controller.deactivateFilter(facet, agg.value)
+                  : controller.activateFilter(facet, agg.value)
+              "
             >
-              @for (option of orderByOptions; track option.field) {
-                <mat-option [value]="option.field">
-                  {{ t("dashboard.queues." + option.field) }}
-                </mat-option>
+              @if (facet.key === "status") {
+                <span class="bm-dot bm-dot-{{ statusTone(agg.value) }}"></span>
               }
-            </mat-select>
-          </mat-form-field>
-          <button
-            mat-icon-button
-            [matTooltip]="t('torrents.order_direction_toggle')"
-            (click)="controller.toggleOrderByDirection()"
-          >
-            <mat-icon>{{
-              controls.orderBy.descending ? "arrow_downward" : "arrow_upward"
-            }}</mat-icon>
-          </button>
+              <span [class.bm-mono]="facet.key === 'queue'">{{
+                agg.label
+              }}</span>
+              <span class="bm-count">{{ agg.count | number }}</span>
+            </button>
+          }
         </div>
-        <div
-          class="form-field-container button-container button-container-refresh"
-        >
-          <button
-            mat-mini-fab
-            [matTooltip]="t('torrents.refresh')"
-            color="primary"
-            (click)="dataSource.refresh()"
+      }
+    </div>
+    <span class="bm-grow"></span>
+    <div class="order">
+      <select
+        class="bm-select"
+        [attr.aria-label]="t('torrents.order_by')"
+        (change)="controller.selectOrderBy($any($event.target).value)"
+      >
+        @for (option of orderByOptions; track option.field) {
+          <option
+            [value]="option.field"
+            [selected]="option.field === controls.orderBy.field"
           >
-            <mat-icon>sync</mat-icon>
-          </button>
-        </div>
-      </div>
-      <app-queue-jobs-table [dataSource]="dataSource" [selection]="selection" />
-      <app-paginator
-        (paging)="controller.handlePageEvent($event)"
-        [page]="controls.page"
-        [pageSize]="controls.limit"
-        [pageLength]="dataSource.result.items.length"
-        [totalLength]="dataSource.result.totalCount"
-        [totalIsEstimate]="false"
-        [showLastPage]="true"
+            {{ t("dashboard.queues." + option.field) }}
+          </option>
+        }
+      </select>
+      <button
+        type="button"
+        class="bm-btn bm-btn-icon bm-btn-sm"
+        [matTooltip]="t('torrents.order_direction_toggle')"
+        [attr.aria-label]="t('torrents.order_direction_toggle')"
+        (click)="controller.toggleOrderByDirection()"
+      >
+        <span class="bm-ico bm-ico-sm">{{
+          controls.orderBy.descending ? "arrow_downward" : "arrow_upward"
+        }}</span>
+      </button>
+      <button
+        type="button"
+        class="bm-btn bm-btn-icon bm-btn-sm"
+        [matTooltip]="t('torrents.refresh')"
+        [attr.aria-label]="t('torrents.refresh')"
+        (click)="dataSource.refresh()"
+      >
+        <span class="bm-ico bm-ico-sm">refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="bm-card bm-card-flush">
+    <app-queue-jobs-table [dataSource]="dataSource" [selection]="selection" />
+    @if (
+      dataSource.result.items.length === 0 && !(dataSource.loading$ | async)
+    ) {
+      <app-state
+        icon="inbox"
+        [title]="t('dashboard.queues.no_jobs')"
+        [message]="t('dashboard.queues.no_jobs_hint')"
       />
-    </mat-drawer-content>
-  </mat-drawer-container>
+    }
+    <app-paginator
+      (paging)="controller.handlePageEvent($event)"
+      [page]="controls.page"
+      [pageSize]="controls.limit"
+      [pageLength]="dataSource.result.items.length"
+      [totalLength]="dataSource.result.totalCount"
+      [totalIsEstimate]="false"
+      [showLastPage]="true"
+    />
+  </div>
 </ng-container>

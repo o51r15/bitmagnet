@@ -1,47 +1,45 @@
-.drawer {
-  width: 220px;
+:host {
+  display: block;
 }
 
-//.button-toggle-drawer {
-//  position: absolute;
-//  left: 5px;
-//  top: 6px;
-//}
+.jobs-toolbar {
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
 
-.query-form {
-  padding-top: 20px;
-  padding-bottom: 10px;
-  position: relative;
-  clear: both;
+.chip-rows {
   display: flex;
-  flex-wrap: wrap;
-  .form-field-container {
-    display: inline-flex;
-    flex-direction: column;
-    position: relative;
-    margin-left: 20px;
-    padding-bottom: 20px;
-    button {
-      top: 8px;
-    }
-    &.form-field-container-order-by {
-      padding-right: 40px;
-      button {
-        position: absolute;
-        right: 0;
-      }
-    }
-    &.button-container-toggle-drawer {
-      margin-left: 5px;
-    }
+  flex-direction: column;
+  gap: var(--space-2);
+  .bm-chips {
+    align-items: center;
   }
-  .button-container-toggle-direction {
-    margin-left: 4px;
+  .bm-chip {
+    height: 28px;
   }
 }
 
-app-paginator {
-  float: right;
-  padding-top: 14px;
-  padding-bottom: 20px;
+.chips-label {
+  min-width: 56px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+.order {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  .bm-select {
+    width: 150px;
+    height: 30px;
+    font-size: var(--fs-sm);
+  }
+}
+
+app-state {
+  border-top: 1px solid var(--border);
 }

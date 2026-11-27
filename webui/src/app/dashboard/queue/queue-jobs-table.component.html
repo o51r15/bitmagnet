@@ -9,16 +9,22 @@
     mat-table
     [dataSource]="dataSource"
     [multiTemplateDataRows]="true"
-    class="table-results"
+    class="table-results bm-table-stack"
   >
     <ng-container matColumnDef="id">
       <th mat-header-cell *matHeaderCellDef>ID</th>
       <td
         mat-cell
         *matCellDef="let i"
+        data-label="ID"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
-        {{ item(i).id }}
+        <span class="expander bm-ico bm-ico-sm" aria-hidden="true">{{
+          expandedId.getValue() === i.id ? "expand_more" : "chevron_right"
+        }}</span>
+        <span class="bm-mono" [title]="item(i).id">{{
+          shortId(item(i).id)
+        }}</span>
       </td>
     </ng-container>
 
@@ -29,19 +35,22 @@
       <td
         mat-cell
         *matCellDef="let i"
+        [attr.data-label]="t('dashboard.queues.queue')"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
-        {{ item(i).queue }}
+        <span class="bm-mono">{{ item(i).queue }}</span>
       </td>
     </ng-container>
 
     <ng-container matColumnDef="priority">
-      <th mat-header-cell *matHeaderCellDef>
+      <th mat-header-cell *matHeaderCellDef class="num">
         {{ t("dashboard.queues.priority") }}
       </th>
       <td
         mat-cell
         *matCellDef="let i"
+        class="num"
+        [attr.data-label]="t('dashboard.queues.priority')"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
         {{ item(i).priority | number }}
@@ -55,9 +64,13 @@
       <td
         mat-cell
         *matCellDef="let i"
+        [attr.data-label]="t('general.status')"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
-        {{ item(i).status }}
+        <span class="bm-badge bm-badge-{{ statusTone(item(i).status) }}"
+          ><span class="bm-dot bm-dot-{{ statusTone(item(i).status) }}"></span
+          >{{ t("dashboard.queues." + item(i).status) }}</span
+        >
       </td>
     </ng-container>
 
@@ -66,21 +79,26 @@
       <td
         mat-cell
         *matCellDef="let i"
+        class="error-cell"
+        [attr.data-label]="t('general.error')"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
-        @if (i.error) {
-          {{ (item(i).error | slice: 0 : 20) + "..." }}
+        @if (item(i).error; as error) {
+          <span class="error-text" [title]="error">{{ error }}</span>
         }
       </td>
     </ng-container>
 
     <ng-container matColumnDef="createdAt">
-      <th mat-header-cell *matHeaderCellDef style="text-align: center">
+      <th mat-header-cell *matHeaderCellDef class="num">
         {{ t("dashboard.queues.created_at") }}
       </th>
       <td
         mat-cell
         *matCellDef="let i"
+        class="num time"
+        [attr.data-label]="t('dashboard.queues.created_at')"
+        [title]="item(i).createdAt | date: 'medium'"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
         {{ item(i).createdAt | timeAgo }}
@@ -88,16 +106,21 @@
     </ng-container>
 
     <ng-container matColumnDef="ranAt">
-      <th mat-header-cell *matHeaderCellDef style="text-align: center">
+      <th mat-header-cell *matHeaderCellDef class="num">
         {{ t("dashboard.queues.ran_at") }}
       </th>
       <td
         mat-cell
         *matCellDef="let i"
+        class="num time"
+        [attr.data-label]="t('dashboard.queues.ran_at')"
+        [title]="i.ranAt ? (i.ranAt | date: 'medium') : ''"
         (click)="toggleQueueJobId(i.id); $event.stopPropagation()"
       >
         @if (i.ranAt; as ranAt) {
           {{ ranAt | timeAgo }}
+        } @else {
+          <span class="bm-dim">–</span>
         }
       </td>
     </ng-container>
@@ -110,34 +133,57 @@
             expandedId.getValue() === i.id ? 'expanded' : 'collapsed'
           "
         >
-          <p>
-            <strong>ID:</strong>&nbsp;<span
-              class="copy"
-              [matTooltip]="t('torrents.copy_to_clipboard')"
-              [cdkCopyToClipboard]="item(i).id"
-              >{{ item(i).id }}</span
-            >
-          </p>
-          <h5>
-            <span
-              class="copy"
-              [matTooltip]="t('torrents.copy_to_clipboard')"
-              [cdkCopyToClipboard]="item(i).payload"
-              >{{ t("dashboard.queues.payload") }}:</span
-            >
-          </h5>
-          <pre class="payload">{{ beautifyPayload(item(i).payload) }}</pre>
-          @if (item(i).error; as error) {
-            <h5>
-              <span
-                class="copy"
-                [matTooltip]="t('torrents.copy_to_clipboard')"
-                [cdkCopyToClipboard]="error!"
-                >{{ t("general.error") }}:</span
-              >
-            </h5>
-            <pre class="payload">{{ error }}</pre>
-          }
+          <div class="detail-grid">
+            @if (item(i).error; as error) {
+              <div class="bm-problem bm-problem-danger">
+                <span class="bm-ico">error</span>
+                <div class="bm-grow">
+                  <div class="bm-problem-title">{{ t("general.error") }}</div>
+                  <pre class="bm-code-block">{{ error }}</pre>
+                  <button
+                    type="button"
+                    class="bm-btn bm-btn-sm copy-btn"
+                    [cdkCopyToClipboard]="error"
+                  >
+                    <span class="bm-ico bm-ico-sm">content_copy</span
+                    >{{ t("torrents.copy_to_clipboard") }}
+                  </button>
+                </div>
+              </div>
+            }
+            <div>
+              <div class="detail-label">
+                ID
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-icon bm-btn-sm"
+                  [matTooltip]="t('torrents.copy_to_clipboard')"
+                  [attr.aria-label]="t('torrents.copy_to_clipboard')"
+                  [cdkCopyToClipboard]="item(i).id"
+                >
+                  <span class="bm-ico bm-ico-sm">content_copy</span>
+                </button>
+              </div>
+              <code class="bm-mono">{{ item(i).id }}</code>
+            </div>
+            <div>
+              <div class="detail-label">
+                {{ t("dashboard.queues.payload") }}
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-icon bm-btn-sm"
+                  [matTooltip]="t('torrents.copy_to_clipboard')"
+                  [attr.aria-label]="t('torrents.copy_to_clipboard')"
+                  [cdkCopyToClipboard]="item(i).payload"
+                >
+                  <span class="bm-ico bm-ico-sm">content_copy</span>
+                </button>
+              </div>
+              <pre class="bm-code-block">{{
+                beautifyPayload(item(i).payload)
+              }}</pre>
+            </div>
+          </div>
         </div>
       </td>
     </ng-container>
@@ -146,18 +192,14 @@
     <tr
       mat-row
       *matRowDef="let i; columns: displayedColumns"
-      [class]="
-        'summary-row ' +
-        (i.id === expandedId.getValue() ? 'expanded' : 'collapsed')
-      "
+      class="summary-row"
+      [class.expanded]="i.id === expandedId.getValue()"
     ></tr>
     <tr
       mat-row
       *matRowDef="let i; columns: ['expandedDetail']"
-      [class]="
-        'expanded-detail-row ' +
-        (i.id === expandedId.getValue() ? 'expanded' : 'collapsed')
-      "
+      class="expanded-detail-row"
+      [class.expanded]="i.id === expandedId.getValue()"
     ></tr>
   </table>
 </ng-container>

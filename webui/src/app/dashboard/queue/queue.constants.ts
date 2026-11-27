@@ -42,6 +42,17 @@ export const eventNames = ["created", "processed", "failed"] as const;
 
 export const statusNames = ["pending", "processed", "retry", "failed"] as const;
 
+/** Status chip tone for a queue job status; charts use the same colours. */
+export const queueStatusTone: Record<
+  (typeof statusNames)[number],
+  "info" | "ok" | "warn" | "danger"
+> = {
+  pending: "info",
+  processed: "ok",
+  retry: "warn",
+  failed: "danger",
+};
+
 export const timeframeNames = [
   "minutes_15",
   "minutes_30",

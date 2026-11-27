@@ -9,7 +9,9 @@ import { BreakpointsService } from "../../layout/breakpoints.service";
 import { ErrorsService } from "../../errors/errors.service";
 import { AppModule } from "../../app.module";
 import { DocumentTitleComponent } from "../../layout/document-title.component";
+import { StateComponent } from "../../ui";
 import { QueueJobsTableComponent } from "./queue-jobs-table.component";
+import { queueStatusTone } from "./queue.constants";
 import { QueueJobsDatasource } from "./queue-jobs.datasource";
 import {
   FacetInfo,
@@ -26,6 +28,7 @@ import {
     PaginatorComponent,
     QueueJobsTableComponent,
     DocumentTitleComponent,
+    StateComponent,
   ],
   templateUrl: "./queue-jobs.component.html",
   styleUrl: "./queue-jobs.component.scss",
@@ -68,4 +71,17 @@ export class QueueJobsComponent {
   }
 
   protected readonly orderByOptions = orderByOptions;
+
+  /** Chip colour for a job status value. */
+  protected statusTone(value: unknown): string {
+    return queueStatusTone[value as keyof typeof queueStatusTone] ?? "neutral";
+  }
+
+  /** "All": drop every selected value of a facet. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  protected clearFacet(facet: FacetInfo<any>): void {
+    for (const v of (facet.filter as string[] | undefined) ?? []) {
+      this.controller.deactivateFilter(facet, v);
+    }
+  }
 }

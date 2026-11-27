@@ -17,7 +17,7 @@ import {
 import { BucketParams, EventName, Result } from "./queue-metrics.types";
 
 const eventColors: Record<EventName, ThemeBaseColor> = {
-  created: "primary",
+  created: "secondary",
   processed: "success",
   failed: "error",
 };
@@ -146,7 +146,9 @@ export class QueueChartAdapterTimeline implements ChartAdapter<Result, "line"> {
         scales: {
           yCount: {
             position: "left",
+            beginAtZero: true,
             ticks: {
+              precision: 0,
               callback: (v) =>
                 parseInt(v as string).toLocaleString(
                   this.transloco.getActiveLang(),

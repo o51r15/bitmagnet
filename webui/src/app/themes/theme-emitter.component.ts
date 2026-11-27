@@ -1,4 +1,10 @@
-import { AfterViewInit, Component, inject, ViewChildren } from "@angular/core";
+import {
+  AfterViewInit,
+  Component,
+  inject,
+  ViewChildren,
+  ViewEncapsulation,
+} from "@angular/core";
 import { themeColors } from "./theme-constants";
 import { ThemeEmitterColorComponent } from "./theme-emitter-color.component";
 import { ThemeColors } from "./theme-types";
@@ -14,6 +20,7 @@ import { ThemeManager } from "./theme-manager.service";
   templateUrl: "./theme-emitter.component.html",
   imports: [ThemeEmitterColorComponent],
   styleUrl: "./theme-emitter.component.scss",
+  encapsulation: ViewEncapsulation.None,
 })
 export class ThemeEmitterComponent implements AfterViewInit {
   private service = inject(ThemeInfoService);

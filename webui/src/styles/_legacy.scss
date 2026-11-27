@@ -8,12 +8,6 @@
 // ==========================================================================
 
 .bm {
-  // Queues: selected range buttons (queue-visualize).
-  app-queue-visualize button.selected {
-    background-color: var(--accent-soft);
-    color: var(--accent);
-  }
-
   // Health widget.
   .health-icon-down,
   .health-icon-error {
