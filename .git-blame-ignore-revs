@@ -1,0 +1,5 @@
+# Whitespace-only commits that git blame (and GitHub's blame view) should skip.
+# Local use: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Normalize line endings to LF
+39c9f52a0295d1f138e4b7d97dae31f50c70a257
