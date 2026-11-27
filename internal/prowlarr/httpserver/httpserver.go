@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bitmagnet-io/bitmagnet/internal/auth"
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
 	"github.com/bitmagnet-io/bitmagnet/internal/prowlarr"
 	"github.com/gin-gonic/gin"
@@ -15,6 +16,7 @@ type Params struct {
 	fx.In
 	CrawlNowFn prowlarr.CrawlNowFunc `name:"prowlarr_crawl_now"`
 	Manager    prowlarr.Manager
+	Auth       *auth.Service `optional:"true"`
 }
 
 type Result struct {
@@ -24,13 +26,34 @@ type Result struct {
 
 func New(p Params) Result {
 	return Result{
-		Option: &builder{crawlNow: p.CrawlNowFn, m: p.Manager},
+		Option: &builder{crawlNow: p.CrawlNowFn, m: p.Manager, auth: p.Auth},
 	}
 }
 
 type builder struct {
 	crawlNow prowlarr.CrawlNowFunc
 	m        prowlarr.Manager
+	auth     *auth.Service
+}
+
+// registerErrorCode lets the UI show a specific hint for each failure.
+func registerErrorCode(err error) string {
+	switch {
+	case errors.Is(err, prowlarr.ErrBitmagnetUnreachable):
+		return "bitmagnet_unreachable"
+	case errors.Is(err, prowlarr.ErrBitmagnetKeyRejected):
+		return "key_rejected"
+	case errors.Is(err, prowlarr.ErrNoTemplate), errors.Is(err, prowlarr.ErrNoAppProfile):
+		return "no_template"
+	case errors.Is(err, prowlarr.ErrNotConnected):
+		return "not_connected"
+	case errors.Is(err, prowlarr.ErrUnreachable):
+		return "prowlarr_unreachable"
+	case errors.Is(err, prowlarr.ErrUnauthorized):
+		return "prowlarr_unauthorized"
+	default:
+		return "error"
+	}
 }
 
 func (builder) Key() string { return "prowlarr_api" }
@@ -86,6 +109,46 @@ func fail(c *gin.Context, err error) {
 
 func (b builder) Apply(e *gin.Engine) error {
 	g := e.Group("/api/prowlarr")
+
+	g.GET("/register", func(c *gin.Context) {
+		ok, err := b.m.Registered(c.Request.Context())
+		if err != nil && !errors.Is(err, prowlarr.ErrNotConnected) {
+			fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"registered": ok})
+	})
+
+	g.POST("/register", func(c *gin.Context) {
+		var req prowlarr.RegisterRequest
+		if !bind(c, &req) {
+			return
+		}
+
+		if b.auth == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication is not available", "errorCode": "error"})
+			return
+		}
+
+		key, err := b.auth.APIKey(c.Request.Context())
+		if err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error(), "errorCode": "error"})
+			return
+		}
+
+		req.APIKey = key
+
+		res, err := b.m.Register(c.Request.Context(), req)
+		if err != nil {
+			status := http.StatusBadGateway
+			if errors.Is(err, prowlarr.ErrNotConnected) {
+				status = http.StatusPreconditionFailed
+			}
+			c.JSON(status, gin.H{"error": err.Error(), "errorCode": registerErrorCode(err)})
+			return
+		}
+		c.JSON(http.StatusOK, res)
+	})
 
 	g.GET("/connection", func(c *gin.Context) {
 		info, err := b.m.ConnectionInfo(c.Request.Context())

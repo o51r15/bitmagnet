@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,12 +23,40 @@ type selfDetector struct {
 	// probeTitle fetches the Torznab caps server title at an indexer's base
 	// URL; "" when unreachable. Nil disables probing.
 	probeTitle func(ctx context.Context, apiURL string) string
+	// known holds Prowlarr indexer IDs bitmagnet registered itself as. Shared
+	// by every copy of the detector so a registration is seen everywhere.
+	known *knownIDs
+}
+
+type knownIDs struct {
+	mu  sync.RWMutex
+	ids map[int]bool
+}
+
+func (k *knownIDs) has(id int) bool {
+	if k == nil {
+		return false
+	}
+
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+
+	return k.ids[id]
+}
+
+func (k *knownIDs) add(ids ...int) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+
+	for _, id := range ids {
+		k.ids[id] = true
+	}
 }
 
 const bitmagnetTorznabTitle = "bitmagnet"
 
 func newSelfDetector(selfURL, localAddress string) selfDetector {
-	d := selfDetector{addrs: map[string]bool{}, probeTitle: probeTorznabTitle}
+	d := selfDetector{addrs: map[string]bool{}, probeTitle: probeTorznabTitle, known: &knownIDs{ids: map[int]bool{}}}
 
 	localPort := portOf(localAddress, 3333)
 	hosts := []string{"localhost", "127.0.0.1", "::1"}
@@ -49,6 +78,13 @@ func newSelfDetector(selfURL, localAddress string) selfDetector {
 
 // isSelf reports whether idx is a bitmagnet indexer, and how it was recognised.
 func (d selfDetector) isSelf(ctx context.Context, idx Indexer) (bool, string) {
+	// Prowlarr can reuse the ID of a deleted indexer, so an ID only counts
+	// while it still looks like a bitmagnet Torznab endpoint.
+	if d.known.has(idx.ID) && strings.EqualFold(idx.Implementation, "Torznab") &&
+		strings.HasSuffix(strings.TrimRight(idx.StringField("baseUrl"), "/"), "/torznab") {
+		return true, "registered"
+	}
+
 	if strings.EqualFold(idx.DefinitionName, "bitmagnet") {
 		return true, "definition"
 	}

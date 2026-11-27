@@ -20,6 +20,8 @@ type Manager interface {
 	TestIndexers(ctx context.Context, ids []int) (int, error)
 	SaveSelections(ctx context.Context, sel []IndexerSelection) error
 	ImportYAML(ctx context.Context) (int, error)
+	Register(ctx context.Context, req RegisterRequest) (RegisterResult, error)
+	Registered(ctx context.Context) (bool, error)
 }
 
 var (

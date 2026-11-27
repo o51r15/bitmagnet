@@ -70,11 +70,15 @@ type Store interface {
 	SaveSelections(ctx context.Context, sel []IndexerSelection) error
 	SaveProbe(ctx context.Context, id int, name string, status CompatStatus, reason string) error
 	RecordCrawl(ctx context.Context, id int, imported int, crawlErr error) error
+	// SelfIndexerIDs are the Prowlarr indexers bitmagnet registered as itself.
+	SelfIndexerIDs(ctx context.Context) ([]int, error)
+	AddSelfIndexerID(ctx context.Context, id int) error
 }
 
 const (
 	connectionKey = "prowlarr.connection"
 	managedKey    = "prowlarr.selection_managed"
+	selfIDsKey    = "prowlarr.self_indexer_ids"
 )
 
 // SelectionManaged reports whether indexer selections have been saved from
@@ -311,4 +315,44 @@ func parseIntArray(s string) ([]int, error) {
 	}
 
 	return out, nil
+}
+
+func (s gormStore) SelfIndexerIDs(ctx context.Context) ([]int, error) {
+	d, err := s.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var raw string
+	if err := d.Raw(`SELECT COALESCE((SELECT value::text FROM settings WHERE key = ?), '[]')`, selfIDsKey).
+		Scan(&raw).Error; err != nil {
+		return nil, err
+	}
+
+	var ids []int
+
+	return ids, json.Unmarshal([]byte(raw), &ids)
+}
+
+func (s gormStore) AddSelfIndexerID(ctx context.Context, id int) error {
+	ids, err := s.SelfIndexerIDs(ctx)
+	if err != nil {
+		return err
+	}
+
+	for _, x := range ids {
+		if x == id {
+			return nil
+		}
+	}
+
+	d, err := s.get(ctx)
+	if err != nil {
+		return err
+	}
+
+	v, _ := json.Marshal(append(ids, id))
+
+	return d.Exec(`INSERT INTO settings (key, value, updated_at) VALUES (?, ?::jsonb, now())
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, selfIDsKey, string(v)).Error
 }

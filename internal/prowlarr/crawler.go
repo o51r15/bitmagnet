@@ -70,6 +70,10 @@ func (c *crawler) start() {
 		cancel()
 	}()
 
+	if ids, err := c.store.SelfIndexerIDs(ctx); err == nil {
+		c.self.known.add(ids...)
+	}
+
 	if eff, err := c.effective(ctx); err == nil && eff.SelectionFromDB && len(c.config.Indexers) > 0 {
 		c.logger.Warnw("prowlarr: the indexers list in config.yml is ignored; indexers are managed on the Prowlarr page",
 			"yaml_indexers", len(c.config.Indexers))

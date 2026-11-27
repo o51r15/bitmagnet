@@ -15,6 +15,22 @@ type fakeStore struct {
 	managed  bool
 	indexers map[int]IndexerState
 	crawls   map[int]int
+	selfIDs  []int
+}
+
+func (f *fakeStore) SelfIndexerIDs(context.Context) ([]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]int(nil), f.selfIDs...), nil
+}
+
+func (f *fakeStore) AddSelfIndexerID(_ context.Context, id int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.selfIDs = append(f.selfIDs, id)
+
+	return nil
 }
 
 func newFakeStore() *fakeStore {
