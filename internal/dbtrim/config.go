@@ -17,6 +17,10 @@ type Config struct {
 	// Sources lists per-source trim rules. The special source name "default"
 	// applies to any source not explicitly listed.
 	Sources []SourceTrimConfig `yaml:"sources" desc:"Trim rules per source" ui:"custom"`
+	// LiveAfter (RFC 3339) makes every run before that moment a dry run. The
+	// setup wizard sets it 24 hours ahead so the first trim only logs; a
+	// timestamp survives restarts where a timer would not.
+	LiveAfter string `yaml:"live_after" desc:"Trim runs before this time only log what they would remove" ui:"hidden"`
 }
 
 // SourceTrimConfig defines trim thresholds for a single source.

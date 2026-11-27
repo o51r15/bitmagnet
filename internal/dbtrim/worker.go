@@ -76,7 +76,7 @@ func (w *trimWorker) runTrim(ctx context.Context) {
 
 	// Reap torrents whose last source link was removed. One statement per run
 	// so it is atomic and also self-heals orphans left by an interrupted run.
-	if !w.config.DryRun && totalRemoved > 0 {
+	if !w.dryRun() && totalRemoved > 0 {
 		orphanResult := db.WithContext(ctx).Exec(`
 			DELETE FROM torrents
 			WHERE NOT EXISTS (
@@ -90,9 +90,28 @@ func (w *trimWorker) runTrim(ctx context.Context) {
 		}
 	}
 
-	if totalRemoved > 0 || w.config.DryRun {
-		w.logger.Infow("db_trim: run complete", "total_removed", totalRemoved, "dry_run", w.config.DryRun)
+	if totalRemoved > 0 || w.dryRun() {
+		w.logger.Infow("db_trim: run complete", "total_removed", totalRemoved, "dry_run", w.dryRun())
 	}
+}
+
+// dryRun is true when dry_run is set or live_after has not been reached.
+func (w *trimWorker) dryRun() bool {
+	if w.config.DryRun {
+		return true
+	}
+
+	if w.config.LiveAfter == "" {
+		return false
+	}
+
+	t, err := time.Parse(time.RFC3339, w.config.LiveAfter)
+	if err != nil {
+		w.logger.Warnw("db_trim: live_after is not an RFC 3339 time; treating runs as dry", "value", w.config.LiveAfter)
+		return true
+	}
+
+	return time.Now().Before(t)
 }
 
 // configForSource returns the SourceTrimConfig for the given source key,
@@ -172,7 +191,7 @@ func (w *trimWorker) trimSource(
 	where := strings.Join(conditions, " AND ")
 
 	// Dry run: count what would be removed, delete nothing.
-	if w.config.DryRun {
+	if w.dryRun() {
 		var count int64
 		if err := db.WithContext(ctx).
 			Raw("SELECT COUNT(*) FROM torrents_torrent_sources WHERE "+where, args...).
