@@ -438,13 +438,43 @@ func (c *crawler) ImportYAML(ctx context.Context) (int, error) {
 	return len(sel), nil
 }
 
-// torrentCounts returns imported torrents per Prowlarr source, cached for 5 minutes.
+// torrentCounts returns imported torrents per Prowlarr source. The query is an
+// index-only scan that takes ~2 s cold on a 15M-row table, so results are
+// cached for 5 minutes and refreshed in the background (stale-while-revalidate).
 func (c *crawler) torrentCounts(ctx context.Context) map[string]int64 {
 	countsCache.mu.Lock()
-	defer countsCache.mu.Unlock()
+	counts, at := countsCache.counts, countsCache.at
+	stale := counts == nil || time.Since(at) > 5*time.Minute
+	startRefresh := stale && counts != nil && !countsCache.refreshing
 
-	if time.Since(countsCache.at) < 5*time.Minute && countsCache.counts != nil {
-		return countsCache.counts
+	if startRefresh {
+		countsCache.refreshing = true
+	}
+	countsCache.mu.Unlock()
+
+	switch {
+	case counts == nil:
+		return c.refreshCounts(ctx)
+	case startRefresh:
+		go func() {
+			bg, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			c.refreshCounts(bg)
+		}()
+	}
+
+	return counts
+}
+
+func (c *crawler) refreshCounts(ctx context.Context) map[string]int64 {
+	defer func() {
+		countsCache.mu.Lock()
+		countsCache.refreshing = false
+		countsCache.mu.Unlock()
+	}()
+
+	if c.db == nil {
+		return map[string]int64{}
 	}
 
 	d, err := c.db.Get()
@@ -452,7 +482,7 @@ func (c *crawler) torrentCounts(ctx context.Context) map[string]int64 {
 		return map[string]int64{}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	var rows []struct {
@@ -460,6 +490,7 @@ func (c *crawler) torrentCounts(ctx context.Context) map[string]int64 {
 		N      int64
 	}
 
+	// A range instead of LIKE 'prowlarr-%' so the source index is usable under any collation.
 	if err := d.WithContext(ctx).Raw(`SELECT source, count(*) AS n FROM torrents_torrent_sources
 		WHERE source >= 'prowlarr-' AND source < 'prowlarr.' GROUP BY source`).Scan(&rows).Error; err != nil {
 		c.logger.Debugw("prowlarr: torrent counts failed", "error", err)
@@ -471,13 +502,16 @@ func (c *crawler) torrentCounts(ctx context.Context) map[string]int64 {
 		counts[r.Source] = r.N
 	}
 
+	countsCache.mu.Lock()
 	countsCache.counts, countsCache.at = counts, time.Now()
+	countsCache.mu.Unlock()
 
 	return counts
 }
 
 var countsCache struct {
-	mu     sync.Mutex
-	at     time.Time
-	counts map[string]int64
+	mu         sync.Mutex
+	at         time.Time
+	counts     map[string]int64
+	refreshing bool
 }
