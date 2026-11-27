@@ -70,6 +70,11 @@ func (c *crawler) start() {
 		cancel()
 	}()
 
+	if eff, err := c.effective(ctx); err == nil && eff.SelectionFromDB && len(c.config.Indexers) > 0 {
+		c.logger.Warnw("prowlarr: the indexers list in config.yml is ignored; indexers are managed on the Prowlarr page",
+			"yaml_indexers", len(c.config.Indexers))
+	}
+
 	go c.rec.Run(ctx)
 
 	for {
@@ -262,6 +267,13 @@ func (c *crawler) recordCrawl(indexerID, imported int, crawlErr error) {
 
 	if err := c.store.RecordCrawl(ctx, indexerID, imported, crawlErr); err != nil {
 		c.logger.Debugw("prowlarr: could not record crawl", "indexer_id", indexerID, "error", err)
+	}
+
+	if imported > 0 {
+		// New torrents: let the next page load refresh the per-source counts.
+		countsCache.mu.Lock()
+		countsCache.at = time.Time{}
+		countsCache.mu.Unlock()
 	}
 }
 
