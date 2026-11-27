@@ -13,13 +13,13 @@
     }
 
     <!-- Phase: Upload -->
-    @if (phase() === 'upload' || phase() === 'analyze') {
+    @if (phase() === "upload" || phase() === "analyze") {
       <mat-card class="upload-card">
         <mat-card-content>
           <p>
             Upload a torrent database file (CSV, NDJSON, SQL dump, or SQLite).
-            The file will be analyzed to detect its format and
-            content categories.
+            The file will be analyzed to detect its format and content
+            categories.
           </p>
           <div class="upload-row">
             <button mat-raised-button (click)="fileInput.click()">
@@ -48,14 +48,14 @@
             } @else {
               <mat-icon>analytics</mat-icon>
             }
-            {{ analyzing() ? 'Analyzing...' : 'Analyze' }}
+            {{ analyzing() ? "Analyzing..." : "Analyze" }}
           </button>
         </mat-card-content>
       </mat-card>
     }
 
     <!-- Bootstrap Resources -->
-    @if (phase() === 'upload') {
+    @if (phase() === "upload") {
       <mat-card class="resources-card">
         <mat-card-header>
           <mat-icon mat-card-avatar>dataset_linked</mat-icon>
@@ -76,7 +76,8 @@
               <div class="resource-info">
                 <span class="resource-name">Magnetico DHT Dumps</span>
                 <span class="resource-desc">
-                  30M+ torrents from DHT crawling — updated regularly. Download the SQLite database and import it here.
+                  30M+ torrents from DHT crawling — updated regularly. Download
+                  the SQLite database and import it here.
                 </span>
               </div>
               <mat-icon class="resource-link-icon">open_in_new</mat-icon>
@@ -87,7 +88,7 @@
     }
 
     <!-- Phase: Configure -->
-    @if (phase() === 'configure') {
+    @if (phase() === "configure") {
       <mat-card class="config-card">
         <mat-card-header>
           <mat-icon mat-card-avatar>description</mat-icon>
@@ -110,8 +111,8 @@
               pattern="[a-zA-Z0-9_-]+"
             />
             <mat-hint>
-              Letters, numbers, hyphens, underscores only.
-              Will appear as "import-{{ sourceName() || '...' }}"
+              Letters, numbers, hyphens, underscores only. Will appear as
+              "import-{{ sourceName() || "..." }}"
             </mat-hint>
           </mat-form-field>
 
@@ -152,7 +153,7 @@
     }
 
     <!-- Phase: Importing (with live progress) -->
-    @if (phase() === 'importing') {
+    @if (phase() === "importing") {
       <mat-card class="progress-card">
         <mat-card-header>
           <mat-icon mat-card-avatar>hourglass_top</mat-icon>
@@ -168,32 +169,38 @@
             <div class="progress-details">
               <div class="progress-phase">
                 @switch (job.phase) {
-                  @case ('uploading') {
+                  @case ("uploading") {
                     <mat-spinner diameter="24" />
                     <span>Uploading file to server...</span>
                   }
-                  @case ('parsing') {
+                  @case ("parsing") {
                     <mat-spinner diameter="24" />
                     <span>Parsing file and preparing import...</span>
                   }
-                  @case ('importing') {
+                  @case ("importing") {
                     <mat-spinner diameter="24" />
                     <span>Importing torrents into database...</span>
                   }
                 }
               </div>
-              @if (job.phase === 'importing') {
+              @if (job.phase === "importing") {
                 <div class="progress-stats">
                   <div class="stat">
-                    <span class="stat-value">{{ formatNumber(job.imported) }}</span>
+                    <span class="stat-value">{{
+                      formatNumber(job.imported)
+                    }}</span>
                     <span class="stat-label">Imported</span>
                   </div>
                   <div class="stat">
-                    <span class="stat-value">{{ formatNumber(job.skipped) }}</span>
+                    <span class="stat-value">{{
+                      formatNumber(job.skipped)
+                    }}</span>
                     <span class="stat-label">Skipped</span>
                   </div>
                   <div class="stat">
-                    <span class="stat-value">{{ formatNumber(job.imported + job.skipped) }}</span>
+                    <span class="stat-value">{{
+                      formatNumber(job.imported + job.skipped)
+                    }}</span>
                     <span class="stat-label">Processed</span>
                   </div>
                 </div>
@@ -206,15 +213,15 @@
             </div>
           }
           <p class="progress-note">
-            This runs in the background — you can close this page and
-            come back to check progress.
+            This runs in the background — you can close this page and come back
+            to check progress.
           </p>
         </mat-card-content>
       </mat-card>
     }
 
     <!-- Phase: Done -->
-    @if (phase() === 'done' && importResult()) {
+    @if (phase() === "done" && importResult()) {
       <mat-card class="result-card">
         <mat-card-header>
           <mat-icon mat-card-avatar color="primary">check_circle</mat-icon>
@@ -225,20 +232,28 @@
         </mat-card-header>
         <mat-card-content>
           <p>
-            <strong>{{ formatNumber(importResult()!.imported) }}</strong> torrents imported,
-            <strong>{{ formatNumber(importResult()!.skipped) }}</strong> skipped.
+            <strong>{{ formatNumber(importResult()!.imported) }}</strong>
+            torrents imported,
+            <strong>{{ formatNumber(importResult()!.skipped) }}</strong>
+            skipped.
           </p>
           <p>
-            Torrents will be queued for TMDB/OMDb classification
-            automatically. Check the Dashboard for progress.
+            Torrents will be queued for TMDB/OMDb classification automatically.
+            Check the Dashboard for progress.
           </p>
         </mat-card-content>
         <mat-card-actions>
           <button mat-button (click)="reset()">
             <mat-icon>add</mat-icon> Import Another
           </button>
-          <a mat-button routerLink="/torrents"
-            [queryParams]="{ facets: 'torrent_source', torrent_source: importResult()!.source }">
+          <a
+            mat-button
+            routerLink="/torrents"
+            [queryParams]="{
+              facets: 'torrent_source',
+              torrent_source: importResult()!.source,
+            }"
+          >
             <mat-icon>search</mat-icon> View Torrents
           </a>
         </mat-card-actions>

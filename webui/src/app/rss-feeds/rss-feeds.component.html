@@ -25,7 +25,8 @@
       </mat-card>
       <mat-card class="config-example-card">
         <mat-card-content>
-          <pre>rss:
+          <pre>
+rss:
   feeds:
     - name: eztv
       url: https://eztv.re/ezrss.xml
@@ -51,7 +52,9 @@
             </mat-card-header>
             <mat-card-content>
               <p class="torrent-count">
-                <strong>{{ feed.count }}{{ feed.isEstimate ? "+" : "" }}</strong>
+                <strong
+                  >{{ feed.count }}{{ feed.isEstimate ? "+" : "" }}</strong
+                >
                 torrents
               </p>
               <p class="feed-meta">

@@ -8,8 +8,7 @@
         <section>
           <mat-checkbox [checked]="purge" (change)="purge = $event.checked">{{
             t("dashboard.queues.purge_queue_jobs")
-          }}</mat-checkbox
-          ><br />
+          }}</mat-checkbox><br />
           <mat-checkbox
             [checked]="!localSearchDisabled"
             (change)="
@@ -18,20 +17,17 @@
             "
             >{{
               t("torrents.reprocess.match_content_by_local_search")
-            }}</mat-checkbox
-          ><br />
+            }}</mat-checkbox><br />
           <mat-checkbox
             [checked]="!apisDisabled"
             (change)="apisDisabled = !$event.checked"
             >{{
               t("torrents.reprocess.match_content_by_external_api_search")
-            }}</mat-checkbox
-          ><br />
+            }}</mat-checkbox><br />
           <mat-checkbox
             [checked]="classifierRematch"
             (change)="classifierRematch = $event.checked"
-            >{{ t("torrents.reprocess.force_rematch") }}</mat-checkbox
-          ><br />
+            >{{ t("torrents.reprocess.force_rematch") }}</mat-checkbox><br />
           <mat-checkbox
             [checked]="orphans"
             (change)="
