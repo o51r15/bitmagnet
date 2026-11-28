@@ -89,6 +89,27 @@
         }
       </a>
 
+      <a class="bm-card bm-card-link bm-stat" routerLink="/settings/network">
+        <span class="bm-stat-label"
+          ><span class="bm-ico bm-ico-sm">hub</span
+          >{{ t("overview.cards.dht") }}</span
+        >
+        @if (dhtCard(); as d) {
+          @if (d.active > 0) {
+            <span class="bm-stat-value">{{ d.online }} / {{ d.active }}</span>
+          } @else {
+            <span class="bm-stat-value" [class.bm-dim]="d.hint === 'none'">{{
+              d.hint === "none" ? "–" : t("overview.dht_here")
+            }}</span>
+          }
+          <span class="bm-stat-hint">{{
+            t("overview.dht_hint." + d.hint)
+          }}</span>
+        } @else {
+          <span class="bm-skeleton value-skel"></span>
+        }
+      </a>
+
       <a class="bm-card bm-card-link bm-stat" routerLink="/sources/prowlarr">
         <span class="bm-stat-label"
           ><span class="bm-ico bm-ico-sm">travel_explore</span

@@ -25,7 +25,7 @@ const pollIntervalMs = 30_000;
 
 /**
  * When each torrent source last added a torrent, read from the database so it
- * is correct no matter which container (main, DHT sidecar, import) wrote it.
+ * is correct no matter which container (main, import) wrote it.
  */
 @Component({
   selector: "app-ingest-status",

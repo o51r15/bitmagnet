@@ -53,8 +53,10 @@ func (Node) TableName() string { return "dht_nodes" }
 type Store struct {
 	DB lazy.Lazy[*gorm.DB]
 
-	mu    sync.Mutex
-	cache map[string]cachedNode
+	mu        sync.Mutex
+	cache     map[string]cachedNode
+	summary   Summary
+	summaryAt time.Time
 }
 
 type cachedNode struct {
@@ -96,6 +98,7 @@ func (s *Store) db(ctx context.Context) (*gorm.DB, error) {
 func (s *Store) dropCache() {
 	s.mu.Lock()
 	s.cache = nil
+	s.summaryAt = time.Time{}
 	s.mu.Unlock()
 }
 

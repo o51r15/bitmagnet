@@ -22,6 +22,7 @@ import { DocumentTitleComponent } from "../layout/document-title.component";
 import { TimeAgoPipe } from "../pipes/time-ago.pipe";
 import { FilesizePipe } from "../pipes/filesize.pipe";
 import { IndexerView, ProwlarrService } from "../prowlarr/prowlarr.service";
+import { DhtNode } from "../settings/dht-nodes-panel.component";
 import { SettingsService } from "../settings/settings.service";
 import { SystemInfo, SystemService } from "../system/system.service";
 import { SetupService, setupSteps } from "../setup/setup.service";
@@ -53,6 +54,51 @@ export interface Attention {
 }
 
 const pollMs = 30_000;
+
+export interface DhtStatus {
+  nodes: DhtNode[];
+  localCrawler: boolean;
+}
+
+/** What the DHT card shows: nodes online out of those not paused. */
+export function dhtCard(s: DhtStatus): {
+  online: number;
+  active: number;
+  hint: "local_and_nodes" | "nodes_only" | "local_only" | "none";
+} {
+  const active = s.nodes.filter((n) => !n.paused);
+  const online = active.filter((n) => n.online).length;
+  let hint: "local_and_nodes" | "nodes_only" | "local_only" | "none";
+  if (s.localCrawler) hint = active.length ? "local_and_nodes" : "local_only";
+  else hint = active.length ? "nodes_only" : "none";
+  return { online, active: active.length, hint };
+}
+
+/** Nodes that need a look: offline, or holding back with a full buffer. */
+export function dhtAttention(nodes: DhtNode[]): Attention[] {
+  const out: Attention[] = [];
+  for (const n of nodes) {
+    if (n.paused) continue;
+    if (!n.online) {
+      out.push({
+        icon: "cloud_off",
+        key: "dht_node_offline",
+        params: { name: n.name },
+        link: "/settings/network",
+        severity: "warning",
+      });
+    } else if (n.stats?.metaInfoPaused) {
+      out.push({
+        icon: "hourglass_top",
+        key: "dht_node_buffer_full",
+        params: { name: n.name },
+        link: "/settings/network",
+        severity: "warning",
+      });
+    }
+  }
+  return out;
+}
 
 /** Status at a glance, what needs attention, then the torrent charts. */
 @Component({
@@ -98,6 +144,11 @@ export class OverviewComponent implements OnInit {
   sources = signal<SourceStatus[] | null>(null);
   system = signal<SystemInfo | null>(null);
   indexers = signal<IndexerView[] | null>(null);
+  dht = signal<DhtStatus | null>(null);
+  dhtCard = computed(() => {
+    const d = this.dht();
+    return d ? dhtCard(d) : null;
+  });
 
   added24h = computed(() =>
     (this.sources() ?? []).reduce((n, s) => n + s.added24h, 0),
@@ -143,6 +194,7 @@ export class OverviewComponent implements OnInit {
         });
       }
     }
+    out.push(...dhtAttention(this.dht()?.nodes ?? []));
     const pct = this.dbPercent();
     if (pct !== null && pct >= 90) {
       out.push({
@@ -185,6 +237,9 @@ export class OverviewComponent implements OnInit {
             system: this.systemService.info().pipe(catchError(() => of(null))),
             indexers: this.prowlarr.indexers().pipe(catchError(() => of(null))),
             tree: this.settings.load().pipe(catchError(() => of(null))),
+            dht: this.http
+              .get<DhtStatus>("/api/dht-nodes")
+              .pipe(catchError(() => of(null))),
           }),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -193,6 +248,7 @@ export class OverviewComponent implements OnInit {
         if (r.ingest) this.sources.set(r.ingest.sources);
         if (r.system) this.system.set(r.system);
         if (r.indexers) this.indexers.set(r.indexers);
+        if (r.dht) this.dht.set(r.dht);
       });
   }
 }

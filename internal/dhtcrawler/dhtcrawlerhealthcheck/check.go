@@ -4,70 +4,86 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/concurrency"
-	"github.com/bitmagnet-io/bitmagnet/internal/dhtcrawler"
+	"github.com/bitmagnet-io/bitmagnet/internal/dhtnodes"
 	"github.com/bitmagnet-io/bitmagnet/internal/health"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/server"
 )
 
+// NodeSummary reports remote DHT nodes; nil when there are none to ask about.
+type NodeSummary func(ctx context.Context) (dhtnodes.Summary, error)
+
+// NewCheck is the "dht" health check. It is active when this install crawls
+// the DHT or has DHT nodes that are not paused. The local crawler must have
+// heard from the DHT within the last minute; with nodes, at least one must be
+// online.
 func NewCheck(
-	config dhtcrawler.Config,
 	dhtCrawlerActive *concurrency.AtomicValue[bool],
 	lastResponses *concurrency.AtomicValue[server.LastResponses],
+	nodes NodeSummary,
 ) health.Check {
-	sidecarClient := &http.Client{Timeout: 3 * time.Second}
+	activeNodes := func(ctx context.Context) (dhtnodes.Summary, bool) {
+		if nodes == nil {
+			return dhtnodes.Summary{}, false
+		}
+
+		s, err := nodes(ctx)
+		if err != nil {
+			return dhtnodes.Summary{}, false
+		}
+
+		return s, s.Active > 0
+	}
 
 	return health.Check{
 		Name: "dht",
 		IsActive: func() bool {
-			// Active if the local crawler is running OR a sidecar is configured
-			return dhtCrawlerActive.Get() || config.SidecarEnabled
+			if dhtCrawlerActive.Get() {
+				return true
+			}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+
+			_, ok := activeNodes(ctx)
+
+			return ok
 		},
 		Timeout: 5 * time.Second,
 		Check: func(ctx context.Context) error {
-			// If the local DHT crawler is running, use the original local check
 			if dhtCrawlerActive.Get() {
-				lr := lastResponses.Get()
-				if lr.StartTime.IsZero() {
-					return nil
+				if err := localCheck(lastResponses.Get(), time.Now()); err != nil {
+					return err
 				}
-				now := time.Now()
-				if lr.LastSuccess.IsZero() {
-					if now.Sub(lr.StartTime) < 30*time.Second {
-						return nil
-					}
-					return errors.New("no response within 30 seconds")
-				}
-				if now.Sub(lr.LastSuccess) > time.Minute {
-					return errors.New("no successful responses within last minute")
-				}
-				return nil
 			}
 
-			// Sidecar mode: probe the sidecar HTTP server
-			if config.SidecarEnabled {
-				if config.SidecarURL == "" {
-					return errors.New("dht sidecar enabled but no URL configured")
-				}
-				req, err := http.NewRequestWithContext(ctx, http.MethodGet, config.SidecarURL, nil)
-				if err != nil {
-					return fmt.Errorf("dht sidecar: invalid URL: %w", err)
-				}
-				resp, err := sidecarClient.Do(req)
-				if err != nil {
-					return fmt.Errorf("dht sidecar unreachable: %w", err)
-				}
-				resp.Body.Close()
-				if resp.StatusCode >= 500 {
-					return fmt.Errorf("dht sidecar unhealthy: HTTP %d", resp.StatusCode)
-				}
-				return nil
+			if s, ok := activeNodes(ctx); ok && s.Online == 0 {
+				return fmt.Errorf("none of the %d DHT nodes is online", s.Active)
 			}
 
-			return errors.New("dht crawler not active")
+			return nil
 		},
 	}
+}
+
+func localCheck(lr server.LastResponses, now time.Time) error {
+	if lr.StartTime.IsZero() {
+		return nil
+	}
+
+	if lr.LastSuccess.IsZero() {
+		if now.Sub(lr.StartTime) < 30*time.Second {
+			return nil
+		}
+
+		return errors.New("no response within 30 seconds")
+	}
+
+	if now.Sub(lr.LastSuccess) > time.Minute {
+		return errors.New("no successful responses within last minute")
+	}
+
+	return nil
 }

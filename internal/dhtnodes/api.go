@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/bitmagnet-io/bitmagnet/internal/concurrency"
 	"github.com/bitmagnet-io/bitmagnet/internal/dhtcrawler"
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
@@ -36,6 +38,8 @@ type Params struct {
 	Direct  *dhtcrawler.DirectStore
 	Crawler dhtcrawler.Config
 	Logger  *zap.SugaredLogger
+	// LocalActive is the main's own crawler.
+	LocalActive *concurrency.AtomicValue[bool] `name:"dht_crawler_active" optional:"true"`
 }
 
 type Result struct {
@@ -44,7 +48,23 @@ type Result struct {
 }
 
 func NewAPI(p Params) Result {
-	return Result{HTTPOption: newAPI(p.Store, p.Direct, p.Crawler, p.Logger)}
+	warnOldSidecar(p.Logger)
+
+	a := newAPI(p.Store, p.Direct, p.Crawler, p.Logger)
+	a.localActive = p.LocalActive
+
+	return Result{HTTPOption: a}
+}
+
+// warnOldSidecar points people with the old shared-Postgres sidecar settings
+// at DHT nodes. The settings no longer do anything.
+func warnOldSidecar(logger *zap.SugaredLogger) {
+	for _, k := range []string{"DHT_CRAWLER_SIDECAR_ENABLED", "DHT_CRAWLER_SIDECAR_URL", "DHT_SIDECAR_ENABLED", "DHT_SIDECAR_URL"} {
+		if os.Getenv(k) != "" {
+			logger.Warnw("the DHT sidecar settings are no longer used: a crawler on another machine or behind a VPN is now a DHT node "+
+				"(Settings › Network › DHT nodes). An old sidecar still works but no longer shows on the dashboard; remove "+k, "setting", k)
+		}
+	}
 }
 
 func newAPI(s *Store, direct dhtcrawler.Store, cfg dhtcrawler.Config, logger *zap.SugaredLogger) *api {
@@ -64,6 +84,8 @@ type api struct {
 	direct dhtcrawler.Store
 	cfg    dhtcrawler.Config
 	logger *zap.SugaredLogger
+
+	localActive *concurrency.AtomicValue[bool]
 
 	mu       sync.Mutex
 	limiters map[int]*rate.Limiter
@@ -366,7 +388,7 @@ type NodeView struct {
 func (a *api) view(n Node) NodeView {
 	return NodeView{
 		Node:           n,
-		Online:         n.LastSeenAt != nil && time.Since(*n.LastSeenAt) < 3*HeartbeatInterval,
+		Online:         isOnline(n, time.Now()),
 		ScalingInUse:   a.settingsFor(n).ScalingFactor,
 		FollowsDefault: n.ScalingFactor == nil,
 	}
@@ -387,6 +409,7 @@ func (a *api) list(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"nodes":                out,
 		"defaultScalingFactor": a.cfg.ScalingFactor,
+		"localCrawler":         a.localActive != nil && a.localActive.Get(),
 		"apiPrefix":            APIPrefix,
 	})
 }

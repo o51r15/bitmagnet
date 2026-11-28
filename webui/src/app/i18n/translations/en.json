@@ -472,7 +472,8 @@
       "health": "Health",
       "added_24h": "Added in 24 h",
       "database": "Database",
-      "prowlarr": "Prowlarr indexers"
+      "prowlarr": "Prowlarr indexers",
+      "dht": "DHT crawling"
     },
     "health": {
       "up": "Healthy",
@@ -499,7 +500,9 @@
       "storage_full": "The database is at its size limit ({{pct}}%). New DHT torrents are paused.",
       "storage_high": "The database is at {{pct}}% of its size limit.",
       "restart_pending": "Saved settings are waiting for a restart.",
-      "no_password": "No password is set. Anyone who can reach bitmagnet can change it."
+      "no_password": "No password is set. Anyone who can reach bitmagnet can change it.",
+      "dht_node_offline": "DHT node {{name}} has not checked in",
+      "dht_node_buffer_full": "DHT node {{name}} has a full buffer and has stopped fetching"
     },
     "setup": {
       "title": "Finish setting up",
@@ -518,6 +521,13 @@
       "col_24h": "24 h",
       "col_7d": "7 days",
       "nothing_7d": "nothing in 7 days"
+    },
+    "dht_here": "Here",
+    "dht_hint": {
+      "local_and_nodes": "nodes online, plus this install",
+      "nodes_only": "nodes online",
+      "local_only": "on this install, no nodes",
+      "none": "Nothing crawls the DHT"
     }
   },
   "sources": {
@@ -531,7 +541,7 @@
       "running": "Running now.",
       "stopped": "Not running in this container.",
       "arriving": "DHT torrents arriving",
-      "arriving_hint": "From any container, including a separate DHT sidecar.",
+      "arriving_hint": "From this install, its DHT nodes and imports.",
       "added_24h": "{{n}} in 24 h",
       "nothing_7d": "Nothing in the last 7 days",
       "never": "No DHT torrents yet",
