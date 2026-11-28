@@ -53,6 +53,10 @@
           </div>
         }
 
+        @if (current().key === "network") {
+          <app-dht-nodes-panel />
+        }
+
         @if (current().key === "metadata") {
           <app-agents-panel />
           <app-backlog-panel />

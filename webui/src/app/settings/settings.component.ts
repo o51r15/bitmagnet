@@ -17,6 +17,7 @@ import { DocumentTitleComponent } from "../layout/document-title.component";
 import { UI } from "../ui";
 import { AgentsPanelComponent } from "./agents-panel.component";
 import { BacklogPanelComponent } from "./backlog-panel.component";
+import { DhtNodesPanelComponent } from "./dht-nodes-panel.component";
 import { SecurityPanelComponent } from "./security-panel.component";
 import { SettingFieldComponent } from "./setting-field.component";
 import { FieldError, SettingField, SettingsService } from "./settings.service";
@@ -84,6 +85,7 @@ export function sectionOf(path: string): string {
     SettingFieldComponent,
     TrimRulesComponent,
     AgentsPanelComponent,
+    DhtNodesPanelComponent,
     BacklogPanelComponent,
     SecurityPanelComponent,
   ],

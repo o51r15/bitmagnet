@@ -1,0 +1,344 @@
+<ng-container *transloco="let t; prefix: 'settings.dht_nodes'">
+  <app-section-card [title]="t('title')" [subtitle]="t('subtitle')" icon="hub">
+    <div class="own">
+      <div class="own-text">
+        <strong>{{ t("own_title") }}</strong>
+        <span class="muted small">{{ t("own_hint") }}</span>
+        @if (workersLocked()) {
+          <span class="muted small">{{ t("own_locked") }}</span>
+        }
+        @if (ownChanged()) {
+          <span class="warn small">{{ t("own_restart") }}</span>
+        }
+      </div>
+      <button
+        type="button"
+        class="bm-switch"
+        role="switch"
+        [class.on]="ownOn()"
+        [attr.aria-checked]="ownOn()"
+        [attr.aria-label]="t('own_title')"
+        [disabled]="busy() || workersLocked() || workers() === null"
+        (click)="setOwn(!ownOn())"
+      ></button>
+    </div>
+
+    @if (failed() && nodes().length === 0) {
+      <p class="err">{{ t("unavailable") }}</p>
+    }
+
+    @if (nodes().length === 0 && !failed()) {
+      <p class="muted empty">{{ t("empty") }}</p>
+    }
+
+    <ul class="nodes">
+      @for (n of nodes(); track n.id) {
+        <li class="node" [class.off]="n.paused">
+          <div class="main">
+            <div class="head">
+              <span class="bm-dot bm-dot-{{ tone(n) }}"></span>
+              <strong>{{ n.name }}</strong>
+              @if (n.paused) {
+                <span class="bm-badge">{{ t("paused") }}</span>
+              } @else if (n.online) {
+                <span class="bm-badge bm-badge-ok">{{ t("online") }}</span>
+              } @else {
+                <span class="bm-badge bm-badge-danger">{{ t("offline") }}</span>
+              }
+              @if (n.version) {
+                <span class="bm-badge">{{ n.version }}</span>
+              }
+            </div>
+            <div class="state">
+              @if (n.lastSeenAt) {
+                {{ t("seen", { time: (n.lastSeenAt | date: "short") }) }}
+                @if (n.lastAddress) {
+                  · <code>{{ n.lastAddress }}</code>
+                }
+              } @else {
+                {{ t("never_seen") }}
+              }
+            </div>
+            <div class="state">
+              {{
+                t("totals", {
+                  torrents: (n.torrentsTotal | number),
+                  scrapes: (n.scrapesTotal | number),
+                })
+              }}
+              @if (n.online && n.stats.bufferCapacity) {
+                ·
+                {{
+                  t("buffer", {
+                    used: n.stats.buffered ?? 0 | number,
+                    cap: (n.stats.bufferCapacity | number),
+                  })
+                }}
+              }
+              @if (n.online && n.stats.ktableNodes) {
+                · {{ t("peers", { n: (n.stats.ktableNodes | number) }) }}
+              }
+            </div>
+            @if (n.online && n.stats.metaInfoPaused) {
+              <div class="warn small">{{ t("buffer_full") }}</div>
+            }
+            @if (n.online && n.stats.dropped) {
+              <div class="warn small">
+                {{ t("dropped", { n: (n.stats.dropped | number) }) }}
+              </div>
+            }
+            @if (n.stats.lastError) {
+              <div class="err small">{{ n.stats.lastError }}</div>
+            }
+          </div>
+
+          <div class="actions">
+            <label class="speed">
+              <span class="muted small">{{ t("speed") }}</span>
+              <select
+                class="bm-select"
+                [value]="speedValue(n)"
+                [disabled]="busy()"
+                (change)="setSpeed(n, $any($event.target).value)"
+              >
+                <option value="0" [selected]="n.followsDefault">
+                  {{ t("speed_default", { n: defaultSpeed() }) }}
+                </option>
+                @for (s of speedOptions(n); track s) {
+                  <option
+                    [value]="'' + s"
+                    [selected]="!n.followsDefault && n.scalingFactor === s"
+                  >
+                    {{ s }}
+                  </option>
+                }
+              </select>
+            </label>
+            <button
+              type="button"
+              class="bm-switch"
+              role="switch"
+              [class.on]="!n.paused"
+              [attr.aria-checked]="!n.paused"
+              [attr.aria-label]="t('running', { name: n.name })"
+              [disabled]="busy()"
+              (click)="togglePause(n)"
+            ></button>
+            <button
+              type="button"
+              class="bm-btn bm-btn-sm"
+              (click)="openRename(n)"
+            >
+              {{ t("rename") }}
+            </button>
+            <button
+              type="button"
+              class="bm-btn bm-btn-sm"
+              (click)="openToken(n)"
+            >
+              {{ t("new_token") }}
+            </button>
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-sm"
+              (click)="openRemove(n)"
+            >
+              {{ t("remove") }}
+            </button>
+          </div>
+
+          @if (isOpen("rename", n.id)) {
+            <div class="sub">
+              <div class="row">
+                <input
+                  class="bm-input grow"
+                  [(ngModel)]="renameTo"
+                  [attr.aria-label]="t('name')"
+                  (keyup.enter)="rename(n)"
+                />
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="close()"
+                >
+                  {{ t("cancel") }}
+                </button>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-primary bm-btn-sm"
+                  [disabled]="busy() || !renameTo.trim()"
+                  (click)="rename(n)"
+                >
+                  {{ t("save") }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (isOpen("token", n.id)) {
+            <div class="sub">
+              @if (issued()?.nodeId === n.id) {
+                <ng-container
+                  *ngTemplateOutlet="tokenOut; context: { $implicit: t }"
+                />
+              } @else {
+                <p>{{ t("token_confirm", { name: n.name }) }}</p>
+                <div class="row end">
+                  <button
+                    type="button"
+                    class="bm-btn bm-btn-ghost bm-btn-sm"
+                    (click)="close()"
+                  >
+                    {{ t("cancel") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="bm-btn bm-btn-primary bm-btn-sm"
+                    [disabled]="busy()"
+                    (click)="newToken(n)"
+                  >
+                    {{ t("new_token") }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          @if (isOpen("remove", n.id)) {
+            <div class="sub danger">
+              <p>{{ t("remove_confirm", { name: n.name }) }}</p>
+              <div class="row end">
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="close()"
+                >
+                  {{ t("cancel") }}
+                </button>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-danger bm-btn-sm"
+                  [disabled]="busy()"
+                  (click)="remove(n)"
+                >
+                  {{ t("remove") }}
+                </button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (error(); as e) {
+      <p class="err">{{ e }}</p>
+    }
+
+    @if (isOpen("add")) {
+      <div class="form">
+        <h4>{{ t("add_title") }}</h4>
+        @if (!issued()) {
+          <p class="muted small">{{ t("add_intro") }}</p>
+          <label class="bm-field">
+            <span class="bm-label">{{ t("name") }}</span>
+            <input
+              class="bm-input"
+              [(ngModel)]="newName"
+              [placeholder]="t('name_placeholder')"
+              (keyup.enter)="add()"
+            />
+          </label>
+          <div class="row end">
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-sm"
+              (click)="close()"
+            >
+              {{ t("cancel") }}
+            </button>
+            <button
+              type="button"
+              class="bm-btn bm-btn-primary bm-btn-sm"
+              [disabled]="busy() || !newName.trim()"
+              (click)="add()"
+            >
+              {{ t("add") }}
+            </button>
+          </div>
+        } @else {
+          <ng-container
+            *ngTemplateOutlet="tokenOut; context: { $implicit: t }"
+          />
+        }
+      </div>
+    } @else {
+      <button type="button" class="bm-btn bm-btn-sm add" (click)="openAdd()">
+        <span class="bm-ico bm-ico-sm">add</span>
+        {{ t("add_button") }}
+      </button>
+    }
+
+    <ng-template #tokenOut let-t>
+      @if (issued(); as i) {
+        <p class="ok small">{{ t("token_once", { name: i.name }) }}</p>
+        <code class="token">{{ i.token }}</code>
+        <div class="two">
+          <label class="bm-field">
+            <span class="bm-label">{{ t("main_url") }}</span>
+            <input
+              class="bm-input"
+              [ngModel]="mainUrl()"
+              (ngModelChange)="mainUrl.set($event)"
+            />
+            <span class="bm-hint">{{ t("main_url_hint") }}</span>
+          </label>
+          <div class="bm-field">
+            <span class="bm-label">{{ t("variant") }}</span>
+            <div class="checks">
+              <label>
+                <input
+                  type="radio"
+                  name="node-variant"
+                  [checked]="variant() === 'plain'"
+                  (change)="variant.set('plain')"
+                />
+                {{ t("variant_plain") }}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="node-variant"
+                  [checked]="variant() === 'gluetun'"
+                  (change)="variant.set('gluetun')"
+                />
+                {{ t("variant_gluetun") }}
+              </label>
+            </div>
+            <span class="bm-hint">{{ t("variant_hint_" + variant()) }}</span>
+          </div>
+        </div>
+        <pre class="compose">{{ compose() }}</pre>
+        <div class="row end">
+          @if (copied()) {
+            <span class="ok small">{{ t("copied") }}</span>
+          }
+          <button
+            type="button"
+            class="bm-btn bm-btn-sm"
+            (click)="copyCompose()"
+          >
+            <span class="bm-ico bm-ico-sm">content_copy</span>
+            {{ t("copy") }}
+          </button>
+          <button
+            type="button"
+            class="bm-btn bm-btn-primary bm-btn-sm"
+            (click)="done()"
+          >
+            {{ t("done") }}
+          </button>
+        </div>
+      }
+    </ng-template>
+  </app-section-card>
+</ng-container>
