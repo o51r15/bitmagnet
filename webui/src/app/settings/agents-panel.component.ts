@@ -22,7 +22,7 @@ export interface AgentUsage {
 
 export interface Agent {
   id: number;
-  kind: "tmdb" | "plex";
+  kind: "tmdb" | "plex" | "abs";
   name: string;
   url: string;
   source: string;
@@ -70,6 +70,7 @@ interface TestResult {
 
 interface AgentForm {
   id: number | null;
+  kind: "plex" | "abs";
   name: string;
   url: string;
   token: string;
@@ -88,7 +89,7 @@ type Panel =
   | { kind: "purge"; id: number }
   | { kind: "form" };
 
-const contentTypes = ["movie", "tv_show", "xxx"];
+const contentTypes = ["movie", "tv_show", "xxx", "ebook", "audiobook", "comic"];
 
 function errorText(e: unknown): string {
   if (e instanceof HttpErrorResponse) {
@@ -252,11 +253,9 @@ export class AgentsPanelComponent implements OnInit {
 
   openTest(a: Agent): void {
     this.testResult.set(null);
-    this.testType = a.contentTypes.includes("tv_show")
-      ? a.contentTypes.includes("movie")
-        ? this.testType
-        : "tv_show"
-      : "movie";
+    this.testType = a.contentTypes.includes(this.testType)
+      ? this.testType
+      : a.contentTypes[0];
     this.panel.set({ kind: "test", id: a.id });
   }
 
@@ -316,11 +315,19 @@ export class AgentsPanelComponent implements OnInit {
   private emptyForm(): AgentForm {
     return {
       id: null,
+      kind: "plex",
       name: "",
       url: "",
       token: "",
       source: "",
-      types: { movie: true, tv_show: true, xxx: false },
+      types: {
+        movie: true,
+        tv_show: true,
+        xxx: false,
+        ebook: false,
+        audiobook: false,
+        comic: false,
+      },
       enabled: true,
       ratePerSecond: 5,
       dailyCap: 0,
@@ -339,6 +346,7 @@ export class AgentsPanelComponent implements OnInit {
   openEdit(a: Agent): void {
     this.form = {
       id: a.id,
+      kind: a.kind === "abs" ? "abs" : "plex",
       name: a.name,
       url: a.url,
       token: "",
@@ -357,10 +365,24 @@ export class AgentsPanelComponent implements OnInit {
     this.panel.set({ kind: "form" });
   }
 
+  setKind(kind: "plex" | "abs"): void {
+    this.form.kind = kind;
+    this.form.found = null;
+    this.form.types = Object.fromEntries(
+      contentTypes.map((t) => [
+        t,
+        kind === "abs"
+          ? t === "ebook" || t === "audiobook"
+          : t === "movie" || t === "tv_show",
+      ]),
+    );
+  }
+
   async probe(): Promise<void> {
     await this.run(async () => {
       const m = await firstValueFrom(
         this.http.post<Manifest>("/api/metadata/agents/probe", {
+          kind: this.form.kind,
           url: this.form.url,
           token: this.form.token,
         }),
@@ -379,6 +401,7 @@ export class AgentsPanelComponent implements OnInit {
   async save(): Promise<void> {
     const f = this.form;
     const body = {
+      kind: f.kind,
       name: f.name,
       url: f.url,
       source: f.source,

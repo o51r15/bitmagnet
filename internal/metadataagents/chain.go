@@ -21,6 +21,7 @@ type QueryKind int
 const (
 	KindMovie QueryKind = iota
 	KindShow
+	KindBook
 )
 
 // Query is one lookup.
@@ -29,6 +30,8 @@ type Query struct {
 	Kind        QueryKind
 	Title       string
 	Year        model.Year
+	// Name is the torrent's name; book agents read title and author from it.
+	Name string
 }
 
 // NewQuery builds a lookup for a classified torrent. Anything that is not a
@@ -42,6 +45,8 @@ func NewQuery(ct model.NullContentType, title string, year model.Year) Query {
 			q.ContentType, q.Kind = model.ContentTypeTvShow, KindShow
 		case model.ContentTypeXxx:
 			q.ContentType = model.ContentTypeXxx
+		case model.ContentTypeEbook, model.ContentTypeAudiobook, model.ContentTypeComic:
+			q.ContentType, q.Kind = ct.ContentType, KindBook
 		}
 	}
 
@@ -156,6 +161,8 @@ func (c *Chain) Reload(ctx context.Context) error {
 			a.searcher = tmdbSearcher{client: c.tmdb}
 		case KindPlex:
 			a.searcher = newPlexSearcher(r)
+		case KindABS:
+			a.searcher = newABSSearcher(r)
 		default:
 			continue
 		}

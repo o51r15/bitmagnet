@@ -177,8 +177,8 @@ workflows:
             - parse_video_content
     # if content isn't already attached, and a base title has been parsed, then search for the content, either from the local `content` table or an API integration:
     - if_else:
-        # (adult releases have no parsed title; agents for them read the release name)
-        condition: "!result.hasAttachedContent && (result.hasBaseTitle || result.contentType == contentType.xxx)"
+        # (adult releases and books have no parsed title; agents for them read the release name)
+        condition: "!result.hasAttachedContent && (result.hasBaseTitle || result.contentType in [contentType.xxx, contentType.ebook, contentType.audiobook, contentType.comic])"
         if_action:
           find_match:
             - if_else:

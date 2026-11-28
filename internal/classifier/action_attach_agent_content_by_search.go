@@ -35,21 +35,29 @@ func (attachAgentContentBySearchAction) compileAction(ctx compilerContext) (acti
 
 			title, year := cl.BaseTitle.String, cl.Date.Year
 			if !cl.BaseTitle.Valid {
-				// Adult releases are not parsed into a title; agents made for
-				// them (such as a ThePornDB provider) read the release name.
-				if !cl.ContentType.Valid || cl.ContentType.ContentType != model.ContentTypeXxx {
+				// Adult releases and books are not parsed into a title; agents
+				// made for them read the release name.
+				if !cl.ContentType.Valid {
 					return cl, classification.ErrUnmatched
 				}
 
-				t, y, _, _, err := parsers.ParseTitleYearEpisodes(cl.ContentType, ctx.torrent.Name)
-				if err != nil || t == "" {
+				switch cl.ContentType.ContentType {
+				case model.ContentTypeXxx:
+					t, y, _, _, err := parsers.ParseTitleYearEpisodes(cl.ContentType, ctx.torrent.Name)
+					if err != nil || t == "" {
+						return cl, classification.ErrUnmatched
+					}
+
+					title, year = t, y
+				case model.ContentTypeEbook, model.ContentTypeAudiobook, model.ContentTypeComic:
+					title = ctx.torrent.Name
+				default:
 					return cl, classification.ErrUnmatched
 				}
-
-				title, year = t, y
 			}
 
 			q := metadataagents.NewQuery(cl.ContentType, title, year)
+			q.Name = ctx.torrent.Name
 			if q.Kind == metadataagents.KindMovie && len(cl.Episodes) > 0 {
 				return cl, classification.ErrUnmatched
 			}

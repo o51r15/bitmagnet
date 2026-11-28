@@ -768,12 +768,16 @@
       "enabled": "Use {{name}}",
       "kind": {
         "tmdb": "Built in",
-        "plex": "Plex format"
+        "plex": "Plex format",
+        "abs": "Audiobookshelf format"
       },
       "type": {
         "movie": "Movies",
         "tv_show": "TV shows",
-        "xxx": "Adult"
+        "xxx": "Adult",
+        "ebook": "Ebooks",
+        "audiobook": "Audiobooks",
+        "comic": "Comics"
       },
       "state": {
         "on": "On",
@@ -785,7 +789,7 @@
       "test": "Test",
       "edit": "Edit",
       "purge": "Remove its data",
-      "test_title": "Title, e.g. Breaking Bad",
+      "test_title": "Title, or Author - Title for books",
       "test_type": "Type",
       "test_year": "Year",
       "look_up": "Look up",
@@ -804,13 +808,11 @@
       "add_button": "Add a metadata server",
       "add_title": "Add a metadata server",
       "edit_title": "Edit metadata server",
-      "add_intro": "Any server that speaks the Plex metadata provider format, such as TheTVDB-Provider. It is added at the bottom of the list.",
+      "add_intro": "Any server that speaks the Plex metadata provider format or the Audiobookshelf custom metadata provider format. It is added at the bottom of the list.",
       "url": "Address",
       "read_server": "Read server",
       "found": "Found {{title}}.",
-      "token": "Token (optional)",
       "token_keep": "Leave empty to keep the saved token",
-      "token_hint": "Sent as X-Plex-Token, only if your server needs one.",
       "name": "Name",
       "source": "Source key",
       "source_hint": "Stored with every match from this server; cannot be changed later.",
@@ -823,7 +825,14 @@
       "add": "Add",
       "save": "Save",
       "trust": "Trust this server's own matching",
-      "trust_hint": "For servers that match release names themselves, such as a ThePornDB provider: bitmagnet takes the server's confident match (score 90 or more) when at least two words of its title appear in the torrent name, instead of comparing titles."
+      "trust_hint": "For servers that match release names themselves, such as a ThePornDB provider: bitmagnet takes the server's confident match (score 90 or more) when at least two words of its title appear in the torrent name, instead of comparing titles.",
+      "format": "Server format",
+      "format_hint_plex": "Plex metadata providers, such as TheTVDB-Provider or a ThePornDB provider: movies, TV, adult.",
+      "format_hint_abs": "Audiobookshelf custom metadata providers, such as Goodreads or Audible providers: ebooks and audiobooks. Title and author are read from the torrent name.",
+      "token_plex": "Token (optional)",
+      "token_abs": "Authorization header (optional)",
+      "token_hint_plex": "Sent as X-Plex-Token, only if your server needs one.",
+      "token_hint_abs": "Sent as the Authorization header, only if your server needs one."
     }
   },
   "system": {

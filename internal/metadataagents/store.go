@@ -15,6 +15,7 @@ import (
 const (
 	KindTMDB = "tmdb" // built in; one row, cannot be removed
 	KindPlex = "plex" // any server speaking the Plex metadata provider format
+	KindABS  = "abs"  // an Audiobookshelf custom metadata provider (books)
 )
 
 // Row is one agent as stored.

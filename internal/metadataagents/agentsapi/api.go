@@ -70,9 +70,21 @@ type api struct {
 
 func (*api) Key() string { return "metadata_agents_api" }
 
-var validTypes = map[string]bool{"movie": true, "tv_show": true, "xxx": true}
+var validTypes = map[string]bool{"movie": true, "tv_show": true, "xxx": true, "ebook": true, "audiobook": true, "comic": true}
+
+func agentKind(k string) (string, error) {
+	switch k {
+	case "", metadataagents.KindPlex:
+		return metadataagents.KindPlex, nil
+	case metadataagents.KindABS:
+		return metadataagents.KindABS, nil
+	default:
+		return "", errors.New("unknown server format " + k)
+	}
+}
 
 type agentRequest struct {
+	Kind          string   `json:"kind"` // plex (default) or abs
 	Name          string   `json:"name"`
 	URL           string   `json:"url"`
 	Token         *string  `json:"token"` // nil keeps the saved token
@@ -169,6 +181,7 @@ func (a *api) Apply(e *gin.Engine) error {
 	// Read a provider's manifest so the add form can fill itself in.
 	g.POST("/probe", func(c *gin.Context) {
 		var req struct {
+			Kind  string `json:"kind"`
 			URL   string `json:"url"`
 			Token string `json:"token"`
 		}
@@ -186,7 +199,19 @@ func (a *api) Apply(e *gin.Engine) error {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 		defer cancel()
 
-		m, err := metadataagents.ReadManifest(ctx, u, req.Token)
+		kind, err := agentKind(req.Kind)
+		if err != nil {
+			fail(c, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		var m metadataagents.Manifest
+		if kind == metadataagents.KindABS {
+			m, err = metadataagents.ProbeABS(ctx, u, req.Token)
+		} else {
+			m, err = metadataagents.ReadManifest(ctx, u, req.Token)
+		}
+
 		if err != nil {
 			fail(c, http.StatusBadGateway, err.Error())
 			return
@@ -225,8 +250,14 @@ func (a *api) Apply(e *gin.Engine) error {
 			name = source
 		}
 
+		kind, err := agentKind(req.Kind)
+		if err != nil {
+			fail(c, http.StatusBadRequest, err.Error())
+			return
+		}
+
 		row := metadataagents.Row{
-			Kind:          metadataagents.KindPlex,
+			Kind:          kind,
 			Name:          name,
 			URL:           u,
 			Source:        source,
@@ -277,7 +308,7 @@ func (a *api) Apply(e *gin.Engine) error {
 		row.ContentTypes = types
 		row.Enabled = req.Enabled
 
-		if row.Kind == metadataagents.KindPlex {
+		if row.Kind != metadataagents.KindTMDB {
 			u, err := cleanURL(req.URL)
 			if err != nil {
 				fail(c, http.StatusBadRequest, err.Error())
@@ -387,7 +418,10 @@ func (a *api) test(c *gin.Context) {
 	defer cancel()
 
 	start := time.Now()
-	content, err := a.chain.Test(ctx, id, metadataagents.NewQuery(ct, strings.TrimSpace(req.Title), model.Year(req.Year)))
+	q := metadataagents.NewQuery(ct, strings.TrimSpace(req.Title), model.Year(req.Year))
+	q.Name = q.Title // book agents read "Author - Title" from it
+
+	content, err := a.chain.Test(ctx, id, q)
 	res := testResult{TookMs: time.Since(start).Milliseconds()}
 
 	switch {

@@ -61,7 +61,7 @@
                   matched: (a.today.matches | number),
                 })
               }}
-              @if (a.kind === "plex" && a.dailyCap > 0) {
+              @if (a.kind !== "tmdb" && a.dailyCap > 0) {
                 ·
                 {{
                   t("requests_cap", {
@@ -97,7 +97,7 @@
             >
               {{ t("test") }}
             </button>
-            @if (a.kind === "plex") {
+            @if (a.kind !== "tmdb") {
               <button
                 type="button"
                 class="bm-btn bm-btn-sm"
@@ -214,7 +214,7 @@
                     {{ t("cancel") }}
                   </button>
                 </div>
-                @if (a.kind === "plex") {
+                @if (a.kind !== "tmdb") {
                   <p class="muted small">
                     {{ t("remove_hint") }}
                     <button
@@ -262,13 +262,43 @@
       <div class="form">
         <h4>{{ form.id === null ? t("add_title") : t("edit_title") }}</h4>
         <p class="muted small">{{ t("add_intro") }}</p>
+        <div class="bm-field">
+          <span class="bm-label">{{ t("format") }}</span>
+          <div class="checks">
+            <label>
+              <input
+                type="radio"
+                name="agent-kind"
+                [checked]="form.kind === 'plex'"
+                [disabled]="form.id !== null"
+                (change)="setKind('plex')"
+              />
+              {{ t("kind.plex") }}
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="agent-kind"
+                [checked]="form.kind === 'abs'"
+                [disabled]="form.id !== null"
+                (change)="setKind('abs')"
+              />
+              {{ t("kind.abs") }}
+            </label>
+          </div>
+          <span class="bm-hint">{{ t("format_hint_" + form.kind) }}</span>
+        </div>
         <label class="bm-field">
           <span class="bm-label">{{ t("url") }}</span>
           <div class="row">
             <input
               class="bm-input grow"
               [(ngModel)]="form.url"
-              placeholder="http://192.168.1.10:8081/tvdb"
+              [placeholder]="
+                form.kind === 'abs'
+                  ? 'https://provider.example/goodreads'
+                  : 'http://192.168.1.10:8081/tvdb'
+              "
             />
             <button
               type="button"
@@ -286,7 +316,7 @@
           }
         </label>
         <label class="bm-field">
-          <span class="bm-label">{{ t("token") }}</span>
+          <span class="bm-label">{{ t("token_" + form.kind) }}</span>
           <input
             class="bm-input"
             type="password"
@@ -294,7 +324,7 @@
             [(ngModel)]="form.token"
             [placeholder]="form.id === null ? '' : t('token_keep')"
           />
-          <span class="bm-hint">{{ t("token_hint") }}</span>
+          <span class="bm-hint">{{ t("token_hint_" + form.kind) }}</span>
         </label>
         <div class="two">
           <label class="bm-field">

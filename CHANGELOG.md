@@ -54,6 +54,12 @@ you choose, and the import page was rebuilt.
   an import's torrents except those also found another way (DHT, Prowlarr, RSS or another import),
   after showing the counts and asking for the name.
 - `db_import.upload_dir`: where uploads wait (default: the system temp folder).
+- **Ebook and audiobook agents** (migration 00035). Servers in the Audiobookshelf custom metadata
+  provider format (Goodreads, Audible, Hardcover and similar providers) can be added as agents for
+  ebooks, audiobooks and comics, with an optional Authorization header. Title and author are read
+  from the torrent name ("Author - Title", "Title by Author", either way round). On a production
+  sample, the servers tested together identified a third of ebook and half of audiobook torrents,
+  which were all unmatched before.
 
 #### Changed
 
@@ -71,7 +77,7 @@ you choose, and the import page was rebuilt.
 
 #### Upgrading
 
-Migrations 00031–00034 create small new tables and touch no large ones, so they run in seconds. To
+Migrations 00031–00035 create small new tables and touch no large ones, so they run in seconds. To
 look up torrents from imports made before this version, use **Backfill imported torrents** under
 Settings › Metadata.
 
