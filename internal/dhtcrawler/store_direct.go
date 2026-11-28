@@ -57,6 +57,21 @@ func NewDirectStore(p DirectStoreParams) *DirectStore {
 	return s
 }
 
+// NewDirectStoreFrom builds a DirectStore outside fx (tests, tools). Call
+// Close when done with it.
+func NewDirectStoreFrom(
+	cfg Config,
+	d lazy.Lazy[*dao.Query],
+	bm lazy.Lazy[blocking.Manager],
+	guard *storageguard.Guard,
+	logger *zap.SugaredLogger,
+) *DirectStore {
+	return newDirectStore(cfg, d, bm, guard, logger)
+}
+
+// Close stops the queue depth monitor.
+func (s *DirectStore) Close() { s.cancel() }
+
 func newDirectStore(
 	cfg Config,
 	d lazy.Lazy[*dao.Query],

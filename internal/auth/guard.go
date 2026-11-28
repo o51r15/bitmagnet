@@ -28,7 +28,10 @@ func classify(path string) pathClass {
 	switch {
 	case path == "/" || path == "/status" || path == "/favicon.ico",
 		path == "/webui" || strings.HasPrefix(path, "/webui/"),
-		strings.HasPrefix(path, "/api/auth/"): // handlers check credentials themselves
+		strings.HasPrefix(path, "/api/auth/"), // handlers check credentials themselves
+		// DHT nodes carry their own token, checked by the node API. Sessions,
+		// the API key and the local network bypass never open these calls.
+		strings.HasPrefix(path, "/api/dht-node/"):
 		return classPublic
 	case path == "/torznab" || strings.HasPrefix(path, "/torznab/"):
 		return classTorznab

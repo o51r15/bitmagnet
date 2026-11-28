@@ -25,6 +25,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/ingeststatus/ingeststatusfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/livesettings"
 	"github.com/bitmagnet-io/bitmagnet/internal/logging/loggingfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/dhtnodes/dhtnodesfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents/metadataagentsfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metadatabacklog/metadatabacklogfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metrics/metricsfx"
@@ -68,6 +69,7 @@ func New() fx.Option {
 		loggingfx.New(),
 		metainfofx.New(),
 		metadataagentsfx.New(),
+		dhtnodesfx.New(),
 		metadatabacklogfx.New(),
 		metricsfx.New(),
 		processorfx.New(),
