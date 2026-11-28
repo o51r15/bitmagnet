@@ -2,44 +2,107 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  signal,
   OnDestroy,
+  signal,
 } from "@angular/core";
-import { HttpClient, HttpErrorResponse } from "@angular/common/http";
+import {
+  HttpClient,
+  HttpErrorResponse,
+  HttpEventType,
+} from "@angular/common/http";
+import { Subscription } from "rxjs";
 import { AppModule } from "../app.module";
 import { DocumentTitleComponent } from "../layout/document-title.component";
+import { FilesizePipe } from "../pipes/filesize.pipe";
 import { SectionCardComponent } from "../ui";
 import { apiErrorMessage } from "../util/api-error";
 
-interface AnalysisResult {
-  format: string;
-  totalRows: number;
-  categories: Record<string, number>;
-  errors: number;
+export interface TableStats {
+  name: string;
+  rows: number;
+  bad: number;
+  columns: string[] | null;
+  hashColumn: string;
 }
 
-interface ImportJob {
+export interface SampleRow {
+  infoHash: string;
+  name: string;
+  size: number;
+  category: string;
+}
+
+export interface Analysis {
+  format: string;
+  tables: TableStats[] | null;
+  table: string;
+  rows: number;
+  bad: number;
+  complete: boolean;
+  estimated: number;
+  categories: Record<string, number>;
+  samples: SampleRow[] | null;
+}
+
+export interface Upload {
+  id: string;
+  fileName: string;
+  size: number;
+  format: string;
+  compression?: string;
+  analysis?: Analysis;
+  error?: string;
+}
+
+export interface ImportJob {
   id: string;
   source: string;
   sourceName: string;
+  fileName: string;
+  format: string;
+  table: string;
   phase: string;
-  total: number;
+  bytesTotal: number;
+  bytesRead: number;
   imported: number;
+  merged: number;
+  failed: number;
   skipped: number;
-  /** Rows handed to the database that could not be saved. */
-  failed?: number;
-  /** Rows that repeated a torrent already saved in the same batch. */
-  merged?: number;
-  /** Why a completed import is partial (failed rows, early end of file). */
+  removed: number;
   warning?: string;
   error?: string;
   startedAt: string;
-  updatedAt: string;
+  finishedAt?: string;
+}
+
+export interface ImportSource {
+  source: string;
+  name: string;
+}
+
+export interface Removal {
+  source: string;
+  name: string;
+  links: number;
+  deleted: number;
+  total: number;
+  running: boolean;
+  error?: string;
 }
 
 interface StatusResponse {
   active: boolean;
-  job?: ImportJob;
+  job: ImportJob | null;
+  history: ImportJob[] | null;
+  sources: ImportSource[] | null;
+  removal: Removal | null;
+  uploads: Upload[] | null;
+}
+
+interface RemovalCounts {
+  links: number;
+  shared: number;
+  estimated: boolean;
 }
 
 interface CategoryOption {
@@ -48,9 +111,16 @@ interface CategoryOption {
   selected: boolean;
 }
 
+type Phase = "upload" | "uploading" | "configure" | "importing" | "done";
+
 @Component({
   selector: "app-import",
-  imports: [AppModule, DocumentTitleComponent, SectionCardComponent],
+  imports: [
+    AppModule,
+    DocumentTitleComponent,
+    SectionCardComponent,
+    FilesizePipe,
+  ],
   templateUrl: "./import.component.html",
   styleUrl: "./import.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,57 +128,72 @@ interface CategoryOption {
 export class ImportComponent implements OnDestroy {
   private http = inject(HttpClient);
 
-  // State
-  phase = signal<"upload" | "analyze" | "configure" | "importing" | "done">(
-    "upload",
-  );
-  analyzing = signal(false);
-  importing = signal(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  error = signal<any>(null);
+  phase = signal<Phase>("upload");
+  error = signal<string | null>(null);
+  busy = signal(false);
 
-  // Analysis results
-  analysis = signal<AnalysisResult | null>(null);
-  categories = signal<CategoryOption[]>([]);
-
-  // User inputs
-  sourceName = signal("");
   selectedFile = signal<File | null>(null);
+  uploadPercent = signal(0);
+  upload = signal<Upload | null>(null);
+  categories = signal<CategoryOption[]>([]);
+  sourceName = signal("");
 
-  // Import job tracking
-  currentJob = signal<ImportJob | null>(null);
+  job = signal<ImportJob | null>(null);
+  history = signal<ImportJob[]>([]);
+  sources = signal<ImportSource[]>([]);
+  removal = signal<Removal | null>(null);
+  /** Uploads checked but not imported yet (kept for a day). */
+  pending = signal<Upload[]>([]);
 
-  // Import results (for done phase)
-  importResult = signal<{
-    source: string;
-    imported: number;
-    skipped: number;
-    failed: number;
-    merged: number;
-    warning?: string;
-  } | null>(null);
+  // "Remove this import"
+  removing = signal<string | null>(null);
+  removalCounts = signal<RemovalCounts | null>(null);
+  removeConfirm = signal("");
 
-  // Polling
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private uploadSub: Subscription | null = null;
 
   constructor() {
-    // Check if there's already an import running on load.
-    this.checkExistingJob();
+    this.refresh();
+    this.pollTimer = setInterval(() => this.refresh(), 2000);
   }
 
   ngOnDestroy(): void {
-    this.stopPolling();
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.uploadSub?.unsubscribe();
   }
 
-  private checkExistingJob(): void {
+  /** Imports with no history entry: made before history was kept. */
+  olderSources(): ImportSource[] {
+    const known = new Set(this.history().map((j) => j.source));
+    return this.sources().filter((s) => !known.has(s.source));
+  }
+
+  private refresh(): void {
     this.http.get<StatusResponse>("/api/import/status").subscribe({
-      next: (resp) => {
-        if (resp.active && resp.job) {
-          this.currentJob.set(resp.job);
+      next: (r) => {
+        this.history.set(r.history ?? []);
+        this.sources.set(r.sources ?? []);
+        this.removal.set(r.removal);
+        this.pending.set(r.uploads ?? []);
+
+        const job = r.job;
+        if (!job) return;
+        this.job.set(job);
+
+        if (job.phase === "importing") {
           this.phase.set("importing");
-          this.importing.set(true);
-          this.startPolling();
+        } else if (this.phase() === "importing") {
+          if (job.phase === "failed") {
+            this.error.set(job.error ?? "Import failed");
+            this.phase.set("upload");
+          } else {
+            this.phase.set("done");
+          }
         }
+      },
+      error: () => {
+        // keep polling; the server may be restarting
       },
     });
   }
@@ -121,36 +206,95 @@ export class ImportComponent implements OnDestroy {
     }
   }
 
-  analyzeFile(): void {
+  uploadFile(): void {
     const file = this.selectedFile();
     if (!file) return;
 
-    this.analyzing.set(true);
     this.error.set(null);
-    this.phase.set("analyze");
+    this.uploadPercent.set(0);
+    this.phase.set("uploading");
 
-    const formData = new FormData();
-    formData.append("file", file);
+    const form = new FormData();
+    form.append("file", file);
 
-    this.http.post<AnalysisResult>("/api/import/analyze", formData).subscribe({
-      next: (result) => {
-        this.analysis.set(result);
-        const cats = Object.entries(result.categories).map(([key, count]) => ({
-          key,
-          count,
-          selected: true,
-        }));
-        cats.sort((a, b) => b.count - a.count);
-        this.categories.set(cats);
-        this.analyzing.set(false);
-        this.phase.set("configure");
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(apiErrorMessage(err, "Failed to analyze file"));
-        this.analyzing.set(false);
-        this.phase.set("upload");
-      },
+    this.uploadSub = this.http
+      .post<Upload>("/api/import/upload", form, {
+        reportProgress: true,
+        observe: "events",
+      })
+      .subscribe({
+        next: (ev) => {
+          if (ev.type === HttpEventType.UploadProgress && ev.total) {
+            this.uploadPercent.set(Math.round((100 * ev.loaded) / ev.total));
+          } else if (ev.type === HttpEventType.Response && ev.body) {
+            this.useUpload(ev.body);
+          }
+        },
+        error: (err: HttpErrorResponse) => {
+          this.error.set(apiErrorMessage(err, "The upload failed"));
+          this.phase.set("upload");
+        },
+      });
+  }
+
+  resume(u: Upload): void {
+    this.sourceName.set("");
+    this.useUpload(u);
+  }
+
+  discardPending(u: Upload): void {
+    this.http.delete(`/api/import/uploads/${u.id}`).subscribe(() => {
+      this.pending.update((list) => list.filter((p) => p.id !== u.id));
     });
+  }
+
+  cancelUpload(): void {
+    this.uploadSub?.unsubscribe();
+    this.phase.set("upload");
+  }
+
+  private useUpload(u: Upload): void {
+    this.upload.set(u);
+    if (u.error || !u.analysis) {
+      this.error.set(u.error ?? "The file could not be read");
+    } else {
+      this.error.set(null);
+    }
+
+    const cats = Object.entries(u.analysis?.categories ?? {}).map(
+      ([key, count]) => ({ key, count, selected: true }),
+    );
+    cats.sort((a, b) => b.count - a.count);
+    this.categories.set(cats);
+
+    if (!this.sourceName()) {
+      const base = u.fileName
+        .replace(/\.(gz|bz2)$/i, "")
+        .replace(/\.[a-z0-9]+$/i, "")
+        .replace(/[^a-zA-Z0-9_-]+/g, "_")
+        .slice(0, 64);
+      this.sourceName.set(base);
+    }
+
+    this.phase.set("configure");
+  }
+
+  pickTable(table: string): void {
+    const u = this.upload();
+    if (!u) return;
+    this.busy.set(true);
+    this.http
+      .post<Upload>(`/api/import/uploads/${u.id}/analyze`, { table })
+      .subscribe({
+        next: (r) => {
+          this.busy.set(false);
+          this.useUpload(r);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.busy.set(false);
+          this.error.set(apiErrorMessage(err, "The table could not be read"));
+        },
+      });
   }
 
   toggleCategory(key: string): void {
@@ -159,134 +303,144 @@ export class ImportComponent implements OnDestroy {
     );
   }
 
-  selectAll(): void {
-    this.categories.update((cats) =>
-      cats.map((c) => ({ ...c, selected: true })),
-    );
+  setAll(selected: boolean): void {
+    this.categories.update((cats) => cats.map((c) => ({ ...c, selected })));
   }
 
-  deselectAll(): void {
-    this.categories.update((cats) =>
-      cats.map((c) => ({ ...c, selected: false })),
-    );
+  sourceValid(): boolean {
+    return /^[a-zA-Z0-9_-]{1,64}$/.test(this.sourceName().trim());
   }
 
-  executeImport(): void {
-    const file = this.selectedFile();
-    const name = this.sourceName().trim();
-    if (!file || !name) return;
+  sourceExists(): boolean {
+    const key = "import-" + this.sourceName().trim();
+    return this.sources().some((s) => s.source === key);
+  }
 
-    const selectedCats = this.categories()
+  startImport(): void {
+    const u = this.upload();
+    if (!u || !this.sourceValid()) return;
+
+    const selected = this.categories()
       .filter((c) => c.selected)
       .map((c) => c.key);
+    const all = selected.length === this.categories().length;
 
-    const allSelected = selectedCats.length === this.categories().length;
-
-    this.importing.set(true);
+    this.busy.set(true);
     this.error.set(null);
-    this.phase.set("importing");
-
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append(
-      "config",
-      JSON.stringify({
-        sourceName: name,
-        categories: allSelected ? [] : selectedCats,
-      }),
-    );
-
     this.http
-      .post<{ status: string; job: ImportJob }>("/api/import/execute", formData)
+      .post<{ job: ImportJob }>("/api/import/execute", {
+        uploadId: u.id,
+        sourceName: this.sourceName().trim(),
+        categories: all ? [] : selected,
+        table: u.analysis?.table ?? "",
+      })
       .subscribe({
-        next: (result) => {
-          this.currentJob.set(result.job);
-          this.startPolling();
+        next: (r) => {
+          this.busy.set(false);
+          this.job.set(r.job);
+          this.phase.set("importing");
         },
         error: (err: HttpErrorResponse) => {
-          const errorMsg = apiErrorMessage(err, "Failed to start import");
-          this.error.set(errorMsg);
-          this.importing.set(false);
-          this.phase.set("configure");
+          this.busy.set(false);
+          this.error.set(apiErrorMessage(err, "The import could not start"));
         },
       });
   }
 
-  private startPolling(): void {
-    this.stopPolling();
-    this.pollTimer = setInterval(() => this.pollStatus(), 2000);
+  cancelImport(): void {
+    this.http.post("/api/import/cancel", {}).subscribe();
   }
 
-  private stopPolling(): void {
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
-    }
-  }
-
-  private pollStatus(): void {
-    this.http.get<StatusResponse>("/api/import/status").subscribe({
-      next: (resp) => {
-        if (!resp.job) {
-          this.stopPolling();
-          return;
-        }
-
-        this.currentJob.set(resp.job);
-
-        if (resp.job.phase === "complete") {
-          this.stopPolling();
-          this.importing.set(false);
-          this.importResult.set({
-            source: resp.job.source,
-            imported: resp.job.imported,
-            skipped: resp.job.skipped,
-            failed: resp.job.failed ?? 0,
-            merged: resp.job.merged ?? 0,
-            warning: resp.job.warning,
-          });
-          this.phase.set("done");
-        } else if (resp.job.phase === "failed") {
-          this.stopPolling();
-          this.importing.set(false);
-          this.error.set(resp.job.error || "Import failed");
-          this.phase.set("configure");
-          this.currentJob.set(null);
-        }
-      },
-      error: () => {
-        // Network error — keep polling, it might recover.
-      },
-    });
-  }
-
-  /** Format a number with commas. */
-  formatNumber(n: number): string {
-    return n.toLocaleString();
-  }
-
-  /** Elapsed time since job started. */
-  getElapsed(): string {
-    const job = this.currentJob();
-    if (!job) return "";
-    const start = new Date(job.startedAt).getTime();
-    const now = Date.now();
-    const secs = Math.floor((now - start) / 1000);
-    if (secs < 60) return `${secs}s`;
-    const mins = Math.floor(secs / 60);
-    const remSecs = secs % 60;
-    return `${mins}m ${remSecs}s`;
+  discard(): void {
+    const u = this.upload();
+    if (u) this.http.delete(`/api/import/uploads/${u.id}`).subscribe();
+    this.reset();
   }
 
   reset(): void {
     this.phase.set("upload");
-    this.analysis.set(null);
+    this.upload.set(null);
     this.categories.set([]);
     this.sourceName.set("");
     this.selectedFile.set(null);
-    this.importResult.set(null);
-    this.currentJob.set(null);
     this.error.set(null);
-    this.stopPolling();
+  }
+
+  progress(job: ImportJob): number {
+    if (!job.bytesTotal) return 0;
+    return Math.min(100, Math.round((100 * job.bytesRead) / job.bytesTotal));
+  }
+
+  elapsed(job: ImportJob): string {
+    const end = job.finishedAt
+      ? new Date(job.finishedAt).getTime()
+      : Date.now();
+    const secs = Math.max(
+      0,
+      Math.floor((end - new Date(job.startedAt).getTime()) / 1000),
+    );
+    if (secs < 60) return `${secs}s`;
+    const mins = Math.floor(secs / 60);
+    if (mins < 60) return `${mins}m ${secs % 60}s`;
+    return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  }
+
+  tone(phase: string): string {
+    switch (phase) {
+      case "complete":
+        return "ok";
+      case "failed":
+        return "danger";
+      case "cancelled":
+      case "removed":
+        return "neutral";
+      default:
+        return "info";
+    }
+  }
+
+  // ---- remove an import ----
+
+  openRemove(source: string): void {
+    this.removing.set(source);
+    this.removalCounts.set(null);
+    this.removeConfirm.set("");
+    this.http
+      .get<RemovalCounts>(
+        `/api/import/sources/${encodeURIComponent(source)}/removal`,
+      )
+      .subscribe({
+        next: (c) => this.removalCounts.set(c),
+        error: (err: HttpErrorResponse) => {
+          this.error.set(apiErrorMessage(err, "Could not count the torrents"));
+          this.removing.set(null);
+        },
+      });
+  }
+
+  nameOf(source: string): string {
+    return source.replace(/^import-/, "");
+  }
+
+  confirmRemove(): void {
+    const source = this.removing();
+    if (!source) return;
+    this.busy.set(true);
+    this.http
+      .post<{ removal: Removal }>(
+        `/api/import/sources/${encodeURIComponent(source)}/remove`,
+        { confirm: this.removeConfirm().trim() },
+      )
+      .subscribe({
+        next: (r) => {
+          this.busy.set(false);
+          this.removal.set(r.removal);
+          this.removing.set(null);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.busy.set(false);
+          this.error.set(apiErrorMessage(err, "The removal could not start"));
+        },
+      });
   }
 }

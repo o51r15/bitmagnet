@@ -8,7 +8,7 @@
       </div>
     }
 
-    @if (phase() === "upload" || phase() === "analyze") {
+    @if (phase() === "upload" || phase() === "uploading") {
       <app-section-card
         [title]="t('import.title')"
         [subtitle]="t('import.upload_intro')"
@@ -16,34 +16,483 @@
         tone="info"
       >
         <div class="upload-row">
-          <button type="button" class="bm-btn" (click)="fileInput.click()">
+          <button
+            type="button"
+            class="bm-btn"
+            [disabled]="phase() === 'uploading'"
+            (click)="fileInput.click()"
+          >
             <span class="bm-ico">folder_open</span>{{ t("import.choose_file") }}
           </button>
           <input
             #fileInput
             type="file"
-            accept=".csv,.json,.ndjson,.jsonl,.sql,.sqlite,.db"
+            accept=".csv,.tsv,.txt,.json,.ndjson,.jsonl,.sql,.sqlite,.sqlite3,.db,.gz,.bz2"
             (change)="onFileSelected($event)"
             hidden
           />
-          @if (selectedFile()) {
-            <span class="file-name bm-mono">{{ selectedFile()!.name }}</span>
+          @if (selectedFile(); as f) {
+            <span class="file-name bm-mono">{{ f.name }}</span>
+            <span class="bm-dim">{{ f.size | filesize }}</span>
           }
           <span class="bm-grow"></span>
+          @if (phase() === "uploading") {
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost"
+              (click)="cancelUpload()"
+            >
+              {{ t("import.cancel") }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="bm-btn bm-btn-primary"
+              [disabled]="!selectedFile()"
+              (click)="uploadFile()"
+            >
+              <span class="bm-ico">upload</span>{{ t("import.upload_check") }}
+            </button>
+          }
+        </div>
+        @if (phase() === "uploading") {
+          <div
+            class="bar"
+            role="progressbar"
+            [attr.aria-valuenow]="uploadPercent()"
+          >
+            <span [style.width.%]="uploadPercent()"></span>
+          </div>
+          <p class="bm-muted small">
+            {{
+              uploadPercent() < 100
+                ? t("import.uploading", { pct: uploadPercent() })
+                : t("import.checking")
+            }}
+          </p>
+        }
+        <p class="bm-muted small">{{ t("import.formats") }}</p>
+        @if (phase() === "upload" && pending().length) {
+          <ul class="pending">
+            @for (p of pending(); track p.id) {
+              <li>
+                <span class="bm-grow">
+                  {{ t("import.pending", { file: p.fileName }) }}
+                  <span class="bm-dim">{{ p.size | filesize }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-sm"
+                  (click)="resume(p)"
+                >
+                  {{ t("import.continue") }}
+                </button>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="discardPending(p)"
+                >
+                  {{ t("import.discard") }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </app-section-card>
+    }
+
+    @if (phase() === "configure" && upload(); as u) {
+      <app-section-card
+        [title]="t('import.check_title')"
+        [subtitle]="u.fileName + ' · ' + (u.size | filesize)"
+        icon="description"
+        [tone]="u.analysis?.rows ? 'ok' : 'warn'"
+      >
+        @if (u.analysis; as a) {
+          <p class="summary">
+            {{ t("import.format_" + a.format) }}
+            @if (u.compression) {
+              · {{ u.compression }}
+            }
+            ·
+            @if (a.complete) {
+              {{ t("import.rows_exact", { n: (a.rows | number) }) }}
+            } @else {
+              {{ t("import.rows_estimate", { n: (a.estimated | number) }) }}
+            }
+            @if (a.bad) {
+              · {{ t("import.rows_bad", { n: (a.bad | number) }) }}
+            }
+          </p>
+
+          @if ((a.tables?.length ?? 0) > 1) {
+            <div class="bm-field table-field">
+              <label class="bm-label" for="import-table">{{
+                t("import.table")
+              }}</label>
+              <select
+                id="import-table"
+                class="bm-select"
+                [value]="a.table"
+                [disabled]="busy()"
+                (change)="pickTable($any($event.target).value)"
+              >
+                @for (tb of a.tables; track tb.name) {
+                  <option [value]="tb.name" [selected]="tb.name === a.table">
+                    {{ tb.name }} ({{ tb.rows | number
+                    }}{{ a.complete ? "" : "+" }})
+                  </option>
+                }
+              </select>
+              <span class="bm-hint">{{ t("import.table_hint") }}</span>
+            </div>
+          }
+
+          @if (a.samples?.length) {
+            <div class="samples">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{ t("import.col_name") }}</th>
+                    <th>{{ t("import.col_size") }}</th>
+                    <th>{{ t("import.col_category") }}</th>
+                    <th>{{ t("import.col_hash") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of a.samples; track $index) {
+                    <tr>
+                      <td class="name">{{ r.name || "—" }}</td>
+                      <td class="num">
+                        {{ r.size ? (r.size | filesize) : "—" }}
+                      </td>
+                      <td>{{ r.category }}</td>
+                      <td class="bm-mono hash">
+                        {{ r.infoHash.slice(0, 12) }}…
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <div class="bm-field source-field">
+            <label class="bm-label" for="import-source">{{
+              t("import.source_name")
+            }}</label>
+            <input
+              id="import-source"
+              class="bm-input"
+              [placeholder]="t('import.source_placeholder')"
+              [value]="sourceName()"
+              (input)="sourceName.set($any($event.target).value)"
+              maxlength="64"
+            />
+            <span class="bm-hint">{{
+              t("import.source_hint", { name: sourceName() || "…" })
+            }}</span>
+            @if (sourceExists()) {
+              <span class="bm-hint warn">{{ t("import.source_exists") }}</span>
+            }
+          </div>
+
+          @if (categories().length > 1) {
+            <div class="categories-section">
+              <div class="categories-header">
+                <span class="bm-label bm-grow">{{
+                  t("import.categories")
+                }}</span>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="setAll(true)"
+                >
+                  {{ t("import.select_all") }}
+                </button>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="setAll(false)"
+                >
+                  {{ t("import.deselect_all") }}
+                </button>
+              </div>
+              <div class="categories-grid">
+                @for (cat of categories(); track cat.key) {
+                  <label class="category">
+                    <input
+                      type="checkbox"
+                      class="bm-check"
+                      [checked]="cat.selected"
+                      (change)="toggleCategory(cat.key)"
+                    />
+                    <span class="bm-grow">{{ cat.key }}</span>
+                    <span class="bm-dim count">{{ cat.count | number }}</span>
+                  </label>
+                }
+              </div>
+              @if (!a.complete) {
+                <span class="bm-hint">{{ t("import.categories_sample") }}</span>
+              }
+            </div>
+          }
+        }
+
+        <div class="actions">
+          <button type="button" class="bm-btn bm-btn-ghost" (click)="discard()">
+            <span class="bm-ico">delete</span>{{ t("import.discard") }}
+          </button>
           <button
             type="button"
             class="bm-btn bm-btn-primary"
-            [disabled]="!selectedFile() || analyzing()"
-            (click)="analyzeFile()"
+            [disabled]="!sourceValid() || !u.analysis?.rows || busy()"
+            (click)="startImport()"
           >
-            @if (analyzing()) {
-              <mat-spinner diameter="16" />
-            } @else {
-              <span class="bm-ico">analytics</span>
-            }
-            {{ analyzing() ? t("import.analyzing") : t("import.analyze") }}
+            <span class="bm-ico">download</span>{{ t("import.import") }}
           </button>
         </div>
+      </app-section-card>
+    }
+
+    @if (phase() === "importing" && job(); as j) {
+      <app-section-card
+        [title]="t('import.in_progress')"
+        [subtitle]="
+          t('import.source_elapsed', { source: j.source, elapsed: elapsed(j) })
+        "
+        icon="hourglass_top"
+        tone="info"
+      >
+        <div class="bar" role="progressbar" [attr.aria-valuenow]="progress(j)">
+          <span [style.width.%]="progress(j)"></span>
+        </div>
+        <div class="bm-grid progress-stats">
+          <div class="bm-stat">
+            <span class="bm-stat-value">{{ j.imported | number }}</span>
+            <span class="bm-stat-label">{{ t("import.imported") }}</span>
+          </div>
+          <div class="bm-stat">
+            <span class="bm-stat-value">{{ j.merged | number }}</span>
+            <span class="bm-stat-label">{{ t("import.merged") }}</span>
+          </div>
+          <div class="bm-stat">
+            <span class="bm-stat-value">{{ progress(j) }}%</span>
+            <span class="bm-stat-label">{{ t("import.of_file") }}</span>
+          </div>
+        </div>
+        <p class="progress-note">{{ t("import.background_note") }}</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="bm-btn bm-btn-ghost"
+            (click)="cancelImport()"
+          >
+            <span class="bm-ico">stop</span>{{ t("import.stop") }}
+          </button>
+        </div>
+      </app-section-card>
+    }
+
+    @if (phase() === "done" && job(); as j) {
+      <app-section-card
+        [title]="
+          j.phase === 'cancelled'
+            ? t('import.stopped')
+            : j.warning
+              ? t('import.done_partial')
+              : t('import.done')
+        "
+        [subtitle]="t('import.done_source', { source: j.source })"
+        [icon]="
+          j.warning || j.phase === 'cancelled' ? 'warning' : 'check_circle'
+        "
+        [tone]="j.warning || j.phase === 'cancelled' ? 'warn' : 'ok'"
+      >
+        <p class="done-counts">
+          {{
+            t("import.done_counts", {
+              imported: (j.imported | number),
+              skipped: (j.skipped | number),
+            })
+          }}
+          @if (j.merged) {
+            · {{ t("import.done_merged", { merged: (j.merged | number) }) }}
+          }
+          @if (j.failed) {
+            · {{ t("import.done_failed", { failed: (j.failed | number) }) }}
+          }
+        </p>
+        @if (j.warning) {
+          <div class="bm-alert warn" role="status">
+            <span class="bm-ico">warning</span>
+            <div>{{ j.warning }}</div>
+          </div>
+        }
+        <p class="bm-muted">{{ t("import.done_next") }}</p>
+        <div class="actions">
+          <button type="button" class="bm-btn bm-btn-ghost" (click)="reset()">
+            <span class="bm-ico">add</span>{{ t("import.import_another") }}
+          </button>
+          <a
+            class="bm-btn bm-btn-primary"
+            routerLink="/torrents"
+            [queryParams]="{
+              facets: 'torrent_source',
+              torrent_source: j.source,
+            }"
+          >
+            <span class="bm-ico">search</span>{{ t("import.view_torrents") }}
+          </a>
+        </div>
+      </app-section-card>
+    }
+
+    @if (history().length || olderSources().length) {
+      <app-section-card
+        [title]="t('import.history_title')"
+        [subtitle]="t('import.history_sub')"
+        icon="history"
+        flush
+      >
+        @if (removal(); as r) {
+          <div class="removal" [class.err]="r.error">
+            @if (r.running) {
+              <mat-spinner diameter="16" />
+              {{
+                t("import.removing", {
+                  name: r.name,
+                  links: (r.links | number),
+                  total: (r.total | number),
+                  deleted: (r.deleted | number),
+                })
+              }}
+            } @else if (r.error) {
+              {{ t("import.remove_failed", { name: r.name }) }} {{ r.error }}
+            } @else {
+              {{
+                t("import.removed_note", {
+                  name: r.name,
+                  links: (r.links | number),
+                  deleted: (r.deleted | number),
+                })
+              }}
+            }
+          </div>
+        }
+        <ul class="history">
+          @for (j of history(); track j.id) {
+            <li>
+              <div class="h-main">
+                <span class="h-title">
+                  <strong>{{ j.sourceName }}</strong>
+                  <span class="bm-badge bm-badge-{{ tone(j.phase) }}">{{
+                    t("import.phase." + j.phase)
+                  }}</span>
+                </span>
+                <span class="bm-dim small">
+                  {{ j.startedAt | date: "medium" }}
+                  @if (j.fileName) {
+                    · {{ j.fileName }}
+                  }
+                  ·
+                  {{
+                    t("import.h_counts", {
+                      imported: (j.imported | number),
+                      failed: (j.failed | number),
+                    })
+                  }}
+                  @if (j.removed) {
+                    · {{ t("import.h_removed", { n: (j.removed | number) }) }}
+                  }
+                  · {{ elapsed(j) }}
+                </span>
+                @if (j.error) {
+                  <span class="err small">{{ j.error }}</span>
+                }
+              </div>
+              @if (j.phase !== "importing" && j.phase !== "removed") {
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  [disabled]="removal()?.running || phase() === 'importing'"
+                  (click)="openRemove(j.source)"
+                >
+                  {{ t("import.remove") }}
+                </button>
+              }
+            </li>
+          }
+          @for (s of olderSources(); track s.source) {
+            <li>
+              <div class="h-main">
+                <span class="h-title"
+                  ><strong>{{ s.name }}</strong></span
+                >
+                <span class="bm-dim small">{{ t("import.older") }}</span>
+              </div>
+              <button
+                type="button"
+                class="bm-btn bm-btn-ghost bm-btn-sm"
+                [disabled]="removal()?.running || phase() === 'importing'"
+                (click)="openRemove(s.source)"
+              >
+                {{ t("import.remove") }}
+              </button>
+            </li>
+          }
+        </ul>
+        @if (removing(); as src) {
+          <div class="confirm">
+            @if (removalCounts(); as c) {
+              <p>
+                {{
+                  t(
+                    c.estimated
+                      ? "import.remove_explain_est"
+                      : "import.remove_explain",
+                    {
+                      name: nameOf(src),
+                      links: (c.links | number),
+                      shared: (c.shared | number),
+                      deleted: (c.links - c.shared | number),
+                    }
+                  )
+                }}
+              </p>
+              <div class="row">
+                <input
+                  class="bm-input"
+                  [placeholder]="t('import.remove_type', { name: nameOf(src) })"
+                  [attr.aria-label]="
+                    t('import.remove_type', { name: nameOf(src) })
+                  "
+                  [value]="removeConfirm()"
+                  (input)="removeConfirm.set($any($event.target).value)"
+                />
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-danger bm-btn-sm"
+                  [disabled]="busy() || removeConfirm().trim() !== nameOf(src)"
+                  (click)="confirmRemove()"
+                >
+                  {{ t("import.remove_go") }}
+                </button>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="removing.set(null)"
+                >
+                  {{ t("import.cancel") }}
+                </button>
+              </div>
+            } @else {
+              <p class="bm-muted">
+                <mat-spinner diameter="14" /> {{ t("import.counting") }}
+              </p>
+            }
+          </div>
+        }
       </app-section-card>
     }
 
@@ -67,207 +516,6 @@
           </span>
           <span class="bm-ico bm-ico-sm resource-link-icon">open_in_new</span>
         </a>
-      </app-section-card>
-    }
-
-    @if (phase() === "configure") {
-      <app-section-card
-        [title]="t('import.analysis_done')"
-        [subtitle]="
-          t('import.analysis_sub', {
-            format: (analysis()!.format | uppercase),
-            n: (analysis()!.totalRows | number),
-          })
-        "
-        icon="description"
-        tone="ok"
-      >
-        <div class="bm-field source-field">
-          <label class="bm-label" for="import-source">{{
-            t("import.source_name")
-          }}</label>
-          <input
-            id="import-source"
-            class="bm-input"
-            [placeholder]="t('import.source_placeholder')"
-            [value]="sourceName()"
-            (input)="sourceName.set($any($event.target).value)"
-            maxlength="64"
-            pattern="[a-zA-Z0-9_-]+"
-          />
-          <span class="bm-hint">{{
-            t("import.source_hint", { name: sourceName() || "…" })
-          }}</span>
-        </div>
-
-        <div class="categories-section">
-          <div class="categories-header">
-            <span class="bm-label bm-grow">{{ t("import.categories") }}</span>
-            <button
-              type="button"
-              class="bm-btn bm-btn-ghost bm-btn-sm"
-              (click)="selectAll()"
-            >
-              {{ t("import.select_all") }}
-            </button>
-            <button
-              type="button"
-              class="bm-btn bm-btn-ghost bm-btn-sm"
-              (click)="deselectAll()"
-            >
-              {{ t("import.deselect_all") }}
-            </button>
-          </div>
-          <div class="categories-grid">
-            @for (cat of categories(); track cat.key) {
-              <label class="category">
-                <input
-                  type="checkbox"
-                  class="bm-check"
-                  [checked]="cat.selected"
-                  (change)="toggleCategory(cat.key)"
-                />
-                <span class="bm-grow">{{ cat.key }}</span>
-                <span class="bm-dim count">{{ cat.count | number }}</span>
-              </label>
-            }
-          </div>
-        </div>
-
-        <div class="actions">
-          <button type="button" class="bm-btn bm-btn-ghost" (click)="reset()">
-            <span class="bm-ico">arrow_back</span>{{ t("import.back") }}
-          </button>
-          <button
-            type="button"
-            class="bm-btn bm-btn-primary"
-            [disabled]="!sourceName().trim() || importing()"
-            (click)="executeImport()"
-          >
-            <span class="bm-ico">download</span>{{ t("import.import") }}
-          </button>
-        </div>
-      </app-section-card>
-    }
-
-    @if (phase() === "importing") {
-      <app-section-card
-        [title]="t('import.in_progress')"
-        [subtitle]="
-          currentJob()
-            ? t('import.source_elapsed', {
-                source: currentJob()!.source,
-                elapsed: getElapsed(),
-              })
-            : ''
-        "
-        icon="hourglass_top"
-        tone="info"
-      >
-        @if (currentJob(); as job) {
-          <div class="progress-phase">
-            <mat-spinner diameter="20" />
-            <span>
-              @switch (job.phase) {
-                @case ("uploading") {
-                  {{ t("import.phase_uploading") }}
-                }
-                @case ("parsing") {
-                  {{ t("import.phase_parsing") }}
-                }
-                @default {
-                  {{ t("import.phase_importing") }}
-                }
-              }
-            </span>
-          </div>
-          @if (job.phase === "importing") {
-            <div class="bm-grid progress-stats">
-              <div class="bm-stat">
-                <span class="bm-stat-value">{{
-                  formatNumber(job.imported)
-                }}</span>
-                <span class="bm-stat-label">{{ t("import.imported") }}</span>
-              </div>
-              <div class="bm-stat">
-                <span class="bm-stat-value">{{
-                  formatNumber(job.skipped)
-                }}</span>
-                <span class="bm-stat-label">{{ t("import.skipped") }}</span>
-              </div>
-              <div class="bm-stat">
-                <span class="bm-stat-value">{{
-                  formatNumber(job.imported + job.skipped)
-                }}</span>
-                <span class="bm-stat-label">{{ t("import.processed") }}</span>
-              </div>
-            </div>
-          }
-        } @else {
-          <div class="progress-phase">
-            <mat-spinner diameter="20" />
-            <span>{{ t("import.starting") }}</span>
-          </div>
-        }
-        <p class="progress-note">{{ t("import.background_note") }}</p>
-      </app-section-card>
-    }
-
-    @if (phase() === "done" && importResult()) {
-      <app-section-card
-        [title]="
-          importResult()!.warning ? t('import.done_partial') : t('import.done')
-        "
-        [subtitle]="t('import.done_source', { source: importResult()!.source })"
-        [icon]="importResult()!.warning ? 'warning' : 'check_circle'"
-        [tone]="importResult()!.warning ? 'warn' : 'ok'"
-      >
-        <p class="done-counts">
-          {{
-            t("import.done_counts", {
-              imported: formatNumber(importResult()!.imported),
-              skipped: formatNumber(importResult()!.skipped),
-            })
-          }}
-          @if (importResult()!.merged) {
-            ·
-            {{
-              t("import.done_merged", {
-                merged: formatNumber(importResult()!.merged),
-              })
-            }}
-          }
-          @if (importResult()!.failed) {
-            ·
-            {{
-              t("import.done_failed", {
-                failed: formatNumber(importResult()!.failed),
-              })
-            }}
-          }
-        </p>
-        @if (importResult()!.warning) {
-          <div class="bm-alert warn" role="status">
-            <span class="bm-ico">warning</span>
-            <div>{{ importResult()!.warning }}</div>
-          </div>
-        }
-        <p class="bm-muted">{{ t("import.done_next") }}</p>
-        <div class="actions">
-          <button type="button" class="bm-btn bm-btn-ghost" (click)="reset()">
-            <span class="bm-ico">add</span>{{ t("import.import_another") }}
-          </button>
-          <a
-            class="bm-btn bm-btn-primary"
-            routerLink="/torrents"
-            [queryParams]="{
-              facets: 'torrent_source',
-              torrent_source: importResult()!.source,
-            }"
-          >
-            <span class="bm-ico">search</span>{{ t("import.view_torrents") }}
-          </a>
-        </div>
       </app-section-card>
     }
   </div>

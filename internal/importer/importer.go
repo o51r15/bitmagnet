@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier"
 	"github.com/bitmagnet-io/bitmagnet/internal/database/dao"
@@ -183,16 +185,36 @@ func (i *activeImport) flushLocked() {
 	}
 
 	unique := dedupeItems(i.itemBuffer)
+	i.merged += int64(len(i.itemBuffer) - len(unique))
 
 	err := i.persistItems(unique...)
-	if err != nil {
-		i.errors = append(i.errors, ImportItemsError{
-			Items: i.itemBuffer,
-			Err:   err,
-		})
-	} else {
+	if err == nil {
 		i.written += int64(len(unique))
-		i.merged += int64(len(i.itemBuffer) - len(unique))
+	} else if len(unique) > 1 && i.ctx != nil && i.ctx.Err() == nil {
+		// One bad row refuses the whole batch: retry row by row so only the
+		// rows the database really refuses are lost.
+		var (
+			refused  []Item
+			firstErr error
+		)
+
+		for _, item := range unique {
+			if rowErr := i.persistItems(item); rowErr != nil {
+				refused = append(refused, item)
+
+				if firstErr == nil {
+					firstErr = rowErr
+				}
+			} else {
+				i.written++
+			}
+		}
+
+		if len(refused) > 0 {
+			i.errors = append(i.errors, ImportItemsError{Items: refused, Err: firstErr})
+		}
+	} else {
+		i.errors = append(i.errors, ImportItemsError{Items: unique, Err: err})
 	}
 
 	i.itemBuffer = make([]Item, 0, i.bufferSize)
@@ -343,10 +365,24 @@ func (i *activeImport) persistItems(items ...Item) error {
 	})
 }
 
+// cleanName removes what Postgres refuses in text: NUL bytes and invalid
+// UTF-8.
+func cleanName(s string) string {
+	if strings.IndexByte(s, 0) >= 0 {
+		s = strings.ReplaceAll(s, "\x00", "")
+	}
+
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "")
+	}
+
+	return s
+}
+
 func createTorrentModel(info Info, item Item) model.Torrent {
 	t := model.Torrent{
 		InfoHash:    item.InfoHash,
-		Name:        item.Name,
+		Name:        cleanName(item.Name),
 		Size:        item.Size,
 		Private:     item.Private,
 		FilesStatus: model.FilesStatusNoInfo,

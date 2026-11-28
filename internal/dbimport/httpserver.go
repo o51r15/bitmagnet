@@ -2,10 +2,8 @@ package dbimport
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"runtime/debug"
@@ -21,12 +19,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/fx"
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 type Params struct {
 	fx.In
 	Config   Config
 	Importer lazy.Lazy[importer.Importer]
+	DB       lazy.Lazy[*gorm.DB]
 	Logger   *zap.SugaredLogger
 }
 
@@ -38,374 +38,415 @@ type Result struct {
 func NewHTTPServer(p Params) Result {
 	return Result{
 		Option: &handler{
-			config:   p.Config,
 			importer: p.Importer,
+			uploads:  newUploadStore(p.Config.UploadDir, p.Config.MaxUploadBytes),
+			jobs:     jobStore{db: p.DB},
 			logger:   p.Logger.Named("dbimport"),
 		},
 	}
 }
 
-// importJob tracks the state of an async import operation.
-type importJob struct {
-	ID         string `json:"id"`
-	Source     string `json:"source"`
-	SourceName string `json:"sourceName"`
-	Phase      string `json:"phase"` // "uploading", "parsing", "importing", "complete", "failed"
-	Total      int64  `json:"total"`
-	Imported   int64  `json:"imported"`
-	Skipped    int64  `json:"skipped"`
-	// Failed counts rows handed to the database that could not be saved.
-	Failed int64 `json:"failed"`
-	// Merged counts rows that repeated a torrent already in the same batch.
-	Merged int64 `json:"merged"`
-	// Warning explains a partial result: rows that failed, or a file that
-	// stopped parsing early. The import still completed.
-	Warning   string    `json:"warning,omitempty"`
-	Error     string    `json:"error,omitempty"`
-	StartedAt time.Time `json:"startedAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+// removal is a running or finished "remove this import".
+type removal struct {
+	Source  string `json:"source"`
+	Name    string `json:"name"`
+	Links   int64  `json:"links"`
+	Deleted int64  `json:"deleted"`
+	Total   int64  `json:"total"`
+	Running bool   `json:"running"`
+	Error   string `json:"error,omitempty"`
 }
 
 type handler struct {
-	config   Config
 	importer lazy.Lazy[importer.Importer]
+	uploads  uploadStore
+	jobs     jobStore
 	logger   *zap.SugaredLogger
 
-	// Singleton job — only one import at a time.
-	mu         sync.Mutex
-	currentJob *importJob
+	// one import or removal at a time
+	mu      sync.Mutex
+	current *Job
+	cancel  context.CancelFunc
+	removal *removal
 }
 
 func (*handler) Key() string { return "dbimport_api" }
 
 func (h *handler) Apply(e *gin.Engine) error {
-	e.POST("/api/import/analyze", h.handleAnalyze)
-	e.POST("/api/import/execute", h.handleExecute)
-	e.GET("/api/import/status", h.handleStatus)
+	// Leftovers from before a restart: uploads are gone with the old
+	// process, and a job that was running did not finish.
+	go func() {
+		if err := h.uploads.clear(); err != nil {
+			h.logger.Warnw("dbimport: could not clear old uploads", "dir", h.uploads.dir, "error", err)
+		}
+
+		if err := h.jobs.interrupted(context.Background()); err != nil {
+			h.logger.Warnw("dbimport: could not update interrupted imports", "error", err)
+		}
+
+		// Uploads that were checked but never imported are dropped after a day.
+		for range time.Tick(time.Hour) {
+			current := h.snapshot()
+
+			for _, u := range h.uploads.list() {
+				inUse := current != nil && current.Running() && current.FileName == u.FileName
+				if !inUse && time.Since(u.Created) > 24*time.Hour {
+					h.uploads.remove(u.ID)
+				}
+			}
+		}
+	}()
+
+	g := e.Group("/api/import")
+	g.POST("/upload", h.handleUpload)
+	g.GET("/uploads", h.handleUploads)
+	g.POST("/uploads/:id/analyze", h.handleAnalyze)
+	g.DELETE("/uploads/:id", h.handleDiscard)
+	g.POST("/execute", h.handleExecute)
+	g.POST("/cancel", h.handleCancel)
+	g.GET("/status", h.handleStatus)
+	g.GET("/sources/:source/removal", h.handleRemovalPreview)
+	g.POST("/sources/:source/remove", h.handleRemove)
+
 	return nil
 }
 
-// handleAnalyze accepts a multipart file upload and streams through it to
-// return format detection, category counts, and total row count. The file
-// is never loaded entirely into memory.
-func (h *handler) handleAnalyze(c *gin.Context) {
-	file, _, err := c.Request.FormFile("file")
+func fail(c *gin.Context, code int, msg string) {
+	c.JSON(code, gin.H{"error": msg})
+}
+
+func (h *handler) busy() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return (h.current != nil && h.current.Running()) || (h.removal != nil && h.removal.Running)
+}
+
+// handleUpload saves the file once and analyses it.
+func (h *handler) handleUpload(c *gin.Context) {
+	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "no file uploaded"})
+		fail(c, http.StatusBadRequest, "no file uploaded")
 		return
 	}
 	defer file.Close()
 
-	// Peek first bytes to detect format.
-	cr := &countingReader{r: file, limit: h.config.MaxUploadBytes}
-	format, combined := DetectFormatFromReader(cr)
+	u, err := h.uploads.save(header.Filename, file)
+	if err != nil {
+		if errors.Is(err, ErrTooLarge) {
+			fail(c, http.StatusRequestEntityTooLarge,
+				fmt.Sprintf("the file is larger than the upload limit of %d bytes (Settings > Storage > db_import)", h.uploads.limit))
 
-	if format == FormatSQLite {
-		// SQLite requires random access; save to temp file.
-		tmpPath, err := SaveToTemp(combined, h.config.MaxUploadBytes)
-		if err != nil {
-			if strings.Contains(err.Error(), "exceeds maximum size") {
-				c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": err.Error()})
-			} else {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save file"})
-			}
 			return
 		}
-		defer os.Remove(tmpPath)
-		result := AnalyzeSQLite(tmpPath)
-		c.JSON(http.StatusOK, result)
+
+		h.logger.Errorw("dbimport: saving upload failed", "error", err)
+		fail(c, http.StatusInternalServerError, "the file could not be saved: "+err.Error())
+
 		return
 	}
 
-	result := AnalyzeStream(combined)
-	if cr.exceeded {
-		c.JSON(http.StatusRequestEntityTooLarge, gin.H{
-			"error": fmt.Sprintf("file exceeds maximum size of %d bytes", h.config.MaxUploadBytes),
-		})
+	h.analyzeAndRespond(c, u, "")
+}
+
+func (h *handler) analyzeAndRespond(c *gin.Context, u Upload, table string) {
+	a, err := h.uploads.analyze(u, table)
+	if err != nil {
+		u.Error = err.Error()
+	} else {
+		u.Error = ""
+		u.Analysis = &a
+	}
+
+	if werr := h.uploads.writeMeta(u); werr != nil {
+		h.logger.Warnw("dbimport: could not save upload details", "error", werr)
+	}
+
+	c.JSON(http.StatusOK, u)
+}
+
+func (h *handler) handleUploads(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"uploads": h.uploads.list()})
+}
+
+func (h *handler) handleAnalyze(c *gin.Context) {
+	u, err := h.uploads.get(c.Param("id"))
+	if err != nil {
+		fail(c, http.StatusNotFound, "upload not found")
 		return
 	}
 
-	c.JSON(http.StatusOK, result)
+	var req struct {
+		Table string `json:"table"`
+	}
+	_ = c.ShouldBindJSON(&req)
+
+	h.analyzeAndRespond(c, u, req.Table)
+}
+
+func (h *handler) handleDiscard(c *gin.Context) {
+	h.uploads.remove(c.Param("id"))
+	c.Status(http.StatusNoContent)
 }
 
 type executeRequest struct {
+	UploadID   string   `json:"uploadId"`
 	SourceName string   `json:"sourceName"`
 	Categories []string `json:"categories"` // empty = all
+	Table      string   `json:"table"`
 }
 
-// handleExecute accepts a multipart upload, saves the file to disk, and
-// launches an async background import. Returns immediately with a job ID.
-// Only one import can run at a time.
 func (h *handler) handleExecute(c *gin.Context) {
-	// Check if an import is already running.
-	h.mu.Lock()
-	if h.currentJob != nil && (h.currentJob.Phase == "uploading" || h.currentJob.Phase == "parsing" || h.currentJob.Phase == "importing") {
-		job := *h.currentJob
-		h.mu.Unlock()
-		c.JSON(http.StatusConflict, gin.H{
-			"error": fmt.Sprintf("an import is already in progress (source: %s, %d imported so far)", job.Source, job.Imported),
-			"job":   job,
-		})
-		return
-	}
-	h.mu.Unlock()
-
-	// Parse the config JSON from the multipart form.
-	configJSON := c.PostForm("config")
-	if configJSON == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "missing config field"})
-		return
-	}
-
 	var req executeRequest
-	if err := json.Unmarshal([]byte(configJSON), &req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid config JSON"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "bad request")
 		return
 	}
 
-	// Validate source name.
 	sourceName := strings.TrimSpace(req.SourceName)
-	if sourceName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "sourceName is required"})
-		return
-	}
 	if !isValidSourceName(sourceName) {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": "sourceName must contain only letters, numbers, hyphens, and underscores",
-		})
+		fail(c, http.StatusBadRequest, "the source name may use letters, numbers, hyphens and underscores (up to 64)")
 		return
 	}
 
-	file, _, err := c.Request.FormFile("file")
+	u, err := h.uploads.get(req.UploadID)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "no file uploaded"})
+		fail(c, http.StatusNotFound, "upload not found; upload the file again")
 		return
 	}
 
-	// Create the job before saving — this locks out other imports.
-	now := time.Now()
-	sourceKey := "import-" + sourceName
-	jobID := fmt.Sprintf("import-%s-%d", sourceName, now.Unix())
-	job := &importJob{
-		ID:         jobID,
-		Source:     sourceKey,
-		SourceName: sourceName,
-		Phase:      "uploading",
-		StartedAt:  now,
-		UpdatedAt:  now,
+	table := req.Table
+	if table == "" && u.Analysis != nil {
+		table = u.Analysis.Table
 	}
 
-	h.mu.Lock()
-	// Double-check under lock.
-	if h.currentJob != nil && (h.currentJob.Phase == "uploading" || h.currentJob.Phase == "parsing" || h.currentJob.Phase == "importing") {
-		existing := *h.currentJob
-		h.mu.Unlock()
-		file.Close()
-		c.JSON(http.StatusConflict, gin.H{
-			"error": fmt.Sprintf("an import is already in progress (source: %s)", existing.Source),
-			"job":   existing,
-		})
-		return
-	}
-	h.currentJob = job
-	h.mu.Unlock()
-
-	// Build category filter set.
 	catFilter := make(map[string]bool)
 	for _, cat := range req.Categories {
 		catFilter[strings.ToLower(strings.TrimSpace(cat))] = true
 	}
 
-	// Save the uploaded file to a temp file so we can close the HTTP
-	// connection and process asynchronously.
-	cr := &countingReader{r: file, limit: h.config.MaxUploadBytes}
-	tmpPath, saveErr := SaveToTemp(cr, h.config.MaxUploadBytes)
-	file.Close()
+	now := time.Now()
+	job := &Job{
+		ID:         fmt.Sprintf("import-%s-%d", sourceName, now.Unix()),
+		Source:     "import-" + sourceName,
+		SourceName: sourceName,
+		FileName:   u.FileName,
+		Format:     string(u.Format),
+		Table:      table,
+		Phase:      PhaseImporting,
+		BytesTotal: u.Size,
+		StartedAt:  now,
+	}
 
-	if saveErr != nil {
-		h.mu.Lock()
-		job.Phase = "failed"
-		job.Error = saveErr.Error()
-		job.UpdatedAt = time.Now()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	h.mu.Lock()
+	if (h.current != nil && h.current.Running()) || (h.removal != nil && h.removal.Running) {
 		h.mu.Unlock()
+		cancel()
+		fail(c, http.StatusConflict, "an import or removal is already running")
 
-		if strings.Contains(saveErr.Error(), "exceeds maximum size") {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": saveErr.Error()})
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save uploaded file"})
-		}
 		return
 	}
 
-	h.logger.Infow("dbimport: file saved, starting async import",
-		"source", sourceKey,
-		"job_id", jobID,
-		"file_size", cr.n,
-	)
+	h.current, h.cancel = job, cancel
+	h.mu.Unlock()
 
-	// Launch the import in a background goroutine.
-	go h.runImport(job, tmpPath, catFilter)
+	if err := h.jobs.save(ctx, *job); err != nil {
+		h.logger.Warnw("dbimport: could not record the import", "error", err)
+	}
 
-	c.JSON(http.StatusAccepted, gin.H{
-		"status": "accepted",
-		"job":    job,
-	})
+	go h.runImport(ctx, job, u, table, catFilter)
+
+	c.JSON(http.StatusAccepted, gin.H{"job": h.snapshot()})
 }
 
-// runImport processes the saved temp file in the background.
-func (h *handler) runImport(job *importJob, tmpPath string, catFilter map[string]bool) {
-	defer os.Remove(tmpPath)
+func (h *handler) handleCancel(c *gin.Context) {
+	h.mu.Lock()
+	cancel := h.cancel
+	h.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+func (h *handler) snapshot() *Job {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.current == nil {
+		return nil
+	}
+
+	j := *h.current
+
+	return &j
+}
+
+func (h *handler) update(job *Job, fn func(*Job)) {
+	h.mu.Lock()
+	fn(job)
+	h.mu.Unlock()
+}
+
+// runImport reads the upload and hands rows to the importer.
+func (h *handler) runImport(ctx context.Context, job *Job, u Upload, table string, catFilter map[string]bool) {
+	defer h.uploads.remove(u.ID)
+
+	finish := func(phase, errMsg string) {
+		now := time.Now()
+
+		h.update(job, func(j *Job) {
+			j.Phase, j.Error, j.FinishedAt = phase, errMsg, &now
+		})
+
+		if err := h.jobs.save(context.Background(), *h.snapshot()); err != nil {
+			h.logger.Warnw("dbimport: could not record the import result", "error", err)
+		}
+
+		h.mu.Lock()
+		h.cancel = nil
+		h.mu.Unlock()
+	}
 
 	// A crash in a parser must fail this job, not take the whole app down.
 	defer func() {
 		if r := recover(); r != nil {
 			h.logger.Errorw("dbimport: import crashed", "panic", r, "stack", string(debug.Stack()))
-			h.setJobFailed(job, fmt.Sprintf("the import stopped unexpectedly: %v", r))
+			finish(PhaseFailed, fmt.Sprintf("the import stopped unexpectedly: %v", r))
 		}
 	}()
 
-	// Detect format from the saved file.
-	f, err := os.Open(tmpPath)
-	if err != nil {
-		h.setJobFailed(job, fmt.Sprintf("failed to open temp file: %v", err))
-		return
-	}
-
-	format, combined := DetectFormatFromReader(f)
-	// For non-SQLite formats, we'll read from combined (which includes the peeked bytes).
-	// For SQLite, we close and use the file path directly.
-	if format == FormatSQLite {
-		f.Close()
-	}
-
-	h.mu.Lock()
-	job.Phase = "parsing"
-	job.UpdatedAt = time.Now()
-	h.mu.Unlock()
-
-	// Get the importer.
 	imp, err := h.importer.Get()
 	if err != nil {
-		if format != FormatSQLite {
-			f.Close()
-		}
-		h.setJobFailed(job, "importer unavailable")
+		finish(PhaseFailed, "the importer is unavailable")
 		return
 	}
+
+	ai := imp.New(context.Background(), importer.Info{ID: job.ID, NameOnly: true})
+
+	var (
+		handed, skipped atomic.Int64
+		importErr       atomic.Value
+		bytesRead       *atomic.Int64
+	)
 
 	filterActive := len(catFilter) > 0
 
-	ai := imp.New(context.Background(), importer.Info{
-		ID:       job.ID,
-		NameOnly: true,
-	})
+	callback := func(item ParsedItem) error {
+		if ctx.Err() != nil {
+			return errStop
+		}
 
-	var imported, skipped int64
-	var importErr atomic.Value // stores error
-
-	callback := func(item ParsedItem) {
 		if v := importErr.Load(); v != nil {
-			return
+			return errStop
 		}
 
-		if filterActive {
-			catKey := "unknown"
-			if item.ContentType.Valid {
-				catKey = string(item.ContentType.ContentType)
-			}
-			if !catFilter[catKey] {
-				atomic.AddInt64(&skipped, 1)
-				return
-			}
+		if filterActive && !catFilter[categoryKey(item)] {
+			skipped.Add(1)
+			return nil
 		}
 
-		id, parseIDErr := protocol.ParseID(item.InfoHash)
-		if parseIDErr != nil {
-			atomic.AddInt64(&skipped, 1)
-			return
+		id, err := protocol.ParseID(item.InfoHash)
+		if err != nil {
+			skipped.Add(1)
+			return nil
 		}
 
-		importItem := importer.Item{
+		if err := ai.Import(importer.Item{
 			Source:      job.Source,
 			SourceName:  job.SourceName,
 			InfoHash:    id,
-			Name:        item.Name,
+			Name:        cleanText(item.Name),
 			Size:        item.Size,
 			ContentType: item.ContentType,
 			PublishedAt: item.PublishedAt,
+		}); err != nil {
+			importErr.Store(err)
+			return errStop
 		}
 
-		if err := ai.Import(importItem); err != nil {
-			h.logger.Warnw("dbimport: import error", "hash", item.InfoHash, "error", err)
-			importErr.Store(err)
+		handed.Add(1)
+
+		return nil
+	}
+
+	// progress for the page, saved now and then for the history
+	stopProgress := make(chan struct{})
+
+	go func() {
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+
+		last := time.Now()
+
+		for {
+			select {
+			case <-stopProgress:
+				return
+			case <-t.C:
+				saved, merged := stats(ai)
+
+				h.update(job, func(j *Job) {
+					j.Imported, j.Merged, j.Skipped = saved, merged, skipped.Load()
+					if bytesRead != nil {
+						j.BytesRead = bytesRead.Load()
+					}
+				})
+
+				if time.Since(last) > 30*time.Second {
+					last = time.Now()
+					_ = h.jobs.save(context.Background(), *h.snapshot())
+				}
+			}
+		}
+	}()
+
+	var (
+		tables   []TableStats
+		parseErr error
+	)
+
+	if u.Format == FormatSQLite {
+		tables, parseErr = ParseSQLite(h.uploads.dataPath(u.ID), Options{Table: table}, callback)
+	} else {
+		f, plain, n, err := h.uploads.open(u)
+		if err != nil {
+			close(stopProgress)
+			finish(PhaseFailed, "the uploaded file could not be opened: "+err.Error())
+
 			return
 		}
 
-		newImported := atomic.AddInt64(&imported, 1)
-
-		// Update job status periodically (every 1000 rows).
-		if newImported%1000 == 0 {
-			h.mu.Lock()
-			job.Phase = "importing"
-			job.Imported = newImported
-			job.Skipped = atomic.LoadInt64(&skipped)
-			job.UpdatedAt = time.Now()
-			h.mu.Unlock()
-		}
-	}
-
-	h.mu.Lock()
-	job.Phase = "importing"
-	job.UpdatedAt = time.Now()
-	h.mu.Unlock()
-
-	var parseErr error
-	if format == FormatSQLite {
-		parseErr = ParseSQLiteStream(tmpPath, callback)
-	} else {
-		switch format {
-		case FormatNDJSON:
-			parseErr = ParseNDJSONStream(combined, callback)
-		case FormatSQL:
-			parseErr = ParseSQLStream(combined, callback)
-		default:
-			parseErr = ParseCSVStream(combined, callback)
-		}
+		bytesRead = n
+		tables, parseErr = ParseStream(u.Format, plain, Options{Table: table}, callback)
 		f.Close()
 	}
 
-	if parseErr != nil {
-		h.logger.Warnw("dbimport: parse error", "format", format, "error", parseErr)
-	}
-
-	// Wait for every batch to be written, then count what the database refused.
+	// Wait for every batch, then count what the database refused.
 	ai.Drain()
 	closeErr := ai.Close()
+	close(stopProgress)
+
 	failed, firstFailure := countFailed(closeErr)
+	saved, merged := stats(ai)
 
-	handed := atomic.LoadInt64(&imported)
-	saved := handed - failed
-
-	var merged int64
-	if s, ok := ai.(interface{ Stats() (int64, int64) }); ok {
-		saved, merged = s.Stats()
+	var bad int64
+	for _, t := range tables {
+		bad += t.Bad
 	}
-	finalSkipped := atomic.LoadInt64(&skipped)
+
+	h.update(job, func(j *Job) {
+		j.Imported, j.Merged, j.Failed = saved, merged, failed
+		j.Skipped = skipped.Load() + bad
+		j.BytesRead = j.BytesTotal
+	})
 
 	if v := importErr.Load(); v != nil {
-		h.setJobFailed(job, fmt.Sprintf("import error: %v", v))
-		return
-	}
-
-	if saved <= 0 {
-		switch {
-		case failed > 0:
-			h.setJobFailed(job, fmt.Sprintf("none of the %d rows could be saved: %s", failed, firstFailure))
-		case parseErr != nil:
-			h.setJobFailed(job, fmt.Sprintf("the file could not be read: %v", parseErr))
-		default:
-			h.setJobFailed(job, "no valid torrents found in file")
-		}
+		finish(PhaseFailed, fmt.Sprintf("import error: %v", v))
 		return
 	}
 
@@ -413,40 +454,54 @@ func (h *handler) runImport(job *importJob, tmpPath string, catFilter map[string
 	if failed > 0 {
 		warnings = append(warnings, fmt.Sprintf("%d rows could not be saved (%s)", failed, firstFailure))
 	}
+
+	if bad > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d rows had no usable info hash", bad))
+	}
+
 	if parseErr != nil {
 		warnings = append(warnings, fmt.Sprintf("stopped reading the file early (%v); rows before that point were imported", parseErr))
 	}
 
-	h.mu.Lock()
-	job.Phase = "complete"
-	job.Imported = saved
-	job.Skipped = finalSkipped
-	job.Failed = failed
-	job.Merged = merged
-	job.Warning = strings.Join(warnings, "; ")
-	job.UpdatedAt = time.Now()
-	h.mu.Unlock()
+	h.update(job, func(j *Job) { j.Warning = strings.Join(warnings, "; ") })
 
-	h.logger.Infow("dbimport: import complete",
-		"source", job.Source,
-		"job_id", job.ID,
-		"imported", saved,
-		"failed", failed,
-		"merged", merged,
-		"skipped", finalSkipped,
-		"warning", job.Warning,
-		"duration", time.Since(job.StartedAt).String(),
-	)
+	switch {
+	case ctx.Err() != nil:
+		finish(PhaseCancelled, "")
+	case saved <= 0 && failed > 0:
+		finish(PhaseFailed, fmt.Sprintf("none of the %d rows could be saved: %s", failed, firstFailure))
+	case saved <= 0 && parseErr != nil:
+		finish(PhaseFailed, fmt.Sprintf("the file could not be read: %v", parseErr))
+	case saved <= 0:
+		finish(PhaseFailed, "no torrents with an info hash were found in the file")
+	default:
+		finish(PhaseComplete, "")
+	}
+
+	final := h.snapshot()
+	h.logger.Infow("dbimport: import finished",
+		"source", final.Source, "job_id", final.ID, "phase", final.Phase,
+		"imported", final.Imported, "merged", final.Merged, "failed", final.Failed, "skipped", final.Skipped,
+		"warning", final.Warning, "duration", time.Since(final.StartedAt).String())
 }
 
-// countFailed adds up the rows in batches the database refused, and returns
-// the first refusal's message for the job's warning.
+func stats(ai importer.ActiveImport) (int64, int64) {
+	if s, ok := ai.(interface{ Stats() (int64, int64) }); ok {
+		return s.Stats()
+	}
+
+	return 0, 0
+}
+
+// countFailed adds up the rows the database refused, and returns the first
+// refusal's message for the warning.
 func countFailed(err error) (int64, string) {
 	var ie importer.ImportErrors
 	if err == nil || !errors.As(err, &ie) {
 		if err != nil {
 			return 0, err.Error()
 		}
+
 		return 0, ""
 	}
 
@@ -463,69 +518,141 @@ func countFailed(err error) (int64, string) {
 	return n, first
 }
 
-func (h *handler) setJobFailed(job *importJob, errMsg string) {
-	h.mu.Lock()
-	job.Phase = "failed"
-	job.Error = errMsg
-	job.UpdatedAt = time.Now()
-	h.mu.Unlock()
-	h.logger.Errorw("dbimport: import failed",
-		"source", job.Source,
-		"job_id", job.ID,
-		"error", errMsg,
-	)
-}
-
-// handleStatus returns the current import job status. Used for polling.
 func (h *handler) handleStatus(c *gin.Context) {
-	h.mu.Lock()
-	job := h.currentJob
-	h.mu.Unlock()
-
-	if job == nil {
-		c.JSON(http.StatusOK, gin.H{"active": false})
-		return
+	history, err := h.jobs.list(c.Request.Context(), 50)
+	if err != nil {
+		h.logger.Warnw("dbimport: could not read import history", "error", err)
 	}
 
+	sources, _ := h.jobs.sources(c.Request.Context())
+	job := h.snapshot()
+
 	h.mu.Lock()
-	snapshot := *job
+	var rem *removal
+	if h.removal != nil {
+		r := *h.removal
+		rem = &r
+	}
 	h.mu.Unlock()
 
 	c.JSON(http.StatusOK, gin.H{
-		"active": snapshot.Phase == "uploading" || snapshot.Phase == "parsing" || snapshot.Phase == "importing",
-		"job":    snapshot,
+		"active":  job != nil && job.Running(),
+		"job":     job,
+		"history": history,
+		"sources": sources,
+		"removal": rem,
+		"uploads": h.uploads.list(),
 	})
 }
 
-// countingReader wraps a reader and tracks bytes read, setting exceeded=true
-// if the limit is passed. After exceeding, reads return io.EOF.
-type countingReader struct {
-	r        io.Reader
-	n        int64
-	limit    int64
-	exceeded bool
+func sourceParam(c *gin.Context) (string, bool) {
+	s := c.Param("source")
+	if !strings.HasPrefix(s, "import-") || !isValidSourceName(strings.TrimPrefix(s, "import-")) {
+		fail(c, http.StatusBadRequest, "only imported sources can be removed")
+		return "", false
+	}
+
+	return s, true
 }
 
-func (cr *countingReader) Read(p []byte) (int, error) {
-	if cr.exceeded {
-		return 0, io.EOF
+func (h *handler) handleRemovalPreview(c *gin.Context) {
+	source, ok := sourceParam(c)
+	if !ok {
+		return
 	}
-	n, err := cr.r.Read(p)
-	cr.n += int64(n)
-	if cr.n > cr.limit {
-		cr.exceeded = true
-		return n, io.EOF
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Minute)
+	defer cancel()
+
+	counts, err := h.jobs.countRemoval(ctx, source)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err.Error())
+		return
 	}
-	return n, err
+
+	c.JSON(http.StatusOK, counts)
+}
+
+func (h *handler) handleRemove(c *gin.Context) {
+	source, ok := sourceParam(c)
+	if !ok {
+		return
+	}
+
+	name := strings.TrimPrefix(source, "import-")
+
+	var req struct {
+		Confirm string `json:"confirm"`
+	}
+	_ = c.ShouldBindJSON(&req)
+
+	if strings.TrimSpace(req.Confirm) != name {
+		fail(c, http.StatusBadRequest, "type the source name to confirm")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Minute)
+	counts, err := h.jobs.countRemoval(ctx, source)
+
+	cancel()
+
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	r := &removal{Source: source, Name: name, Total: counts.Links, Running: true}
+
+	h.mu.Lock()
+	if (h.current != nil && h.current.Running()) || (h.removal != nil && h.removal.Running) {
+		h.mu.Unlock()
+		fail(c, http.StatusConflict, "an import or removal is already running")
+
+		return
+	}
+
+	h.removal = r
+	h.mu.Unlock()
+
+	go func() {
+		links, deleted, err := h.jobs.remove(context.Background(), source, func(l, d int64) {
+			h.mu.Lock()
+			r.Links, r.Deleted = l, d
+			h.mu.Unlock()
+		})
+
+		h.mu.Lock()
+		r.Links, r.Deleted, r.Running = links, deleted, false
+		if err != nil {
+			r.Error = err.Error()
+		}
+		h.mu.Unlock()
+
+		if err != nil {
+			h.logger.Errorw("dbimport: removing an import failed", "source", source, "error", err)
+			return
+		}
+
+		if db, dbErr := h.jobs.db.Get(); dbErr == nil {
+			_ = db.Exec(`UPDATE import_jobs SET phase = ?, removed = ? WHERE source = ? AND phase IN ('complete', 'failed', 'cancelled')`,
+				PhaseRemoved, deleted, source).Error
+		}
+
+		h.logger.Infow("dbimport: import removed", "source", source, "links", links, "torrents_deleted", deleted)
+	}()
+
+	c.JSON(http.StatusAccepted, gin.H{"removal": r})
 }
 
 // isValidSourceName allows only safe characters for source keys.
 func isValidSourceName(s string) bool {
 	for _, r := range s {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
-			(r >= '0' && r <= '9') || r == '-' || r == '_') {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' && r != '_' {
 			return false
 		}
 	}
+
 	return len(s) > 0 && len(s) <= 64
 }
+
+var _ = os.Remove

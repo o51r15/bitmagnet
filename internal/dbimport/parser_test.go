@@ -1,275 +1,368 @@
 package dbimport
 
 import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha1"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/anacrolix/torrent/bencode"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
 )
 
 const (
 	h1 = "0123456789abcdef0123456789abcdef01234567"
 	h2 = "89abcdef0123456789abcdef0123456789abcdef"
+	h3 = "fedcba9876543210fedcba9876543210fedcba98"
 )
 
-func b64(t *testing.T, hexHash string, raw bool) string {
+func readAll(t *testing.T, format Format, in string, opts Options) ([]ParsedItem, []TableStats) {
 	t.Helper()
 
-	b, err := hex.DecodeString(hexHash)
+	var items []ParsedItem
+
+	tables, err := ParseStream(format, strings.NewReader(in), opts, func(it ParsedItem) error {
+		items = append(items, it)
+		return nil
+	})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("parse: %v", err)
 	}
 
-	if raw {
-		return base64.RawStdEncoding.EncodeToString(b)
-	}
-
-	return base64.StdEncoding.EncodeToString(b)
+	return items, tables
 }
 
 func TestDetectFormat(t *testing.T) {
 	cases := map[string]Format{
-		"info_hash,name\n" + h1 + ",x":                   FormatCSV,
-		"":                                                FormatCSV,
-		`{"InfoHash":"` + h1 + `"}`:                       FormatNDJSON,
-		"  \n{\"InfoHash\":\"x\"}":                        FormatNDJSON,
-		"INSERT INTO t VALUES (1)":                        FormatSQL,
-		"insert into t values (1)":                        FormatSQL,
-		"CREATE TABLE t (x int);":                         FormatSQL,
-		"-- MySQL dump":                                   FormatSQL,
-		"BEGIN;":                                          FormatSQL,
-		"SQLite format 3\x00" + strings.Repeat("\x00", 8): FormatSQLite,
+		"info_hash,name\n" + h1 + ",x":                                            FormatCSV,
+		"\xef\xbb\xbfinfo_hash,name\n":                                            FormatCSV,
+		`{"info_hash":"` + h1 + `"}`:                                              FormatNDJSON,
+		`[{"info_hash":"` + h1 + `"}]`:                                            FormatJSON,
+		"--\n-- PostgreSQL database dump\n--\n\nSET statement_timeout = 0;":       FormatSQL,
+		"-- MySQL dump 10.13\n/*!40101 SET @OLD=@@X */;\nDROP TABLE IF EXISTS t;": FormatSQL,
+		"/*!40101 SET NAMES utf8 */;\nINSERT INTO t VALUES (1);":                  FormatSQL,
+		"DROP TABLE IF EXISTS `torrents`;":                                        FormatSQL,
+		"PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;":                            FormatSQL,
+		"SQLite format 3\x00rest":                                                 FormatSQLite,
 	}
-
 	for in, want := range cases {
 		if got := DetectFormat([]byte(in)); got != want {
-			t.Errorf("DetectFormat(%q) = %s, want %s", in, got, want)
+			t.Errorf("%q: got %s, want %s", in[:min(len(in), 30)], got, want)
 		}
 	}
 }
 
-func TestDetectFormatFromReaderReplaysPeekedBytes(t *testing.T) {
-	body := `{"InfoHash":"` + h1 + `","Name":"a"}` + "\n" + strings.Repeat(" ", 5000) + "\n" +
-		`{"InfoHash":"` + h2 + `","Name":"b"}`
+func TestCSV(t *testing.T) {
+	b64 := base64.StdEncoding.EncodeToString(mustHex(h2))
+	in := "Name;Hash(B64);Size;Category;Date\n" +
+		"Ubuntu, 24.04;" + b64 + ";123456789;Software;2024-04-25\n" +
+		"Too;" + h1 + ";1\n" + // fewer fields than the header
+		"Extra;" + h3 + ";5;Movies;2020-01-01;unexpected;more\n" + // more fields
+		"No hash;nothing;3;tv;\n"
 
-	format, r := DetectFormatFromReader(strings.NewReader(body))
-	if format != FormatNDJSON {
-		t.Fatalf("format = %s", format)
+	items, tables := readAll(t, FormatCSV, in, Options{})
+	if len(items) != 3 || tables[0].Bad != 1 {
+		t.Fatalf("want 3 items and 1 bad row, got %d items, stats %+v", len(items), tables[0])
 	}
 
-	items, err := ParseNDJSON(r)
-	if err != nil {
-		t.Fatal(err)
+	if items[0].InfoHash != h2 || items[0].Name != "Ubuntu, 24.04" || items[0].Size != 123456789 ||
+		items[0].ContentType.ContentType != model.ContentTypeSoftware || items[0].PublishedAt.Year() != 2024 {
+		t.Errorf("first row: %+v", items[0])
 	}
 
+	if items[2].ContentType.ContentType != model.ContentTypeMovie {
+		t.Errorf("ragged row lost its category: %+v", items[2])
+	}
+
+	// no header, magnet links
+	items, _ = readAll(t, FormatCSV, "magnet:?xt=urn:btih:"+h1+"&dn=Some+Name,7\n"+h2+",Other,99999999\n", Options{})
+	if len(items) != 2 || items[0].InfoHash != h1 || items[1].Name != "Other" || items[1].Size != 99999999 {
+		t.Errorf("headerless: %+v", items)
+	}
+}
+
+func TestNDJSON(t *testing.T) {
+	long := `{"info_hash":"` + h3 + `","name":"` + strings.Repeat("x", maxJSONLine+10) + `"}`
+	in := `{"InfoHash":"` + h1 + `","Name":"Old style","Size":10}` + "\n" +
+		`{"info_hash":"` + h2 + `","title":"Alias","size":"20","category":"tv"}` + "\n" +
+		"not json\n" + long + "\n" +
+		`{"hash":"` + strings.ToUpper(h3) + `","name":"After the long line"}` + "\n"
+
+	items, tables := readAll(t, FormatNDJSON, in, Options{})
+	if len(items) != 3 || tables[0].Bad != 2 {
+		t.Fatalf("want 3 items, 2 bad; got %d, %+v", len(items), tables[0])
+	}
+
+	if items[1].Name != "Alias" || items[1].Size != 20 || items[1].ContentType.ContentType != model.ContentTypeTvShow {
+		t.Errorf("aliases: %+v", items[1])
+	}
+
+	if items[2].Name != "After the long line" || items[2].InfoHash != h3 {
+		t.Errorf("reading stopped at the long line: %+v", items[2])
+	}
+
+	items, _ = readAll(t, FormatJSON, `[{"infohash":"`+h1+`","name":"a"},{"infohash":"`+h2+`"}]`, Options{})
 	if len(items) != 2 {
-		t.Fatalf("expected both items after replay, got %d", len(items))
+		t.Errorf("json array: %+v", items)
 	}
 }
 
-func TestDetectCSVDelimiter(t *testing.T) {
-	for header, want := range map[string]rune{
-		"a,b,c": ',', "a\tb": '\t', "a;b": ';', "a|b": '|', "single": ',',
-	} {
-		if got := detectCSVDelimiter(header); got != want {
-			t.Errorf("detectCSVDelimiter(%q) = %q, want %q", header, got, want)
-		}
+func TestSQLMySQLDump(t *testing.T) {
+	in := "-- MySQL dump 10.13\n/*!40101 SET NAMES utf8mb4 */;\n" +
+		"DROP TABLE IF EXISTS `files`;\nCREATE TABLE `files` (\n  `id` int NOT NULL,\n  `info_hash` char(40),\n  `path` text,\n  PRIMARY KEY (`id`)\n);\n" +
+		"INSERT INTO `files` VALUES (1,'" + h1 + "','a.mkv'),(2,'" + h1 + "','b.mkv');\n" +
+		"CREATE TABLE `torrents` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `name` varchar(255) DEFAULT 'x,y',\n  `hash` binary(20),\n  `size` bigint,\n  `added` int,\n  KEY `idx` (`hash`)\n) ENGINE=InnoDB;\n" +
+		"INSERT INTO `torrents` VALUES (1,'It\\'s; a (test), ok',0x" + h2 + ",1000,1600000000),\n" +
+		"(2,'Binary',_binary '" + string(mustHex(h3)) + "',2000,NULL);\n" +
+		"INSERT IGNORE INTO `torrents` (`hash`,`name`) VALUES ('" + h1 + "','With cols');\n"
+
+	items, tables := readAll(t, FormatSQL, in, Options{Table: "torrents"})
+	if len(tables) != 2 || tables[0].Name != "files" || tables[1].Rows != 3 || tables[1].HashColumn != "hash" {
+		t.Fatalf("tables: %+v", tables)
+	}
+
+	if len(items) != 3 {
+		t.Fatalf("want 3 torrents, got %+v", items)
+	}
+
+	if items[0].InfoHash != h2 || items[0].Name != "It's; a (test), ok" || items[0].Size != 1000 || items[0].PublishedAt.IsZero() {
+		t.Errorf("0x row: %+v", items[0])
+	}
+
+	if items[1].InfoHash != h3 || items[1].Name != "Binary" {
+		t.Errorf("_binary row: %+v", items[1])
+	}
+
+	if items[2].InfoHash != h1 || items[2].Name != "With cols" {
+		t.Errorf("column list row: %+v", items[2])
 	}
 }
 
-func TestTryDecodeHashField(t *testing.T) {
-	cases := map[string]string{
-		strings.ToUpper(h1):    h1,
-		"  " + h1 + "  ":       h1,
-		b64(t, h1, false):      h1,
-		b64(t, h1, true):       h1,
-		"not a hash":           "",
-		h1[:39]:                "",
-		"QUJDREVGR0hJSktMTU5P": "", // valid base64, wrong length
+func TestSQLPgDump(t *testing.T) {
+	in := "--\n-- PostgreSQL database dump\n--\n\nSET standard_conforming_strings = on;\n" +
+		"CREATE TABLE public.torrents (\n    info_hash bytea NOT NULL,\n    name text NOT NULL,\n    size bigint\n);\n" +
+		"COPY public.torrents (info_hash, name, size) FROM stdin;\n" +
+		"\\\\x" + h1 + "\tTab\\there\t100\n" +
+		"\\\\x" + h2 + "\tC:\\\\path\t\\N\n" +
+		"\\.\n\n" +
+		"INSERT INTO public.torrents VALUES ('\\x" + h3 + "', 'C:\\dir ends with\\', 5);\n"
+
+	items, _ := readAll(t, FormatSQL, in, Options{})
+	if len(items) != 3 {
+		t.Fatalf("want 3, got %+v", items)
 	}
 
-	for in, want := range cases {
-		if got := tryDecodeHashField(in); got != want {
-			t.Errorf("tryDecodeHashField(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestParseContentType(t *testing.T) {
-	cases := map[string]model.ContentType{
-		"Movies": model.ContentTypeMovie, "movies_x264": model.ContentTypeMovie,
-		"TV": model.ContentTypeTvShow, "tv_sd": model.ContentTypeTvShow, "Television": model.ContentTypeTvShow,
-		"Audio": model.ContentTypeMusic, "music_mp3": model.ContentTypeMusic,
-		"books": model.ContentTypeEbook, "Comics": model.ContentTypeComic,
-		"audiobook": model.ContentTypeAudiobook, "games_pc_iso": model.ContentTypeGame,
-		"Apps": model.ContentTypeSoftware, "software_pc": model.ContentTypeSoftware,
-		"XXX": model.ContentTypeXxx, "porn": model.ContentTypeXxx,
+	if items[0].InfoHash != h1 || items[0].Name != "Tab\there" || items[0].Size != 100 {
+		t.Errorf("copy row: %+v", items[0])
 	}
 
-	for in, want := range cases {
-		got := parseContentType(in)
-		if !got.Valid || got.ContentType != want {
-			t.Errorf("parseContentType(%q) = %+v, want %s", in, got, want)
-		}
+	if items[1].Name != `C:\path` {
+		t.Errorf("copy escapes: %q", items[1].Name)
 	}
 
-	if got := parseContentType("other"); got.Valid {
-		t.Errorf("expected invalid for unknown category, got %+v", got)
+	if items[2].InfoHash != h3 || items[2].Name != `C:\dir ends with\` || items[2].Size != 5 {
+		t.Errorf("pg insert with literal backslashes: %+v", items[2])
 	}
 }
 
-func TestParseCSVStream(t *testing.T) {
-	t.Run("comma with header", func(t *testing.T) {
-		items, err := ParseCSV(strings.NewReader(
-			"info_hash,name,size,category,seeders,leechers,date\n" +
-				strings.ToUpper(h1) + ",\"Name, with comma\",1024,Movies,5,2,2026-07-17\n" +
-				"garbage,skip me,1,tv,0,0,\n" +
-				h2 + ",Second,2048,tv_sd,0,0,1784284200\n"))
-		if err != nil {
-			t.Fatal(err)
+func TestSQLHugeStatement(t *testing.T) {
+	var b strings.Builder
+
+	b.WriteString("INSERT INTO t (info_hash, name) VALUES ")
+
+	n := 120000 // about 12 MB on one line
+	for i := range n {
+		if i > 0 {
+			b.WriteByte(',')
 		}
 
-		if len(items) != 2 {
-			t.Fatalf("expected 2 valid rows, got %d: %+v", len(items), items)
-		}
+		b.WriteString("('" + h1 + "','name number ")
+		b.WriteString(strings.Repeat("x", 40))
+		b.WriteString("')")
+	}
 
-		a := items[0]
-		if a.InfoHash != h1 || a.Name != "Name, with comma" || a.Size != 1024 ||
-			a.ContentType.ContentType != model.ContentTypeMovie || a.Seeders != 5 || a.Leechers != 2 ||
-			!a.PublishedAt.Equal(time.Date(2026, 7, 17, 0, 0, 0, 0, time.UTC)) {
-			t.Errorf("row 1 parsed wrong: %+v", a)
-		}
+	b.WriteString(";\nINSERT INTO t (info_hash, name) VALUES ('" + h2 + "','after');\n")
 
-		if !items[1].PublishedAt.Equal(time.Unix(1784284200, 0).UTC()) {
-			t.Errorf("unix timestamp date parsed wrong: %v", items[1].PublishedAt)
-		}
-	})
-
-	t.Run("semicolon, hash header, base64 column", func(t *testing.T) {
-		items, err := ParseCSV(strings.NewReader(
-			"#ADDED;HASH(B64);NAME;SIZE(BYTES)\n" +
-				"2015-Oct-27 04:10:22;" + b64(t, h1, false) + ";Old dump row;99\n"))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if len(items) != 1 || items[0].InfoHash != h1 || items[0].Name != "Old dump row" {
-			t.Fatalf("got %+v", items)
-		}
-	})
-
-	t.Run("no recognizable hash header falls back to first data row", func(t *testing.T) {
-		items, err := ParseCSV(strings.NewReader("col_a,col_b\nrow one," + h1 + "\nrow two," + h2 + "\n"))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if len(items) != 2 || items[0].InfoHash != h1 || items[1].InfoHash != h2 {
-			t.Fatalf("got %+v", items)
-		}
-	})
-
-	t.Run("no hash anywhere is an error", func(t *testing.T) {
-		if _, err := ParseCSV(strings.NewReader("a,b\nx,y\n")); err == nil {
-			t.Fatal("expected error")
-		}
-	})
+	items, _ := readAll(t, FormatSQL, b.String(), Options{})
+	if len(items) != n+1 || items[n].Name != "after" {
+		t.Fatalf("got %d items", len(items))
+	}
 }
 
-func TestParseNDJSONStream(t *testing.T) {
-	items, err := ParseNDJSON(strings.NewReader(
-		`{"InfoHash":"` + strings.ToUpper(h1) + `","Name":"a","Size":10,"ContentType":"movie","PublishedAt":"2026-07-17T00:00:00Z"}` + "\n" +
-			"not json\n\n" +
-			`{"InfoHash":"short","Name":"bad"}` + "\n" +
-			`{"InfoHash":"` + h2 + `","Name":"b"}`))
+func mustHex(s string) []byte {
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		panic(err)
+	}
+
+	return b
+}
+
+func TestSQLiteMagneticoAndTorrentFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "m.sqlite3")
+
+	db, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(items) != 2 || items[0].InfoHash != h1 || items[0].Size != 10 ||
-		items[0].ContentType.ContentType != model.ContentTypeMovie || items[0].PublishedAt.IsZero() {
-		t.Fatalf("got %+v", items)
-	}
-}
+	mustExec := func(q string, args ...any) {
+		t.Helper()
 
-func TestParseSQLStream(t *testing.T) {
-	t.Run("single-line insert with column list", func(t *testing.T) {
-		items, err := ParseSQL(strings.NewReader(
-			"INSERT INTO `torrents` (`id`, `name`, `size`, `hash`, `category`) VALUES " +
-				"(1, 'It''s (a) name, with commas', 2048, '" + strings.ToUpper(h1) + "', 'Movies')," +
-				"(2, 'Second', NULL, '" + h2 + "', NULL);\n"))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if len(items) != 2 {
-			t.Fatalf("expected 2 items, got %+v", items)
-		}
-
-		if items[0].InfoHash != h1 || items[0].Name != "It's (a) name, with commas" || items[0].Size != 2048 ||
-			items[0].ContentType.ContentType != model.ContentTypeMovie {
-			t.Errorf("row 1 wrong: %+v", items[0])
-		}
-
-		if items[1].InfoHash != h2 || items[1].Size != 0 || items[1].ContentType.Valid {
-			t.Errorf("row 2 wrong: %+v", items[1])
-		}
-	})
-
-	t.Run("multi-line phpMyAdmin insert", func(t *testing.T) {
-		items, err := ParseSQL(strings.NewReader(
-			"INSERT INTO `t` (`hash`, `title`) VALUES\n" +
-				"('" + h1 + "', 'one'),\n" +
-				"('" + h2 + "', 'two');\n" +
-				"CREATE TABLE other (x int);\n" +
-				"('" + h1 + "', 'must not be parsed: insert ended');\n"))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if len(items) != 2 || items[0].Name != "one" || items[1].Name != "two" {
-			t.Fatalf("got %+v", items)
-		}
-	})
-
-	t.Run("postgres bytea hash without column list", func(t *testing.T) {
-		items, err := ParseSQL(strings.NewReader(
-			`INSERT INTO torrents VALUES ('\\x` + h1 + `', 'Bytea named torrent', 5000000, 3);` + "\n"))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if len(items) != 1 || items[0].InfoHash != h1 || items[0].Name != "Bytea named torrent" ||
-			items[0].Size != 5000000 {
-			t.Fatalf("got %+v", items)
-		}
-	})
-}
-
-func TestParseDateFlexible(t *testing.T) {
-	want := time.Date(2015, 10, 27, 4, 10, 22, 0, time.UTC)
-
-	for _, in := range []string{"2015-10-27T04:10:22Z", "2015-10-27 04:10:22", "2015-Oct-27 04:10:22",
-		"27 Oct 2015 04:10:22", "1445919022"} {
-		if got := parseDateFlexible(in); !got.Equal(want) {
-			t.Errorf("parseDateFlexible(%q) = %v", in, got)
+		if _, err := db.Exec(q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
 		}
 	}
 
-	for _, in := range []string{"", "12345", "yesterday"} {
-		if got := parseDateFlexible(in); !got.IsZero() {
-			t.Errorf("parseDateFlexible(%q) = %v, want zero", in, got)
+	// magnetico: hash stored as a 20-byte BLOB
+	mustExec(`CREATE TABLE torrents (id INTEGER PRIMARY KEY, info_hash BLOB, name TEXT, total_size INTEGER, discovered_on INTEGER)`)
+	mustExec(`CREATE TABLE files (id INTEGER PRIMARY KEY, torrent_id INTEGER, size INTEGER, path TEXT)`)
+	mustExec(`INSERT INTO torrents VALUES (1, ?, 'Magnetico one', 5000, 1600000000)`, mustHex(h1))
+	mustExec(`INSERT INTO torrents VALUES (2, ?, 'Magnetico two', 6000, 1600000001)`, mustHex(h2))
+	db.Close()
+
+	var items []ParsedItem
+
+	tables, err := ParseSQLite(path, Options{}, func(it ParsedItem) error {
+		items = append(items, it)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(items) != 2 || items[0].InfoHash != h1 || items[1].Size != 6000 || items[0].PublishedAt.IsZero() || tables[0].Name != "torrents" {
+		t.Fatalf("magnetico: %+v %+v", items, tables)
+	}
+
+	// The Pirate Bay: .torrent files in a separate table
+	path2 := filepath.Join(dir, "tpb.sqlite")
+	db, _ = sql.Open("sqlite", "file:"+path2)
+
+	info := map[string]any{"name": "x", "piece length": 16384, "pieces": strings.Repeat("a", 20), "length": 1}
+
+	rawInfo, _ := bencode.Marshal(info)
+	file, _ := bencode.Marshal(map[string]any{"announce": "udp://t", "info": bencode.Bytes(rawInfo)})
+	sum := sha1.Sum(rawInfo)
+
+	for _, q := range []string{
+		`CREATE TABLE torrentinfo (id INTEGER, title TEXT, size INTEGER, cat INTEGER, dt TEXT)`,
+		`CREATE TABLE torrents (id INTEGER, file BLOB)`,
+		`CREATE TABLE cat (id INTEGER, title TEXT)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
 		}
+	}
+
+	_, _ = db.Exec(`INSERT INTO torrentinfo VALUES (7, 'From a file', 42, 205, '2015-10-27 04:10:22')`)
+	_, _ = db.Exec(`INSERT INTO torrents VALUES (7, ?)`, file)
+	db.Close()
+
+	items = nil
+
+	if _, err := ParseSQLite(path2, Options{}, func(it ParsedItem) error {
+		items = append(items, it)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(items) != 1 || items[0].InfoHash != hex.EncodeToString(sum[:]) ||
+		items[0].ContentType.ContentType != model.ContentTypeTvShow || items[0].Name != "From a file" {
+		t.Fatalf("tpb: %+v", items)
+	}
+
+	// a bare info dictionary hashes whole
+	if got := infoHashOfTorrentFile(rawInfo); got != hex.EncodeToString(sum[:]) {
+		t.Errorf("bare info: %s", got)
 	}
 }
 
-func TestAnalyzeStream(t *testing.T) {
-	res := AnalyzeStream(strings.NewReader("hash,category\n" + h1 + ",movies\n" + h2 + ",unknownthing\n"))
-	if res.Format != FormatCSV || res.TotalRows != 2 || res.Categories["movie"] != 1 ||
-		res.Categories["unknown"] != 1 || res.Errors != 0 {
-		t.Fatalf("got %+v", res)
+func TestUploadGzipAndAnalysis(t *testing.T) {
+	s := newUploadStore(t.TempDir(), 0)
+
+	var csv strings.Builder
+
+	csv.WriteString("info_hash,name,category\n")
+
+	for i := range 300 {
+		h := sha1.Sum([]byte{byte(i), byte(i >> 8)})
+		cat := "movies"
+
+		if i%3 == 0 {
+			cat = "tv"
+		}
+
+		csv.WriteString(hex.EncodeToString(h[:]) + ",Name " + strings.Repeat("y", i%7) + "," + cat + "\n")
+	}
+
+	var gz bytes.Buffer
+
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write([]byte(csv.String()))
+	_ = zw.Close()
+
+	u, err := s.save("dump.csv.gz", &gz)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if u.Format != FormatCSV || u.Compression != CompressionGzip {
+		t.Fatalf("upload %+v", u)
+	}
+
+	a, err := s.analyze(u, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if a.Rows != 300 || !a.Complete || a.Categories["tv_show"] != 100 || len(a.Samples) != sampleRows {
+		t.Fatalf("analysis %+v", a)
+	}
+
+	s.remove(u.ID)
+
+	if _, err := os.Stat(s.dataPath(u.ID)); !os.IsNotExist(err) {
+		t.Error("upload not removed")
+	}
+
+	// the size limit
+	small := newUploadStore(t.TempDir(), 10)
+	if _, err := small.save("x.csv", strings.NewReader(strings.Repeat("a", 100))); err == nil {
+		t.Error("over the limit should fail")
+	}
+}
+
+func TestHashForms(t *testing.T) {
+	raw := mustHex(h1)
+	cases := map[string]string{
+		h1:                                     h1,
+		strings.ToUpper(h1):                    h1,
+		`\x` + h1:                              h1,
+		"0x" + h1:                              h1,
+		base64.StdEncoding.EncodeToString(raw): h1,
+		"magnet:?xt=urn:btih:" + h1 + "&dn=x":  h1,
+		"short":                                "",
+	}
+	for in, want := range cases {
+		if got := hashFromText(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+
+	if got := hashFromBytes(raw); got != h1 {
+		t.Errorf("binary: %s", got)
+	}
+
+	if cleanText("a\x00b\xff") != "ab" {
+		t.Error("cleanText")
 	}
 }

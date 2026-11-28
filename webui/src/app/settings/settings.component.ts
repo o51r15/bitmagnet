@@ -47,7 +47,11 @@ export const settingsSections: SettingsSection[] = [
       "metadata_backlog.",
     ],
   },
-  { key: "storage", icon: "storage", prefixes: ["storage_guard.", "db_trim."] },
+  {
+    key: "storage",
+    icon: "storage",
+    prefixes: ["storage_guard.", "db_trim.", "db_import."],
+  },
   {
     key: "network",
     icon: "lan",

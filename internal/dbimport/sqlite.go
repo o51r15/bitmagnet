@@ -5,10 +5,8 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"io"
-	"os"
+	"sort"
 	"strings"
-	"time"
 
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
@@ -18,547 +16,429 @@ import (
 // FormatSQLite identifies a SQLite database file.
 const FormatSQLite Format = "sqlite"
 
-// sqliteMagic is the first 16 bytes of every SQLite database file.
 const sqliteMagic = "SQLite format 3\x00"
 
-// IsSQLite checks if the first bytes match the SQLite file header.
+// IsSQLite checks the SQLite file header.
 func IsSQLite(data []byte) bool {
 	return len(data) >= 16 && string(data[:16]) == sqliteMagic
 }
 
-// SaveToTemp writes a reader to a temporary file and returns the path.
-// The caller is responsible for removing the file.
-func SaveToTemp(r io.Reader, limit int64) (string, error) {
-	f, err := os.CreateTemp("", "dbimport-*.sqlite")
-	if err != nil {
-		return "", fmt.Errorf("creating temp file: %w", err)
-	}
-	path := f.Name()
+func quoteIdent(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
 
-	cr := &countingReader{r: r, limit: limit}
-	_, err = io.Copy(f, cr)
-	f.Close()
-	if err != nil {
-		os.Remove(path)
-		return "", fmt.Errorf("writing temp file: %w", err)
-	}
-	if cr.exceeded {
-		os.Remove(path)
-		return "", fmt.Errorf("file exceeds maximum size of %d bytes", limit)
-	}
-	return path, nil
-}
-
-// sqliteTableInfo holds column names for a discovered torrent table.
-type sqliteTableInfo struct {
-	table   string
-	hashCol string
-	nameCol string
-	sizeCol string
-	catCol  string
-	dateCol string
-}
-
-// sqliteMode indicates how to extract torrents from the SQLite database.
-type sqliteMode int
-
-const (
-	sqliteModeSimple   sqliteMode = iota // Single table with hash column
-	sqliteModeTorrentBlob               // TPB-style: metadata table + torrent BLOB table
-)
-
-// sqliteDiscovery holds the result of schema discovery.
-type sqliteDiscovery struct {
-	mode sqliteMode
-	// For sqliteModeSimple:
-	info *sqliteTableInfo
-	// For sqliteModeTorrentBlob:
-	metaTable  string // e.g. "torrentinfo"
-	blobTable  string // e.g. "torrents"
-	catTable   string // e.g. "cat" (optional)
-	nameCol    string
-	sizeCol    string
-	catCol     string
-	dateCol    string
-}
-
-// discoverSchema finds the best table and column mapping in a SQLite DB.
-// Supports both single-table (RARBG-style) and multi-table (TPB-style) schemas.
-func discoverSchema(db *sql.DB) (*sqliteDiscovery, error) {
-	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type='table'")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var tables []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err == nil {
-			tables = append(tables, name)
-		}
-	}
-
-	// First try: single table with a hash column (RARBG style).
-	for _, table := range tables {
-		info := tryMapColumns(db, table)
-		if info != nil {
-			return &sqliteDiscovery{mode: sqliteModeSimple, info: info}, nil
-		}
-	}
-
-	// Second try: TPB-style with separate metadata and torrent BLOB tables.
-	// Look for a table with a BLOB "file" column (the .torrent files) and
-	// a metadata table with title/size/date columns.
-	disc := tryDiscoverTPBSchema(db, tables)
-	if disc != nil {
-		return disc, nil
-	}
-
-	return nil, fmt.Errorf("no table with a recognizable info_hash column or torrent BLOB found")
-}
-
-// tryDiscoverTPBSchema checks for TPB-style schema: a torrent BLOB table
-// (with id + file BLOB) and a metadata table (with title, size, date, etc.).
-func tryDiscoverTPBSchema(db *sql.DB, tables []string) *sqliteDiscovery {
-	var blobTable, catTable string
-
-	for _, table := range tables {
-		cols := getColumnInfo(db, table)
-		// Check for BLOB table (has "file" column of type BLOB).
-		for _, col := range cols {
-			if strings.EqualFold(col.name, "file") && strings.Contains(strings.ToUpper(col.colType), "BLOB") {
-				blobTable = table
-			}
-		}
-		// Check for category lookup table (has "id" and "title" only).
-		if len(cols) == 2 {
-			hasID, hasTitle := false, false
-			for _, col := range cols {
-				if strings.EqualFold(col.name, "id") {
-					hasID = true
-				}
-				if strings.EqualFold(col.name, "title") {
-					hasTitle = true
-				}
-			}
-			if hasID && hasTitle {
-				catTable = table
-			}
-		}
-	}
-
-	if blobTable == "" {
-		return nil
-	}
-
-	// Find the metadata table — the one with the most useful columns
-	// (title, size, date, cat) that isn't the blob or cat table.
-	for _, table := range tables {
-		if table == blobTable || table == catTable {
-			continue
-		}
-		cols := getColumnInfo(db, table)
-		disc := &sqliteDiscovery{
-			mode:      sqliteModeTorrentBlob,
-			blobTable: blobTable,
-			metaTable: table,
-			catTable:  catTable,
-		}
-		for _, col := range cols {
-			lower := strings.ToLower(col.name)
-			switch {
-			case matchesAny(lower, "name", "title", "torrent_name"):
-				disc.nameCol = col.name
-			case matchesAny(lower, "size", "length", "total_size"):
-				disc.sizeCol = col.name
-			case matchesAny(lower, "category", "content_type", "type", "cat"):
-				disc.catCol = col.name
-			case matchesAny(lower, "date", "dt", "published", "published_at", "added", "created_at"):
-				disc.dateCol = col.name
-			}
-		}
-		if disc.nameCol != "" {
-			return disc
-		}
-	}
-	return nil
-}
-
-type columnInfo struct {
+type sqliteColumn struct {
 	name    string
 	colType string
 }
 
-func getColumnInfo(db *sql.DB, table string) []columnInfo {
-	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+func sqliteColumns(db *sql.DB, table string) []sqliteColumn {
+	rows, err := db.Query("PRAGMA table_info(" + quoteIdent(table) + ")")
 	if err != nil {
 		return nil
 	}
 	defer rows.Close()
 
-	var cols []columnInfo
+	var cols []sqliteColumn
+
 	for rows.Next() {
-		var cid int
-		var name, ct string
-		var notNull, pk int
-		var dflt sql.NullString
-		if err := rows.Scan(&cid, &name, &ct, &notNull, &dflt, &pk); err != nil {
-			continue
+		var (
+			cid, notNull, pk int
+			name, ct         string
+			dflt             sql.NullString
+		)
+
+		if rows.Scan(&cid, &name, &ct, &notNull, &dflt, &pk) == nil {
+			cols = append(cols, sqliteColumn{name: name, colType: ct})
 		}
-		cols = append(cols, columnInfo{name: name, colType: ct})
 	}
+
 	return cols
 }
 
-func tryMapColumns(db *sql.DB, table string) *sqliteTableInfo {
-	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
+// sqliteTable is a table that can be imported, with how to read it.
+type sqliteTable struct {
+	TableStats
+	cols []string
+	m    columnMap
+	// torrent-file mode (The Pirate Bay dumps): metadata joined to a table of
+	// .torrent files, the hash computed from each file
+	blobTable, blobCol, catTable string
+}
 
-	info := &sqliteTableInfo{table: table}
+func sqliteTables(db *sql.DB) ([]sqliteTable, error) {
+	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+	if err != nil {
+		return nil, err
+	}
+
+	var names []string
+
 	for rows.Next() {
-		var cid int
-		var name, colType string
-		var notNull, pk int
-		var dflt sql.NullString
-		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+		var n string
+		if rows.Scan(&n) == nil {
+			names = append(names, n)
+		}
+	}
+
+	rows.Close()
+
+	var (
+		out                []sqliteTable
+		blobTable, blobCol string
+		catTable           string
+	)
+
+	for _, name := range names {
+		cols := sqliteColumns(db, name)
+		colNames := make([]string, len(cols))
+
+		for i, c := range cols {
+			colNames[i] = c.name
+
+			if strings.EqualFold(c.name, "file") && strings.Contains(strings.ToUpper(c.colType), "BLOB") {
+				blobTable, blobCol = name, c.name
+			}
+		}
+
+		if len(cols) == 2 && findIn([]string{normColumn(cols[0].name), normColumn(cols[1].name)}, []string{"id"}) >= 0 &&
+			findIn([]string{normColumn(cols[0].name), normColumn(cols[1].name)}, []string{"title"}) >= 0 {
+			catTable = name
+		}
+
+		m := mapColumns(colNames)
+		if !m.known() {
 			continue
 		}
-		lower := strings.ToLower(name)
-		switch {
-		case matchesAny(lower, "hash", "info_hash", "infohash", "btih"):
-			info.hashCol = name
-		case matchesAny(lower, "name", "title", "torrent_name"):
-			info.nameCol = name
-		case matchesAny(lower, "size", "length", "total_size"):
-			info.sizeCol = name
-		case matchesAny(lower, "category", "content_type", "type", "cat"):
-			info.catCol = name
-		case matchesAny(lower, "date", "dt", "published", "published_at", "added", "created_at"):
-			info.dateCol = name
+
+		t := sqliteTable{TableStats: TableStats{Name: name, Columns: colNames}, cols: colNames, m: m}
+		if m.hash >= 0 {
+			t.HashColumn = colNames[m.hash]
+		} else {
+			t.HashColumn = colNames[m.magnet]
+		}
+
+		_ = db.QueryRow("SELECT count(*) FROM " + quoteIdent(name)).Scan(&t.Rows)
+		out = append(out, t)
+	}
+
+	// The Pirate Bay layout: no hash column anywhere, but a table of .torrent
+	// files and a metadata table with titles.
+	if len(out) == 0 && blobTable != "" {
+		for _, name := range names {
+			if name == blobTable || name == catTable {
+				continue
+			}
+
+			cols := sqliteColumns(db, name)
+			colNames := make([]string, len(cols))
+
+			for i, c := range cols {
+				colNames[i] = c.name
+			}
+
+			m := mapColumns(colNames)
+			if m.name < 0 {
+				continue
+			}
+
+			t := sqliteTable{
+				TableStats: TableStats{Name: name, Columns: colNames, HashColumn: blobTable + "." + blobCol},
+				cols:       colNames, m: m, blobTable: blobTable, blobCol: blobCol, catTable: catTable,
+			}
+			_ = db.QueryRow("SELECT count(*) FROM " + quoteIdent(name)).Scan(&t.Rows)
+			out = append(out, t)
 		}
 	}
 
-	if info.hashCol == "" {
-		return nil
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no table with an info hash column, magnet links or .torrent files was found")
 	}
-	return info
+
+	// Most rows first: the likely torrent table.
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Rows > out[j].Rows })
+
+	return out, nil
 }
 
-func matchesAny(val string, candidates ...string) bool {
-	for _, c := range candidates {
-		if val == c {
-			return true
-		}
-	}
-	return false
+func openSQLite(path string) (*sql.DB, error) {
+	return sql.Open("sqlite", "file:"+path+"?mode=ro")
 }
 
-// ParseSQLiteStream opens a SQLite database file and calls fn for each torrent row.
-func ParseSQLiteStream(path string, fn func(ParsedItem)) error {
-	db, err := sql.Open("sqlite", path+"?mode=ro")
+// SQLiteTables lists the importable tables, the likeliest first.
+func SQLiteTables(path string) ([]TableStats, error) {
+	db, err := openSQLite(path)
 	if err != nil {
-		return fmt.Errorf("opening sqlite db: %w", err)
+		return nil, err
 	}
 	defer db.Close()
 
-	disc, err := discoverSchema(db)
-	if err != nil {
-		return err
+	ts, err := sqliteTables(db)
+
+	out := make([]TableStats, len(ts))
+	for i, t := range ts {
+		out[i] = t.TableStats
 	}
 
-	if disc.mode == sqliteModeTorrentBlob {
-		return parseSQLiteTorrentBlob(db, disc, fn)
-	}
-
-	return parseSQLiteSimple(db, disc.info, fn)
+	return out, err
 }
 
-// parseSQLiteSimple handles the single-table case (RARBG-style).
-func parseSQLiteSimple(db *sql.DB, info *sqliteTableInfo, fn func(ParsedItem)) error {
-	// Build SELECT with discovered columns.
-	cols := []string{info.hashCol}
-	if info.nameCol != "" {
-		cols = append(cols, info.nameCol)
+// ParseSQLite reads one table (opts.Table, or the likeliest) of a SQLite file.
+func ParseSQLite(path string, opts Options, fn func(ParsedItem) error) ([]TableStats, error) {
+	db, err := openSQLite(path)
+	if err != nil {
+		return nil, fmt.Errorf("opening the SQLite file: %w", err)
 	}
-	if info.sizeCol != "" {
-		cols = append(cols, info.sizeCol)
-	}
-	if info.catCol != "" {
-		cols = append(cols, info.catCol)
-	}
-	if info.dateCol != "" {
-		cols = append(cols, info.dateCol)
+	defer db.Close()
+
+	tables, err := sqliteTables(db)
+	if err != nil {
+		return nil, err
 	}
 
-	query := fmt.Sprintf("SELECT %s FROM %s", strings.Join(cols, ", "), info.table)
-	rows, err := db.Query(query)
+	t := tables[0]
+
+	if opts.Table != "" {
+		found := false
+
+		for _, c := range tables {
+			if strings.EqualFold(c.Name, opts.Table) {
+				t, found = c, true
+				break
+			}
+		}
+
+		if !found {
+			return nil, fmt.Errorf("table %q was not found in the file", opts.Table)
+		}
+	}
+
+	st := t.TableStats
+	st.Rows, st.Bad = 0, 0
+
+	if t.blobTable != "" {
+		err = parseSQLiteTorrentFiles(db, t, &st, fn)
+	} else {
+		err = parseSQLiteTable(db, t, &st, fn)
+	}
+
+	return []TableStats{st}, stopOK(err)
+}
+
+func sqliteValue(v any) rowValue {
+	switch x := v.(type) {
+	case nil:
+		return rowValue{null: true}
+	case []byte:
+		return rowValue{text: string(x), binary: append([]byte(nil), x...)}
+	case string:
+		return rowValue{text: x}
+	case int64:
+		return rowValue{text: fmt.Sprint(x)}
+	case float64:
+		return rowValue{text: fmt.Sprintf("%.0f", x)}
+	default:
+		return rowValue{text: fmt.Sprint(x)}
+	}
+}
+
+func parseSQLiteTable(db *sql.DB, t sqliteTable, st *TableStats, fn func(ParsedItem) error) error {
+	quoted := make([]string, len(t.cols))
+	for i, c := range t.cols {
+		quoted[i] = quoteIdent(c)
+	}
+
+	rows, err := db.Query("SELECT " + strings.Join(quoted, ", ") + " FROM " + quoteIdent(t.Name))
 	if err != nil {
-		return fmt.Errorf("querying table %s: %w", info.table, err)
+		return fmt.Errorf("reading table %s: %w", t.Name, err)
 	}
 	defer rows.Close()
 
-	for rows.Next() {
-		// Build scan destinations dynamically.
-		var hashVal string
-		var nameVal, sizeVal, catVal, dateVal sql.NullString
-		dests := []interface{}{&hashVal}
-		if info.nameCol != "" {
-			dests = append(dests, &nameVal)
-		}
-		if info.sizeCol != "" {
-			dests = append(dests, &sizeVal)
-		}
-		if info.catCol != "" {
-			dests = append(dests, &catVal)
-		}
-		if info.dateCol != "" {
-			dests = append(dests, &dateVal)
-		}
+	raw := make([]any, len(t.cols))
+	dest := make([]any, len(t.cols))
 
-		if err := rows.Scan(dests...); err != nil {
-			continue
-		}
-
-		hash := strings.ToLower(strings.TrimSpace(hashVal))
-		if !validInfoHash(hash) {
-			continue
-		}
-
-		item := ParsedItem{InfoHash: hash}
-		if nameVal.Valid {
-			item.Name = nameVal.String
-		}
-		if sizeVal.Valid {
-			if n, err := parseUint(sizeVal.String); err == nil {
-				item.Size = uint(n)
-			}
-		}
-		if catVal.Valid {
-			item.ContentType = parseContentType(catVal.String)
-		}
-		if dateVal.Valid {
-			item.PublishedAt = parseDateFlex(dateVal.String)
-		}
-		fn(item)
+	for i := range raw {
+		dest[i] = &raw[i]
 	}
+
+	for rows.Next() {
+		if err := rows.Scan(dest...); err != nil {
+			st.Bad++
+			continue
+		}
+
+		item, ok := itemFromRow(t.m, func(i int) rowValue {
+			if i < 0 || i >= len(raw) {
+				return rowValue{null: true}
+			}
+
+			v := sqliteValue(raw[i])
+			if t.m.hash != i {
+				v.binary = nil // only the hash column is read as binary
+			}
+
+			return v
+		})
+		if !ok {
+			st.Bad++
+			continue
+		}
+
+		st.Rows++
+		item.Table = t.Name
+
+		if err := fn(item); err != nil {
+			return err
+		}
+	}
+
 	return rows.Err()
 }
 
-// parseSQLiteTorrentBlob handles TPB-style databases where info_hash must be
-// extracted from .torrent file BLOBs by computing SHA1 of the bencoded info dict.
-func parseSQLiteTorrentBlob(db *sql.DB, disc *sqliteDiscovery, fn func(ParsedItem)) error {
-	// Build a category lookup map if a category table exists.
-	catLookup := make(map[int]string)
-	if disc.catTable != "" {
-		catRows, err := db.Query(fmt.Sprintf("SELECT id, title FROM %s", disc.catTable))
-		if err == nil {
-			defer catRows.Close()
-			for catRows.Next() {
-				var id int
-				var title string
-				if catRows.Scan(&id, &title) == nil {
+// parseSQLiteTorrentFiles joins the metadata table to the .torrent files by
+// id and computes each info hash.
+func parseSQLiteTorrentFiles(db *sql.DB, t sqliteTable, st *TableStats, fn func(ParsedItem) error) error {
+	catLookup := map[int]string{}
+
+	if t.catTable != "" {
+		if rows, err := db.Query("SELECT id, title FROM " + quoteIdent(t.catTable)); err == nil {
+			for rows.Next() {
+				var (
+					id    int
+					title string
+				)
+
+				if rows.Scan(&id, &title) == nil {
 					catLookup[id] = title
 				}
 			}
+
+			rows.Close()
 		}
 	}
 
-	// Build the query joining metadata and blob tables.
-	var selectCols []string
-	selectCols = append(selectCols, "b.file")
-	if disc.nameCol != "" {
-		selectCols = append(selectCols, fmt.Sprintf("m.%s", disc.nameCol))
-	}
-	if disc.sizeCol != "" {
-		selectCols = append(selectCols, fmt.Sprintf("m.%s", disc.sizeCol))
-	}
-	if disc.catCol != "" {
-		selectCols = append(selectCols, fmt.Sprintf("m.%s", disc.catCol))
-	}
-	if disc.dateCol != "" {
-		selectCols = append(selectCols, fmt.Sprintf("m.%s", disc.dateCol))
+	col := func(i int) string {
+		if i < 0 {
+			return "NULL"
+		}
+
+		return "m." + quoteIdent(t.cols[i])
 	}
 
-	query := fmt.Sprintf(
-		"SELECT %s FROM %s m INNER JOIN %s b ON m.id = b.id",
-		strings.Join(selectCols, ", "),
-		disc.metaTable,
-		disc.blobTable,
-	)
+	q := fmt.Sprintf("SELECT b.%s, %s, %s, %s, %s FROM %s m JOIN %s b ON m.id = b.id",
+		quoteIdent(t.blobCol), col(t.m.name), col(t.m.size), col(t.m.cat), col(t.m.date),
+		quoteIdent(t.Name), quoteIdent(t.blobTable))
 
-	rows, err := db.Query(query)
+	rows, err := db.Query(q)
 	if err != nil {
-		return fmt.Errorf("querying torrent blob tables: %w", err)
+		return fmt.Errorf("reading .torrent files: %w", err)
 	}
 	defer rows.Close()
 
 	for rows.Next() {
-		var fileBlob []byte
-		var nameVal, sizeVal, catVal, dateVal sql.NullString
-		dests := []interface{}{&fileBlob}
-		if disc.nameCol != "" {
-			dests = append(dests, &nameVal)
-		}
-		if disc.sizeCol != "" {
-			dests = append(dests, &sizeVal)
-		}
-		if disc.catCol != "" {
-			dests = append(dests, &catVal)
-		}
-		if disc.dateCol != "" {
-			dests = append(dests, &dateVal)
-		}
+		var (
+			file                []byte
+			name, size, cat, dt any
+		)
 
-		if err := rows.Scan(dests...); err != nil {
+		if err := rows.Scan(&file, &name, &size, &cat, &dt); err != nil {
+			st.Bad++
 			continue
 		}
 
-		// Extract info_hash from the .torrent BLOB.
-		hash := extractInfoHashFromTorrent(fileBlob)
+		hash := infoHashOfTorrentFile(file)
 		if hash == "" {
+			st.Bad++
 			continue
 		}
 
-		item := ParsedItem{InfoHash: hash}
-		if nameVal.Valid {
-			item.Name = nameVal.String
-		}
-		if sizeVal.Valid {
-			if n, err := parseUint(sizeVal.String); err == nil {
-				item.Size = uint(n)
-			}
-		}
-		if catVal.Valid {
-			// TPB uses numeric category IDs — try lookup.
-			catStr := catVal.String
-			var numID int
-			if _, err := fmt.Sscanf(catStr, "%d", &numID); err == nil && numID > 0 {
-				if title, ok := catLookup[numID]; ok {
-					item.ContentType = parseTPBCategory(numID, title)
-				} else {
-					item.ContentType = parseTPBCategory(numID, "")
-				}
+		item := ParsedItem{InfoHash: hash, Table: t.Name}
+		item.Name = sqliteValue(name).text
+		item.Size = parseSize(sqliteValue(size).text)
+		item.PublishedAt = parseDateFlexible(sqliteValue(dt).text)
+
+		if c := sqliteValue(cat); !c.null {
+			var id int
+			if _, err := fmt.Sscanf(c.text, "%d", &id); err == nil && id > 0 {
+				item.ContentType = parseTPBCategory(id, catLookup[id])
 			} else {
-				item.ContentType = parseContentType(catStr)
+				item.ContentType = parseContentType(c.text)
 			}
 		}
-		if dateVal.Valid {
-			item.PublishedAt = parseDateFlex(dateVal.String)
+
+		st.Rows++
+
+		if err := fn(item); err != nil {
+			return err
 		}
-		fn(item)
 	}
+
 	return rows.Err()
 }
 
-// extractInfoHashFromTorrent computes the info_hash from a .torrent file's raw bytes.
-// It bencode-decodes to find the "info" key, then SHA1-hashes the raw bencoded info dict.
-func extractInfoHashFromTorrent(data []byte) string {
+// infoHashOfTorrentFile hashes the info dictionary exactly as stored in a
+// .torrent file. A bare info dictionary (no "info" key) is hashed whole.
+func infoHashOfTorrentFile(data []byte) string {
 	if len(data) == 0 {
 		return ""
 	}
 
-	// Decode the torrent file as a generic map.
-	var torrent map[string]interface{}
-	if err := bencode.Unmarshal(data, &torrent); err != nil {
-		return ""
+	var meta struct {
+		Info bencode.Bytes `bencode:"info"`
 	}
 
-	infoRaw, ok := torrent["info"]
-	if !ok {
-		return ""
+	if err := bencode.Unmarshal(data, &meta); err == nil && len(meta.Info) > 0 {
+		h := sha1.Sum(meta.Info)
+		return hex.EncodeToString(h[:])
 	}
 
-	// Re-encode the info dictionary to get its canonical bencoded form.
-	encoded, err := bencode.Marshal(infoRaw)
-	if err != nil {
-		return ""
+	var info struct {
+		Pieces string `bencode:"pieces"`
+		Name   string `bencode:"name"`
 	}
 
-	h := sha1.Sum(encoded)
-	return hex.EncodeToString(h[:])
+	if err := bencode.Unmarshal(data, &info); err == nil && info.Pieces != "" {
+		h := sha1.Sum(data)
+		return hex.EncodeToString(h[:])
+	}
+
+	return ""
 }
 
-// AnalyzeSQLite analyzes a SQLite database file and returns category counts.
-func AnalyzeSQLite(path string) AnalysisResult {
-	result := AnalysisResult{
-		Format:     FormatSQLite,
-		Categories: make(map[string]int),
-	}
-	err := ParseSQLiteStream(path, func(item ParsedItem) {
-		result.TotalRows++
-		catKey := "unknown"
-		if item.ContentType.Valid {
-			catKey = string(item.ContentType.ContentType)
-		}
-		result.Categories[catKey]++
-	})
-	if err != nil {
-		result.Errors++
-	}
-	return result
-}
-
-// parseTPBCategory maps TPB numeric category IDs to bitmagnet content types.
-// TPB categories: 100s=Audio, 200s=Video, 300s=Applications, 400s=Games, 500s=Porn, 600s=Other.
+// parseTPBCategory maps The Pirate Bay category ids to content types.
+// 100s audio, 200s video, 300s applications, 400s games, 500s porn, 600s other.
 func parseTPBCategory(id int, title string) model.NullContentType {
-	// Use the hundred-group to determine the broad category.
+	ct := func(t model.ContentType) model.NullContentType { return model.NewNullContentType(t) }
+
 	switch id / 100 {
-	case 1: // Audio
+	case 1:
 		if id == 102 {
-			return model.NullContentType{Valid: true, ContentType: model.ContentTypeAudiobook}
+			return ct(model.ContentTypeAudiobook)
 		}
-		return model.NullContentType{Valid: true, ContentType: model.ContentTypeMusic}
-	case 2: // Video
+
+		return ct(model.ContentTypeMusic)
+	case 2:
+		if id == 205 || id == 208 {
+			return ct(model.ContentTypeTvShow)
+		}
+
+		return ct(model.ContentTypeMovie)
+	case 3:
+		return ct(model.ContentTypeSoftware)
+	case 4:
+		return ct(model.ContentTypeGame)
+	case 5:
+		return ct(model.ContentTypeXxx)
+	case 6:
 		switch id {
-		case 205: // TV shows
-			return model.NullContentType{Valid: true, ContentType: model.ContentTypeTvShow}
-		case 208: // Highres - TV shows
-			return model.NullContentType{Valid: true, ContentType: model.ContentTypeTvShow}
-		default: // Movies, Movie clips, etc.
-			return model.NullContentType{Valid: true, ContentType: model.ContentTypeMovie}
+		case 601:
+			return ct(model.ContentTypeEbook)
+		case 602:
+			return ct(model.ContentTypeComic)
 		}
-	case 3: // Applications
-		return model.NullContentType{Valid: true, ContentType: model.ContentTypeSoftware}
-	case 4: // Games
-		return model.NullContentType{Valid: true, ContentType: model.ContentTypeGame}
-	case 5: // Porn
-		return model.NullContentType{Valid: true, ContentType: model.ContentTypeXxx}
-	case 6: // Other
-		switch id {
-		case 601: // E-books
-			return model.NullContentType{Valid: true, ContentType: model.ContentTypeEbook}
-		case 602: // Comics
-			return model.NullContentType{Valid: true, ContentType: model.ContentTypeComic}
-		}
-		return model.NullContentType{}
 	}
 
-	// Fallback: try the title string if provided.
 	if title != "" {
 		return parseContentType(title)
 	}
+
 	return model.NullContentType{}
-}
-
-func parseUint(s string) (uint64, error) {
-	s = strings.TrimSpace(s)
-	// Handle floating point sizes (some DBs store as real).
-	if strings.Contains(s, ".") {
-		var f float64
-		if _, err := fmt.Sscanf(s, "%f", &f); err == nil && f >= 0 {
-			return uint64(f), nil
-		}
-	}
-	var n uint64
-	_, err := fmt.Sscanf(s, "%d", &n)
-	return n, err
-}
-
-// parseDateFlex delegates to the unified parseDateFlexible in parser.go.
-func parseDateFlex(s string) time.Time {
-	return parseDateFlexible(s)
 }
