@@ -41,6 +41,7 @@ type harness struct {
 	db    *gorm.DB
 	store *Store
 	block *passBlocking
+	api   *api
 	srv   http.Handler
 }
 
@@ -63,11 +64,12 @@ func newHarness(t *testing.T) *harness {
 	s := NewStore(lazy.New(func() (*gorm.DB, error) { return db, nil }))
 	e := gin.New()
 
-	if err := newAPI(s, direct, cfg, zap.NewNop().Sugar()).Apply(e); err != nil {
+	a := newAPI(s, direct, cfg, zap.NewNop().Sugar())
+	if err := a.Apply(e); err != nil {
 		t.Fatal(err)
 	}
 
-	return &harness{t: t, db: db, store: s, block: bm, srv: e}
+	return &harness{t: t, db: db, store: s, block: bm, api: a, srv: e}
 }
 
 // call sends a JSON request and decodes a JSON reply into out (if not nil).
@@ -263,6 +265,8 @@ func TestNodeCallsRefuseMissingAndBadTokens(t *testing.T) {
 
 func TestNodeLimits(t *testing.T) {
 	h := newHarness(t)
+	// Slow refill, so the test does not depend on how fast calls run.
+	h.api.rate, h.api.burst = 0.1, 5
 
 	_, tok, err := h.store.Create(context.Background(), "limits")
 	if err != nil {
@@ -277,7 +281,7 @@ func TestNodeLimits(t *testing.T) {
 	// Past the burst, a runaway node is slowed down.
 	limited := false
 
-	for range nodeBurst + 5 {
+	for range 10 {
 		if h.call("POST", APIPrefix+"/heartbeat", tok, HeartbeatRequest{}, nil) == http.StatusTooManyRequests {
 			limited = true
 			break

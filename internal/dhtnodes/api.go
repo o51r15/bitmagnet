@@ -54,6 +54,8 @@ func newAPI(s *Store, direct dhtcrawler.Store, cfg dhtcrawler.Config, logger *za
 		cfg:      cfg,
 		logger:   logger.Named("dht_nodes"),
 		limiters: map[int]*rate.Limiter{},
+		rate:     nodeRate,
+		burst:    nodeBurst,
 	}
 }
 
@@ -65,6 +67,8 @@ type api struct {
 
 	mu       sync.Mutex
 	limiters map[int]*rate.Limiter
+	rate     rate.Limit
+	burst    int
 }
 
 func (*api) Key() string { return "dht_nodes_api" }
@@ -154,7 +158,7 @@ func (a *api) limiter(id int) *rate.Limiter {
 
 	l, ok := a.limiters[id]
 	if !ok {
-		l = rate.NewLimiter(nodeRate, nodeBurst)
+		l = rate.NewLimiter(a.rate, a.burst)
 		a.limiters[id] = l
 	}
 

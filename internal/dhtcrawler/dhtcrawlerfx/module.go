@@ -31,6 +31,7 @@ func New() fx.Option {
 				},
 			},
 			dhtcrawler.NewDirectStore,
+			func(s *dhtcrawler.DirectStore) dhtcrawler.Store { return s },
 			dhtcrawler.New,
 			dhtcrawler.NewDiscoveredNodes,
 			dhtcrawlerhealthcheck.New,

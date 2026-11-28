@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/concurrency"
-	"github.com/bitmagnet-io/bitmagnet/internal/database/search"
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/client"
@@ -26,10 +25,11 @@ type Params struct {
 	Client            lazy.Lazy[client.Client]
 	MetainfoRequester metainforequester.Requester
 	BanningChecker    banning.Checker `name:"metainfo_banning_checker"`
-	Search            lazy.Lazy[search.Search]
-	Store             *DirectStore
-	DiscoveredNodes   concurrency.BatchingChannel[ktable.Node] `name:"dht_discovered_nodes"`
-	Logger            *zap.SugaredLogger
+	// Store is the DirectStore on the main, or the main's node API on a
+	// remote DHT node.
+	Store           Store
+	DiscoveredNodes concurrency.BatchingChannel[ktable.Node] `name:"dht_discovered_nodes"`
+	Logger          *zap.SugaredLogger
 }
 
 type Result struct {

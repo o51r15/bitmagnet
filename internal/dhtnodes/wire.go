@@ -62,6 +62,10 @@ type Stats struct {
 	FailedRequests int64  `json:"failedRequests"`
 	LastError      string `json:"lastError,omitempty"`
 	MetaInfoPaused bool   `json:"metaInfoPaused"`
+	MainReachable  bool   `json:"mainReachable"`
+	// Dropped counts torrents lost because the buffer was full or the main
+	// rejected them.
+	Dropped int64 `json:"dropped"`
 }
 
 type HeartbeatRequest struct {
