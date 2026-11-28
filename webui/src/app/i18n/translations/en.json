@@ -885,6 +885,9 @@
     "done_counts": "{{imported}} torrents imported, {{skipped}} skipped.",
     "done_next": "The new torrents are queued for TMDB/OMDb classification automatically; progress shows on the Overview page.",
     "import_another": "Import another",
-    "view_torrents": "View torrents"
+    "view_torrents": "View torrents",
+    "done_partial": "Import finished with warnings",
+    "done_failed": "{{failed}} could not be saved",
+    "done_merged": "{{merged}} repeats merged"
   }
 }

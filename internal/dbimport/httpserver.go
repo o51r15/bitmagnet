@@ -3,10 +3,12 @@ package dbimport
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,16 +47,23 @@ func NewHTTPServer(p Params) Result {
 
 // importJob tracks the state of an async import operation.
 type importJob struct {
-	ID         string    `json:"id"`
-	Source     string    `json:"source"`
-	SourceName string    `json:"sourceName"`
-	Phase      string    `json:"phase"` // "uploading", "parsing", "importing", "complete", "failed"
-	Total      int64     `json:"total"`
-	Imported   int64     `json:"imported"`
-	Skipped    int64     `json:"skipped"`
-	Error      string    `json:"error,omitempty"`
-	StartedAt  time.Time `json:"startedAt"`
-	UpdatedAt  time.Time `json:"updatedAt"`
+	ID         string `json:"id"`
+	Source     string `json:"source"`
+	SourceName string `json:"sourceName"`
+	Phase      string `json:"phase"` // "uploading", "parsing", "importing", "complete", "failed"
+	Total      int64  `json:"total"`
+	Imported   int64  `json:"imported"`
+	Skipped    int64  `json:"skipped"`
+	// Failed counts rows handed to the database that could not be saved.
+	Failed int64 `json:"failed"`
+	// Merged counts rows that repeated a torrent already in the same batch.
+	Merged int64 `json:"merged"`
+	// Warning explains a partial result: rows that failed, or a file that
+	// stopped parsing early. The import still completed.
+	Warning   string    `json:"warning,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	StartedAt time.Time `json:"startedAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 type handler struct {
@@ -247,6 +256,14 @@ func (h *handler) handleExecute(c *gin.Context) {
 func (h *handler) runImport(job *importJob, tmpPath string, catFilter map[string]bool) {
 	defer os.Remove(tmpPath)
 
+	// A crash in a parser must fail this job, not take the whole app down.
+	defer func() {
+		if r := recover(); r != nil {
+			h.logger.Errorw("dbimport: import crashed", "panic", r, "stack", string(debug.Stack()))
+			h.setJobFailed(job, fmt.Sprintf("the import stopped unexpectedly: %v", r))
+		}
+	}()
+
 	// Detect format from the saved file.
 	f, err := os.Open(tmpPath)
 	if err != nil {
@@ -360,43 +377,89 @@ func (h *handler) runImport(job *importJob, tmpPath string, catFilter map[string
 		h.logger.Warnw("dbimport: parse error", "format", format, "error", parseErr)
 	}
 
-	// Check if import had an error.
+	// Wait for every batch to be written, then count what the database refused.
+	ai.Drain()
+	closeErr := ai.Close()
+	failed, firstFailure := countFailed(closeErr)
+
+	handed := atomic.LoadInt64(&imported)
+	saved := handed - failed
+
+	var merged int64
+	if s, ok := ai.(interface{ Stats() (int64, int64) }); ok {
+		saved, merged = s.Stats()
+	}
+	finalSkipped := atomic.LoadInt64(&skipped)
+
 	if v := importErr.Load(); v != nil {
-		ai.Drain()
-		ai.Close()
 		h.setJobFailed(job, fmt.Sprintf("import error: %v", v))
 		return
 	}
 
-	finalImported := atomic.LoadInt64(&imported)
-	finalSkipped := atomic.LoadInt64(&skipped)
-
-	if finalImported == 0 {
-		ai.Drain()
-		ai.Close()
-		h.setJobFailed(job, "no valid torrents found in file")
+	if saved <= 0 {
+		switch {
+		case failed > 0:
+			h.setJobFailed(job, fmt.Sprintf("none of the %d rows could be saved: %s", failed, firstFailure))
+		case parseErr != nil:
+			h.setJobFailed(job, fmt.Sprintf("the file could not be read: %v", parseErr))
+		default:
+			h.setJobFailed(job, "no valid torrents found in file")
+		}
 		return
 	}
 
-	ai.Drain()
-	if closeErr := ai.Close(); closeErr != nil {
-		h.logger.Warnw("dbimport: close error", "error", closeErr)
+	var warnings []string
+	if failed > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d rows could not be saved (%s)", failed, firstFailure))
+	}
+	if parseErr != nil {
+		warnings = append(warnings, fmt.Sprintf("stopped reading the file early (%v); rows before that point were imported", parseErr))
 	}
 
 	h.mu.Lock()
 	job.Phase = "complete"
-	job.Imported = finalImported
+	job.Imported = saved
 	job.Skipped = finalSkipped
+	job.Failed = failed
+	job.Merged = merged
+	job.Warning = strings.Join(warnings, "; ")
 	job.UpdatedAt = time.Now()
 	h.mu.Unlock()
 
 	h.logger.Infow("dbimport: import complete",
 		"source", job.Source,
 		"job_id", job.ID,
-		"imported", finalImported,
+		"imported", saved,
+		"failed", failed,
+		"merged", merged,
 		"skipped", finalSkipped,
+		"warning", job.Warning,
 		"duration", time.Since(job.StartedAt).String(),
 	)
+}
+
+// countFailed adds up the rows in batches the database refused, and returns
+// the first refusal's message for the job's warning.
+func countFailed(err error) (int64, string) {
+	var ie importer.ImportErrors
+	if err == nil || !errors.As(err, &ie) {
+		if err != nil {
+			return 0, err.Error()
+		}
+		return 0, ""
+	}
+
+	var n int64
+	for _, e := range ie {
+		n += int64(len(e.Items))
+	}
+
+	first := ""
+	if len(ie) > 0 && ie[0].Err != nil {
+		first = ie[0].Err.Error()
+	}
+
+	return n, first
 }
 
 func (h *handler) setJobFailed(job *importJob, errMsg string) {

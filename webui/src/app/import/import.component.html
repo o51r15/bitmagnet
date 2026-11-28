@@ -215,10 +215,12 @@
 
     @if (phase() === "done" && importResult()) {
       <app-section-card
-        [title]="t('import.done')"
+        [title]="
+          importResult()!.warning ? t('import.done_partial') : t('import.done')
+        "
         [subtitle]="t('import.done_source', { source: importResult()!.source })"
-        icon="check_circle"
-        tone="ok"
+        [icon]="importResult()!.warning ? 'warning' : 'check_circle'"
+        [tone]="importResult()!.warning ? 'warn' : 'ok'"
       >
         <p class="done-counts">
           {{
@@ -227,7 +229,29 @@
               skipped: formatNumber(importResult()!.skipped),
             })
           }}
+          @if (importResult()!.merged) {
+            ·
+            {{
+              t("import.done_merged", {
+                merged: formatNumber(importResult()!.merged),
+              })
+            }}
+          }
+          @if (importResult()!.failed) {
+            ·
+            {{
+              t("import.done_failed", {
+                failed: formatNumber(importResult()!.failed),
+              })
+            }}
+          }
         </p>
+        @if (importResult()!.warning) {
+          <div class="bm-alert warn" role="status">
+            <span class="bm-ico">warning</span>
+            <div>{{ importResult()!.warning }}</div>
+          </div>
+        }
         <p class="bm-muted">{{ t("import.done_next") }}</p>
         <div class="actions">
           <button type="button" class="bm-btn bm-btn-ghost" (click)="reset()">

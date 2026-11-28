@@ -131,3 +131,13 @@
   font-size: var(--fs-lg);
   margin: 0 0 var(--space-2);
 }
+
+.bm-alert.warn {
+  margin: 8px 0 12px;
+  border-color: var(--warn-border, var(--warn-fg));
+  background: var(--warn-bg, transparent);
+
+  .bm-ico {
+    color: var(--warn-fg);
+  }
+}

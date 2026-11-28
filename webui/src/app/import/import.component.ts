@@ -26,6 +26,12 @@ interface ImportJob {
   total: number;
   imported: number;
   skipped: number;
+  /** Rows handed to the database that could not be saved. */
+  failed?: number;
+  /** Rows that repeated a torrent already saved in the same batch. */
+  merged?: number;
+  /** Why a completed import is partial (failed rows, early end of file). */
+  warning?: string;
   error?: string;
   startedAt: string;
   updatedAt: string;
@@ -77,6 +83,9 @@ export class ImportComponent implements OnDestroy {
     source: string;
     imported: number;
     skipped: number;
+    failed: number;
+    merged: number;
+    warning?: string;
   } | null>(null);
 
   // Polling
@@ -232,6 +241,9 @@ export class ImportComponent implements OnDestroy {
             source: resp.job.source,
             imported: resp.job.imported,
             skipped: resp.job.skipped,
+            failed: resp.job.failed ?? 0,
+            merged: resp.job.merged ?? 0,
+            warning: resp.job.warning,
           });
           this.phase.set("done");
         } else if (resp.job.phase === "failed") {

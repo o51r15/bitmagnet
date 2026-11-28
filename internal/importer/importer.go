@@ -116,6 +116,19 @@ type activeImport struct {
 	itemBuffer      []Item
 	importedSources map[string]struct{}
 	errors          ImportErrors
+	// written counts rows saved; merged counts repeats folded into another
+	// row of the same batch. Both are guarded by mutex.
+	written int64
+	merged  int64
+}
+
+// Stats reports rows saved and repeats merged so far. Callers that need it
+// (the database import) type-assert for it; ActiveImport stays unchanged.
+func (i *activeImport) Stats() (written, merged int64) {
+	i.mutex.RLock()
+	defer i.mutex.RUnlock()
+
+	return i.written, i.merged
 }
 
 func (i *activeImport) run(ctx context.Context) {
@@ -165,17 +178,51 @@ func (i *activeImport) flushLocked() {
 		return
 	}
 
-	err := i.persistItems(i.itemBuffer...)
+	unique := dedupeItems(i.itemBuffer)
+
+	err := i.persistItems(unique...)
 	if err != nil {
 		i.errors = append(i.errors, ImportItemsError{
 			Items: i.itemBuffer,
 			Err:   err,
 		})
+	} else {
+		i.written += int64(len(unique))
+		i.merged += int64(len(i.itemBuffer) - len(unique))
 	}
 
 	i.itemBuffer = make([]Item, 0, i.bufferSize)
 }
 
+// dedupeItems keeps the last item for each (source, info hash). Postgres
+// rejects a whole INSERT ... ON CONFLICT DO UPDATE when two of its rows hit
+// the same key, so one repeated torrent in a batch used to lose the batch.
+func dedupeItems(items []Item) []Item {
+	type key struct {
+		source string
+		hash   protocol.ID
+	}
+
+	last := make(map[key]int, len(items))
+	for idx, item := range items {
+		last[key{item.Source, item.InfoHash}] = idx
+	}
+
+	if len(last) == len(items) {
+		return items
+	}
+
+	out := make([]Item, 0, len(last))
+	for idx, item := range items {
+		if last[key{item.Source, item.InfoHash}] == idx {
+			out = append(out, item)
+		}
+	}
+
+	return out
+}
+
+// persistItems expects items already passed through dedupeItems.
 func (i *activeImport) persistItems(items ...Item) error {
 	var sources []*model.TorrentSource
 
@@ -184,6 +231,8 @@ func (i *activeImport) persistItems(items ...Item) error {
 	torrentsTorrentSources := make([]*model.TorrentsTorrentSource, 0, len(items))
 	torrentHints := make([]*model.TorrentHint, 0, len(items))
 	infoHashes := make([]protocol.ID, 0, len(items))
+	torrentSeen := make(map[protocol.ID]struct{}, len(items))
+	hintAt := make(map[protocol.ID]int)
 
 	for _, item := range items {
 		if _, ok1 := i.importedSources[item.Source]; !ok1 {
@@ -201,17 +250,31 @@ func (i *activeImport) persistItems(items ...Item) error {
 		}
 
 		torrent := createTorrentModel(i.info, item)
-		if !torrent.Hint.IsNil() {
-			hint := torrent.Hint
-			torrentHints = append(torrentHints, &hint)
-			torrent.Hint = model.TorrentHint{}
-		}
 
 		for _, s := range torrent.Sources {
 			src := s
 			torrentsTorrentSources = append(torrentsTorrentSources, &src)
 		}
 
+		// The same hash can arrive from two sources in one batch: each source
+		// link is kept, but the torrent and its hint are written once (the
+		// hint from the last item that has one).
+		if !torrent.Hint.IsNil() {
+			hint := torrent.Hint
+			if at, seen := hintAt[item.InfoHash]; seen {
+				torrentHints[at] = &hint
+			} else {
+				hintAt[item.InfoHash] = len(torrentHints)
+				torrentHints = append(torrentHints, &hint)
+			}
+		}
+
+		if _, seen := torrentSeen[item.InfoHash]; seen {
+			continue
+		}
+
+		torrentSeen[item.InfoHash] = struct{}{}
+		torrent.Hint = model.TorrentHint{}
 		torrent.Sources = nil
 		torrents = append(torrents, &torrent)
 		infoHashes = append(infoHashes, item.InfoHash)
