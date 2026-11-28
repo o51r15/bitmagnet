@@ -4,9 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/bitmagnet-io/bitmagnet/internal/blocking"
 	"github.com/bitmagnet-io/bitmagnet/internal/concurrency"
-	"github.com/bitmagnet-io/bitmagnet/internal/database/dao"
 	"github.com/bitmagnet-io/bitmagnet/internal/database/search"
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol"
@@ -14,7 +12,6 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/ktable"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/banning"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainforequester"
-	"github.com/bitmagnet-io/bitmagnet/internal/storageguard"
 	"github.com/bitmagnet-io/bitmagnet/internal/worker"
 	"github.com/prometheus/client_golang/prometheus"
 	boom "github.com/tylertreat/BoomFilters"
@@ -30,10 +27,8 @@ type Params struct {
 	MetainfoRequester metainforequester.Requester
 	BanningChecker    banning.Checker `name:"metainfo_banning_checker"`
 	Search            lazy.Lazy[search.Search]
-	Dao               lazy.Lazy[*dao.Query]
-	BlockingManager   lazy.Lazy[blocking.Manager]
+	Store             *DirectStore
 	DiscoveredNodes   concurrency.BatchingChannel[ktable.Node] `name:"dht_discovered_nodes"`
-	StorageGuard      *storageguard.Guard
 	Logger            *zap.SugaredLogger
 }
 
@@ -69,20 +64,12 @@ func New(params Params) Result {
 					if err != nil {
 						return err
 					}
-					query, err := params.Dao.Get()
-					if err != nil {
-						return err
-					}
-					blockingManager, err := params.BlockingManager.Get()
-					if err != nil {
-						return err
-					}
 					c = crawler{
-						kTable:                       params.KTable,
-						client:                       cl,
-						metainfoRequester:            params.MetainfoRequester,
-						banningChecker:               params.BanningChecker,
-						bootstrapNodes:               params.Config.BootstrapNodes,
+						kTable:            params.KTable,
+						client:            cl,
+						metainfoRequester: params.MetainfoRequester,
+						banningChecker:    params.BanningChecker,
+						bootstrapNodes:    params.Config.BootstrapNodes,
 						// Wire from config — was hardcoded to 10 minutes, ignoring the
 						// ReseedBootstrapNodesInterval config field entirely. (M0.4)
 						reseedBootstrapNodesInterval: params.Config.ReseedBootstrapNodesInterval,
@@ -119,19 +106,14 @@ func New(params Params) Result {
 						),
 						saveFilesThreshold: params.Config.SaveFilesThreshold,
 						savePieces:         params.Config.SavePieces,
-						rescrapeThreshold:  params.Config.RescrapeThreshold,
-						dao:                query,
+						store:              params.Store,
 						ignoreHashes: &ignoreHashes{
 							bloom: boom.NewStableBloomFilter(10_000_000, 2, 0.001),
 						},
-						blockingManager: blockingManager,
-						soughtNodeID:    &concurrency.AtomicValue[protocol.ID]{},
-						stopped:         make(chan struct{}),
-						persistedTotal:  persistedTotal,
-						logger:          params.Logger.Named("dht_crawler"),
-						maxQueueDepth:   params.Config.MaxQueueDepth,
-						queueDepth:      &concurrency.AtomicValue[int64]{},
-						storageGuard:    params.StorageGuard,
+						soughtNodeID:   &concurrency.AtomicValue[protocol.ID]{},
+						stopped:        make(chan struct{}),
+						persistedTotal: persistedTotal,
+						logger:         params.Logger.Named("dht_crawler"),
 					}
 					c.soughtNodeID.Set(protocol.RandomNodeID())
 

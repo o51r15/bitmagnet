@@ -48,7 +48,7 @@ func (c *crawler) doRequestMetaInfo(
 		}
 
 		if banErr := c.banningChecker.Check(res.Info); banErr != nil {
-			_ = c.blockingManager.Block(ctx, []protocol.ID{hash}, false)
+			_ = c.store.Block(ctx, []protocol.ID{hash})
 			return metainforequester.Response{}, banErr
 		}
 

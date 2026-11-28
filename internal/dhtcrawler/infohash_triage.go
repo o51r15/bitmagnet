@@ -2,23 +2,15 @@ package dhtcrawler
 
 import (
 	"context"
-	"database/sql/driver"
-	"time"
 
-	"github.com/bitmagnet-io/bitmagnet/internal/model"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol"
 )
 
-// runInfoHashTriage receives discovered hashes on the infoHashTriage channel, determines if they should be crawled,
-// and forwards them to the appropriate channel. Possible outcomes are:
-//  1. The hash is not in the database, so it is forwarded to the getPeers channel to attempt
-//     retrieval of the meta info.
-//  2. The hash is in the database, but we don't have the full details of the torrent (for example it was imported
-//     outside the DHT crawler, and so we don't have the files info), so it is forwarded to the getPeers channel to
-//     attempt retrieval of the meta info.
-//  3. The hash is in the database, but the seeders/leechers are not known or are outdated,
-//     so it is forwarded to the scrape channel.
-//  4. The hash is in the database and the seeders/leechers are known and up to date, so it is discarded.
+// runInfoHashTriage receives discovered hashes on the infoHashTriage channel,
+// asks the store what to do with each, and forwards them: to getPeers to fetch
+// the meta info, to scrape to refresh seeders/leechers, or nowhere. The rules
+// live in the store (see DirectStore.Triage) so a remote node and the main's
+// own crawler follow the same ones.
 func (c *crawler) runInfoHashTriage(ctx context.Context) {
 	for {
 		select {
@@ -37,80 +29,35 @@ func (c *crawler) runInfoHashTriage(ctx context.Context) {
 				reqMap[r.infoHash] = r
 			}
 
-			filteredHashes, filterErr := c.blockingManager.Filter(ctx, allHashes)
-			if filterErr != nil {
-				c.logger.Errorf("failed to filter infohashes: %s", filterErr.Error())
+			actions, err := c.store.Triage(ctx, allHashes)
+			if err != nil {
+				c.logger.Errorf("failed to triage infohashes: %s", err.Error())
 				break
 			}
 
-			if len(filteredHashes) == 0 {
-				break
-			}
+			for h, a := range actions {
+				r, ok := reqMap[h]
+				if !ok {
+					continue
+				}
 
-			filteredHashMap := make(map[protocol.ID]struct{}, len(filteredHashes))
-			valuers := make([]driver.Valuer, 0, len(filteredHashes))
+				var out chan<- nodeHasPeersForHash
 
-			for _, h := range filteredHashes {
-				filteredHashMap[h] = struct{}{}
+				switch a {
+				case TriageGetPeers:
+					out = c.getPeers.In()
+				case TriageScrape:
+					out = c.scrape.In()
+				default:
+					continue
+				}
 
-				valuers = append(valuers, h)
-			}
-
-			var result []*triageResult
-			if queryErr := c.dao.Torrent.WithContext(ctx).Select(
-				c.dao.Torrent.InfoHash,
-				c.dao.Torrent.FilesStatus,
-				c.dao.Torrent.FilesCount,
-				c.dao.TorrentsTorrentSource.Seeders,
-				c.dao.TorrentsTorrentSource.Leechers,
-				c.dao.TorrentsTorrentSource.UpdatedAt,
-			).LeftJoin(
-				c.dao.TorrentsTorrentSource,
-				c.dao.Torrent.InfoHash.EqCol(c.dao.TorrentsTorrentSource.InfoHash),
-				c.dao.TorrentsTorrentSource.Source.Eq("dht"),
-			).Where(
-				c.dao.Torrent.InfoHash.In(valuers...),
-			).UnderlyingDB().Find(&result).Error; queryErr != nil {
-				c.logger.Errorf("failed to search existing torrents: %s", queryErr.Error())
-				break
-			}
-
-			foundTorrents := make(map[protocol.ID]triageResult)
-			for _, t := range result {
-				foundTorrents[t.InfoHash] = *t
-			}
-
-			for h := range filteredHashMap {
-				r := reqMap[h]
-				if t, ok := foundTorrents[r.infoHash]; !ok ||
-					t.FilesStatus == model.FilesStatusNoInfo ||
-					(t.FilesStatus != model.FilesStatusSingle && !t.FilesCount.Valid) ||
-					(t.FilesStatus == model.FilesStatusOverThreshold && t.FilesCount.Uint <= c.saveFilesThreshold) {
-					select {
-					case <-ctx.Done():
-						return
-					case c.getPeers.In() <- r:
-						continue
-					}
-				} else if (!t.Seeders.Valid || !t.Leechers.Valid) ||
-					t.UpdatedAt.Before(time.Now().Add(-c.rescrapeThreshold)) {
-					select {
-					case <-ctx.Done():
-						return
-					case c.scrape.In() <- r:
-						continue
-					}
+				select {
+				case <-ctx.Done():
+					return
+				case out <- r:
 				}
 			}
 		}
 	}
-}
-
-type triageResult struct {
-	InfoHash    protocol.ID
-	FilesStatus model.FilesStatus
-	FilesCount  model.NullUint
-	Seeders     model.NullUint
-	Leechers    model.NullUint
-	UpdatedAt   time.Time
 }

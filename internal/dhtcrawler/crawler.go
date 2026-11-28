@@ -6,17 +6,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bitmagnet-io/bitmagnet/internal/blocking"
 	"github.com/bitmagnet-io/bitmagnet/internal/bloom"
 	"github.com/bitmagnet-io/bitmagnet/internal/concurrency"
-	"github.com/bitmagnet-io/bitmagnet/internal/database/dao"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/client"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/ktable"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/banning"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainforequester"
-	"github.com/bitmagnet-io/bitmagnet/internal/storageguard"
 	"github.com/prometheus/client_golang/prometheus"
 	boom "github.com/tylertreat/BoomFilters"
 	"go.uber.org/zap"
@@ -41,27 +38,22 @@ type crawler struct {
 	requestMetaInfo              concurrency.BufferedConcurrentChannel[infoHashWithPeers]
 	persistTorrents              concurrency.BatchingChannel[infoHashWithMetaInfo]
 	persistSources               concurrency.BatchingChannel[infoHashWithScrape]
-	rescrapeThreshold            time.Duration
 	saveFilesThreshold           uint
 	savePieces                   bool
-	dao                          *dao.Query
+	// store decides what to crawl and saves what was found: the database
+	// directly, or the main install when running as a remote DHT node.
+	store Store
 	// ignoreHashes is a thread-safe bloom filter that the crawler keeps in memory,
 	// containing every hash it has already encountered.
 	// This avoids multiple attempts to crawl the same hash, and takes a lot of load off the database query
 	// that checks if a hash has already been indexed.
-	ignoreHashes    *ignoreHashes
-	blockingManager blocking.Manager
+	ignoreHashes *ignoreHashes
 	// soughtNodeID is a random node ID used as the target for find_node and sample_infohashes requests.
 	// It is rotated every 10 seconds.
 	soughtNodeID   *concurrency.AtomicValue[protocol.ID]
 	stopped        chan struct{}
 	persistedTotal *prometheus.CounterVec
 	logger         *zap.SugaredLogger
-	// maxQueueDepth and queueDepth support the queue backpressure valve. (M0.5)
-	maxQueueDepth uint
-	queueDepth    *concurrency.AtomicValue[int64]
-	// storageGuard pauses persisting new torrents once the DB hits its size limit.
-	storageGuard *storageguard.Guard
 }
 
 func (c *crawler) start() {
@@ -82,8 +74,6 @@ func (c *crawler) start() {
 	go c.reseedBootstrapNodes(ctx)
 	// Health monitor triggers emergency reseed when ktable drains. (M0.4)
 	go c.runKtableHealthMonitor(ctx)
-	// Queue depth monitor updates cached pending job count. (M0.5)
-	go c.runQueueDepthMonitor(ctx)
 	go c.runPersistTorrents(ctx)
 	go c.runPersistSources(ctx)
 	go c.getOldNodes(ctx)
