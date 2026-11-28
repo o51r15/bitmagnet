@@ -221,7 +221,7 @@ func TestNodeLifecycle(t *testing.T) {
 	var st Stats
 	_ = json.Unmarshal(n.Stats, &st)
 
-	if !n.Online || n.TorrentsTotal != 1 || n.ScrapesTotal != 1 || st.Buffered != 12 || n.LastAddress != "192.168.1.50" {
+	if !n.Online || n.TorrentsTotal != 1 || n.TorrentsLastHour != 1 || n.ScrapesTotal != 1 || st.Buffered != 12 || n.LastAddress != "192.168.1.50" {
 		t.Fatalf("node view = %+v stats %+v", n, st)
 	}
 

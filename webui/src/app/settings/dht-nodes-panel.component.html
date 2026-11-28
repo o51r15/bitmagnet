@@ -59,6 +59,13 @@
                 {{ t("never_seen") }}
               }
             </div>
+            @if (n.online || n.torrentsLastHour > 0) {
+              <div class="state">
+                <strong>{{
+                  t("per_hour", { n: (n.torrentsLastHour | number) })
+                }}</strong>
+              </div>
+            }
             <div class="state">
               {{
                 t("totals", {

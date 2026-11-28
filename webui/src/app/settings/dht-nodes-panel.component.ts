@@ -42,6 +42,7 @@ export interface DhtNode {
   lastAddress: string;
   lastSeenAt: string | null;
   online: boolean;
+  torrentsLastHour: number;
   stats: NodeStats;
   torrentsTotal: number;
   scrapesTotal: number;

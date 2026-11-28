@@ -858,7 +858,7 @@
       "paused": "Paused",
       "seen": "Last seen {{time}}",
       "never_seen": "Not connected yet",
-      "totals": "{{torrents}} torrents · {{scrapes}} seed counts sent",
+      "totals": "Torrents in all: {{torrents}} · seed counts: {{scrapes}}",
       "buffer": "buffer {{used}} / {{cap}}",
       "peers": "{{n}} DHT peers",
       "buffer_full": "Its buffer is full, so it has stopped fetching new torrents until this install catches up.",
@@ -889,7 +889,8 @@
       "variant_hint_plain": "The node's DHT traffic uses the host's own connection.",
       "variant_hint_gluetun": "All DHT traffic goes through the VPN; only this install is reached outside it. Fill in your VPN settings.",
       "copy": "Copy",
-      "copied": "Copied"
+      "copied": "Copied",
+      "per_hour": "Torrents in the last hour: {{n}}"
     }
   },
   "system": {

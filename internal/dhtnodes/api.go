@@ -86,6 +86,7 @@ type api struct {
 	logger *zap.SugaredLogger
 
 	localActive *concurrency.AtomicValue[bool]
+	rates       nodeRates
 
 	mu       sync.Mutex
 	limiters map[int]*rate.Limiter
@@ -319,6 +320,8 @@ func (a *api) torrents(c *gin.Context) {
 		return
 	}
 
+	a.rates.add(n.ID, res.Persisted, time.Now())
+
 	if err := a.store.AddCounts(c.Request.Context(), n.ID, res.Persisted, 0); err != nil {
 		a.logger.Warnw("counting node torrents failed", "node", n.Name, "error", err)
 	}
@@ -380,17 +383,21 @@ func (a *api) block(c *gin.Context) {
 // NodeView is a node as the settings page shows it.
 type NodeView struct {
 	Node
-	Online         bool `json:"online"`
-	ScalingInUse   uint `json:"scalingFactorInUse"`
-	FollowsDefault bool `json:"followsDefault"`
+	Online bool `json:"online"`
+	// TorrentsLastHour counts torrents saved from this node in the last hour
+	// (kept in memory; it starts again from zero when the main restarts).
+	TorrentsLastHour int  `json:"torrentsLastHour"`
+	ScalingInUse     uint `json:"scalingFactorInUse"`
+	FollowsDefault   bool `json:"followsDefault"`
 }
 
 func (a *api) view(n Node) NodeView {
 	return NodeView{
-		Node:           n,
-		Online:         isOnline(n, time.Now()),
-		ScalingInUse:   a.settingsFor(n).ScalingFactor,
-		FollowsDefault: n.ScalingFactor == nil,
+		Node:             n,
+		Online:           isOnline(n, time.Now()),
+		TorrentsLastHour: a.rates.lastHour(n.ID, time.Now()),
+		ScalingInUse:     a.settingsFor(n).ScalingFactor,
+		FollowsDefault:   n.ScalingFactor == nil,
 	}
 }
 
@@ -495,6 +502,7 @@ func (a *api) remove(c *gin.Context) {
 	a.mu.Lock()
 	delete(a.limiters, id)
 	a.mu.Unlock()
+	a.rates.forget(id)
 
 	c.Status(http.StatusNoContent)
 }

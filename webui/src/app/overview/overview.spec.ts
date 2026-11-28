@@ -14,6 +14,7 @@ function node(name: string, o: Partial<DhtNode> = {}): DhtNode {
     lastAddress: "",
     lastSeenAt: null,
     online: true,
+    torrentsLastHour: 0,
     stats: {},
     torrentsTotal: 0,
     scrapesTotal: 0,
