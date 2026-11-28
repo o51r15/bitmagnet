@@ -819,7 +819,9 @@
       "cap": "Daily request limit",
       "cap_hint": "0 means no limit. At the limit, its torrents wait until midnight instead of going to the next agent.",
       "add": "Add",
-      "save": "Save"
+      "save": "Save",
+      "trust": "Trust this server's own matching",
+      "trust_hint": "For servers that match release names themselves, such as a ThePornDB provider: bitmagnet takes the server's confident match (score 90 or more) when at least two words of its title appear in the torrent name, instead of comparing titles."
     }
   },
   "system": {

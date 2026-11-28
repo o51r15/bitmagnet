@@ -103,7 +103,7 @@ func NewChain(store Store, tmdbClient func() (tmdb.Client, error), tmdbOn func()
 
 var eligible atomic.Value // []string
 
-func init() { eligible.Store([]string{"movie", "tv_show", "xxx"}) }
+func init() { eligible.Store([]string{"movie", "tv_show"}) }
 
 // EligibleTypes are the content types at least one enabled agent is asked
 // about. The lookup backlog only holds torrents of these types.

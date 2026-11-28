@@ -81,6 +81,7 @@ type agentRequest struct {
 	Enabled       bool     `json:"enabled"`
 	RatePerSecond int      `json:"ratePerSecond"`
 	DailyCap      int      `json:"dailyCap"`
+	TrustScore    bool     `json:"trustServerScore"`
 }
 
 func fail(c *gin.Context, code int, msg string) {
@@ -233,6 +234,7 @@ func (a *api) Apply(e *gin.Engine) error {
 			Enabled:       req.Enabled,
 			RatePerSecond: clampRate(req.RatePerSecond),
 			DailyCap:      max(req.DailyCap, 0),
+			TrustScore:    req.TrustScore,
 		}
 		if req.Token != nil {
 			row.Token = strings.TrimSpace(*req.Token)
@@ -289,6 +291,7 @@ func (a *api) Apply(e *gin.Engine) error {
 
 			row.RatePerSecond = clampRate(req.RatePerSecond)
 			row.DailyCap = max(req.DailyCap, 0)
+			row.TrustScore = req.TrustScore
 
 			if req.Token != nil {
 				row.Token = strings.TrimSpace(*req.Token)

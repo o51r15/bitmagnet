@@ -2,7 +2,9 @@ package classifier
 
 import (
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier/classification"
+	"github.com/bitmagnet-io/bitmagnet/internal/classifier/parsers"
 	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
+	"github.com/bitmagnet-io/bitmagnet/internal/model"
 )
 
 const attachAgentContentBySearchName = "attach_agent_content_by_search"
@@ -27,11 +29,27 @@ func (attachAgentContentBySearchAction) compileAction(ctx compilerContext) (acti
 	return action{
 		run: func(ctx executionContext) (classification.Result, error) {
 			cl := ctx.result
-			if !cl.BaseTitle.Valid || ctx.agents == nil {
+			if ctx.agents == nil {
 				return cl, classification.ErrUnmatched
 			}
 
-			q := metadataagents.NewQuery(cl.ContentType, cl.BaseTitle.String, cl.Date.Year)
+			title, year := cl.BaseTitle.String, cl.Date.Year
+			if !cl.BaseTitle.Valid {
+				// Adult releases are not parsed into a title; agents made for
+				// them (such as a ThePornDB provider) read the release name.
+				if !cl.ContentType.Valid || cl.ContentType.ContentType != model.ContentTypeXxx {
+					return cl, classification.ErrUnmatched
+				}
+
+				t, y, _, _, err := parsers.ParseTitleYearEpisodes(cl.ContentType, ctx.torrent.Name)
+				if err != nil || t == "" {
+					return cl, classification.ErrUnmatched
+				}
+
+				title, year = t, y
+			}
+
+			q := metadataagents.NewQuery(cl.ContentType, title, year)
 			if q.Kind == metadataagents.KindMovie && len(cl.Episodes) > 0 {
 				return cl, classification.ErrUnmatched
 			}

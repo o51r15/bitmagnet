@@ -30,6 +30,7 @@ export interface Agent {
   position: number;
   ratePerSecond: number;
   dailyCap: number;
+  trustServerScore: boolean;
   contentTypes: string[];
   hasToken: boolean;
   active: boolean;
@@ -77,6 +78,7 @@ interface AgentForm {
   enabled: boolean;
   ratePerSecond: number;
   dailyCap: number;
+  trustServerScore: boolean;
   advanced: boolean;
   found: string | null;
 }
@@ -242,6 +244,7 @@ export class AgentsPanelComponent implements OnInit {
       enabled: a.enabled,
       ratePerSecond: a.ratePerSecond,
       dailyCap: a.dailyCap,
+      trustServerScore: a.trustServerScore,
     };
   }
 
@@ -321,6 +324,7 @@ export class AgentsPanelComponent implements OnInit {
       enabled: true,
       ratePerSecond: 5,
       dailyCap: 0,
+      trustServerScore: false,
       advanced: false,
       found: null,
     };
@@ -345,7 +349,8 @@ export class AgentsPanelComponent implements OnInit {
       enabled: a.enabled,
       ratePerSecond: a.ratePerSecond,
       dailyCap: a.dailyCap,
-      advanced: a.ratePerSecond !== 5 || a.dailyCap > 0,
+      trustServerScore: a.trustServerScore,
+      advanced: a.ratePerSecond !== 5 || a.dailyCap > 0 || a.trustServerScore,
       found: null,
     };
     this.error.set(null);
@@ -381,6 +386,7 @@ export class AgentsPanelComponent implements OnInit {
       enabled: f.enabled,
       ratePerSecond: f.ratePerSecond,
       dailyCap: f.dailyCap,
+      trustServerScore: f.trustServerScore,
       // an empty token on edit keeps the saved one
       token: f.id !== null && !f.token ? null : f.token,
     };

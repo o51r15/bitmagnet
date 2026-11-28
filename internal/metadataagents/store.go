@@ -30,6 +30,7 @@ type Row struct {
 	Position      int       `gorm:"column:position" json:"position"`
 	RatePerSecond int       `gorm:"column:rate_per_second" json:"ratePerSecond"`
 	DailyCap      int       `gorm:"column:daily_cap" json:"dailyCap"`
+	TrustScore    bool      `gorm:"column:trust_server_score" json:"trustServerScore"`
 	CreatedAt     time.Time `gorm:"column:created_at;<-:create" json:"createdAt"`
 	UpdatedAt     time.Time `gorm:"column:updated_at" json:"updatedAt"`
 }
@@ -143,13 +144,14 @@ func (s Store) Update(ctx context.Context, row Row, keepToken bool) error {
 	}
 
 	fields := map[string]any{
-		"name":            row.Name,
-		"url":             row.URL,
-		"content_types":   row.ContentTypes,
-		"enabled":         row.Enabled,
-		"rate_per_second": row.RatePerSecond,
-		"daily_cap":       row.DailyCap,
-		"updated_at":      time.Now(),
+		"name":               row.Name,
+		"url":                row.URL,
+		"content_types":      row.ContentTypes,
+		"enabled":            row.Enabled,
+		"rate_per_second":    row.RatePerSecond,
+		"daily_cap":          row.DailyCap,
+		"trust_server_score": row.TrustScore,
+		"updated_at":         time.Now(),
 	}
 	if !keepToken {
 		fields["token"] = row.Token

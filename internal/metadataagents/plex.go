@@ -26,6 +26,7 @@ const (
 )
 
 type plexSearcher struct {
+	trust   bool
 	base    string
 	token   string
 	source  string
@@ -40,6 +41,7 @@ func newPlexSearcher(row Row) plexSearcher {
 	}
 
 	return plexSearcher{
+		trust:   row.TrustScore,
 		base:    strings.TrimRight(row.URL, "/"),
 		token:   row.Token,
 		source:  row.Source,
@@ -58,6 +60,7 @@ type plexGUID struct {
 
 type plexMetadata struct {
 	RatingKey             string     `json:"ratingKey"`
+	Score                 float64    `json:"score"`
 	GUID                  string     `json:"guid"`
 	Type                  string     `json:"type"`
 	Title                 string     `json:"title"`
@@ -201,6 +204,10 @@ func (p plexSearcher) search(ctx context.Context, q Query, count func()) (model.
 	}
 
 	i, ok := titlematch.Best(q.Title, q.Year, rule, candidates)
+	if p.trust {
+		i, ok = trustedMatch(q.Title, found)
+	}
+
 	if !ok || found[i].RatingKey == "" {
 		return model.Content{}, classification.ErrUnmatched
 	}
@@ -222,6 +229,44 @@ func (p plexSearcher) search(ctx context.Context, q Query, count func()) (model.
 	}
 
 	return p.toContent(q.ContentType, best), nil
+}
+
+// minTrustedScore is the provider score (0-100) a trusted match needs.
+const minTrustedScore = 90
+
+// trustedMatch takes the provider's own best match when it is confident and
+// enough words of its title appear in the torrent name. The word check stops
+// a confident match that shares only a first name or the site name.
+func trustedMatch(query string, found []plexMetadata) (int, bool) {
+	squashed := strings.ReplaceAll(titlematch.Normalize(query), " ", "")
+
+	for i, m := range found {
+		if m.Score < minTrustedScore {
+			continue
+		}
+
+		shared, words := 0, 0
+
+		for _, w := range strings.Fields(titlematch.Normalize(m.Title)) {
+			if len(w) < 3 {
+				continue
+			}
+
+			words++
+
+			if strings.Contains(squashed, w) {
+				shared++
+			}
+		}
+
+		// Three shared words, or two that make up at least half the title:
+		// two shared words of a long title are usually just the site name.
+		if shared >= 3 || (shared == 2 && shared*2 >= words) {
+			return i, true
+		}
+	}
+
+	return -1, false
 }
 
 var slugNonWord = regexp.MustCompile(`[^a-z0-9]+`)
@@ -337,8 +382,14 @@ func ReadManifest(ctx context.Context, base, token string) (Manifest, error) {
 		}
 	}
 
-	parts := strings.Split(m.Identifier, ".")
-	m.Source = SourceKey(parts[len(parts)-1])
+	// tv.plex.agents.custom.theporndb.scenes -> theporndb_scenes
+	key := strings.TrimPrefix(m.Identifier, "tv.plex.agents.custom.")
+	if key == m.Identifier {
+		parts := strings.Split(key, ".")
+		key = parts[len(parts)-1]
+	}
+
+	m.Source = SourceKey(key)
 
 	return m, nil
 }

@@ -354,6 +354,15 @@
               <span class="bm-hint">{{ t("cap_hint") }}</span>
             </label>
           </div>
+          <label class="inline">
+            <input
+              type="checkbox"
+              class="bm-check"
+              [(ngModel)]="form.trustServerScore"
+            />
+            {{ t("trust") }}
+          </label>
+          <span class="bm-hint">{{ t("trust_hint") }}</span>
         }
         <div class="row end">
           <button
