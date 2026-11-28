@@ -138,7 +138,9 @@
                 (selectionChange)="valueChange.emit($event.value)"
               >
                 @for (o of f.enum ?? []; track o) {
-                  <mat-option [value]="o">{{ o }}</mat-option>
+                  <mat-option [value]="o">{{
+                    optionLabel(f.path, o)
+                  }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>

@@ -15,6 +15,7 @@ func New() fx.Option {
 		fx.Provide(
 			processor.New,
 			processorqueue.New,
+			processorqueue.NewImport,
 			batchqueue.New,
 		),
 	)

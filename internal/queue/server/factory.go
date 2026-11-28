@@ -17,7 +17,15 @@ type Params struct {
 	Query lazy.Lazy[*dao.Query]
 	// PgxPool  lazy.Lazy[*pgxpool.Pool]
 	Handlers []lazy.Lazy[handler.Handler] `group:"queue_handlers"`
-	Logger   *zap.SugaredLogger
+	// Companions run alongside the queue server, e.g. the metadata backlog.
+	Companions []Companion `group:"queue_companions"`
+	Logger     *zap.SugaredLogger
+}
+
+// Companion is background work that runs only while the queue server runs.
+type Companion interface {
+	Start(ctx context.Context)
+	Stop()
 }
 
 type Result struct {
@@ -59,9 +67,19 @@ func New(p Params) Result {
 					}
 					// todo: Fix!
 					//nolint:contextcheck
-					return srv.Start(context.Background())
+					if err := srv.Start(context.Background()); err != nil {
+						return err
+					}
+					for _, c := range p.Companions {
+						//nolint:contextcheck
+						c.Start(context.Background())
+					}
+					return nil
 				},
 				OnStop: func(context.Context) error {
+					for _, c := range p.Companions {
+						c.Stop()
+					}
 					close(stopped)
 					return nil
 				},

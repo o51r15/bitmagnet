@@ -69,6 +69,15 @@ export class SettingFieldComponent {
     return translateOr(this.transloco, labelKey(path), path);
   }
 
+  /** Label of a choice: settings.options.<path with dots as _>.<value>, or the value. */
+  optionLabel(path: string, value: string): string {
+    return translateOr(
+      this.transloco,
+      "settings.options." + path.replace(/\./g, "__") + "." + value,
+      value,
+    );
+  }
+
   workerLabel(key: string): string {
     return translateOr(this.transloco, "settings.workers." + key, key);
   }

@@ -296,7 +296,8 @@ func (h *handler) runImport(job *importJob, tmpPath string, catFilter map[string
 	filterActive := len(catFilter) > 0
 
 	ai := imp.New(context.Background(), importer.Info{
-		ID: job.ID,
+		ID:       job.ID,
+		NameOnly: true,
 	})
 
 	var imported, skipped int64

@@ -53,6 +53,10 @@
           </div>
         }
 
+        @if (current().key === "metadata") {
+          <app-backlog-panel />
+        }
+
         @if (current().key === "security") {
           @if (torznabOpen()) {
             <div class="card notice warn">

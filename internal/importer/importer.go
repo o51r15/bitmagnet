@@ -45,6 +45,10 @@ type Item struct {
 type Info struct {
 	ID              string
 	ClassifierFlags classifier.Flags
+	// NameOnly sends the torrents to the import_classify queue: classified
+	// from their names with no outside API calls; the metadata backlog does
+	// the lookups later. Used by database imports.
+	NameOnly bool
 }
 
 type importer struct {
@@ -280,7 +284,12 @@ func (i *activeImport) persistItems(items ...Item) error {
 		infoHashes = append(infoHashes, item.InfoHash)
 	}
 
-	job, jobErr := processor.NewQueueJob(processor.MessageParams{
+	newJob := processor.NewQueueJob
+	if i.info.NameOnly {
+		newJob = processor.NewImportQueueJob
+	}
+
+	job, jobErr := newJob(processor.MessageParams{
 		InfoHashes:      infoHashes,
 		ClassifierFlags: i.info.ClassifierFlags,
 	}, model.QueueJobPriority(20))

@@ -10,7 +10,7 @@ import (
 )
 
 type Config struct {
-	Level       string `desc:"How much the app logs; use info when troubleshooting" enum:"debug,info,warn,error" reload:"live"`
+	Level       string `desc:"How much the app logs; info for everyday use, debug when troubleshooting" enum:"debug,info,warn,error" reload:"live"`
 	Development bool
 	JSON        bool
 	FileRotator FileRotatorConfig

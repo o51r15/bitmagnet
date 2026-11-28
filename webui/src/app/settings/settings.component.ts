@@ -15,6 +15,7 @@ import { AuthService } from "../auth/auth.service";
 import { BrowserStorageService } from "../browser-storage/browser-storage.service";
 import { DocumentTitleComponent } from "../layout/document-title.component";
 import { UI } from "../ui";
+import { BacklogPanelComponent } from "./backlog-panel.component";
 import { SecurityPanelComponent } from "./security-panel.component";
 import { SettingFieldComponent } from "./setting-field.component";
 import { FieldError, SettingField, SettingsService } from "./settings.service";
@@ -37,6 +38,16 @@ export const settingsSections: SettingsSection[] = [
     key: "connections",
     icon: "link",
     prefixes: ["tmdb.", "omdb.", "tpdb."],
+  },
+  {
+    key: "metadata",
+    icon: "travel_explore",
+    // speed first, then pause, then the advanced fields
+    prefixes: [
+      "metadata_backlog.speed",
+      "metadata_backlog.paused",
+      "metadata_backlog.",
+    ],
   },
   { key: "storage", icon: "storage", prefixes: ["storage_guard.", "db_trim."] },
   {
@@ -70,6 +81,7 @@ export function sectionOf(path: string): string {
     DocumentTitleComponent,
     SettingFieldComponent,
     TrimRulesComponent,
+    BacklogPanelComponent,
     SecurityPanelComponent,
   ],
   templateUrl: "./settings.component.html",

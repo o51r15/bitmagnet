@@ -8,6 +8,10 @@ import (
 
 const MessageName = "process_torrent"
 
+// ImportMessageName is the queue for stage 1 of database imports: name-only
+// classification, one job at a time, no outside API calls.
+const ImportMessageName = "import_classify"
+
 type ClassifyMode int
 
 const (
@@ -24,6 +28,15 @@ type MessageParams struct {
 	ClassifierWorkflow string           `json:"ClassifierWorkflow,omitempty"`
 	ClassifierFlags    classifier.Flags `json:"ClassifierFlags,omitempty"`
 	InfoHashes         []protocol.ID    `json:"InfoHashes"`
+}
+
+// NewImportQueueJob queues name-only classification of imported torrents.
+func NewImportQueueJob(msg MessageParams, options ...model.QueueJobOption) (model.QueueJob, error) {
+	return model.NewQueueJob(
+		ImportMessageName,
+		msg,
+		append([]model.QueueJobOption{model.QueueJobMaxRetries(2)}, options...)...,
+	)
 }
 
 func NewQueueJob(msg MessageParams, options ...model.QueueJobOption) (model.QueueJob, error) {

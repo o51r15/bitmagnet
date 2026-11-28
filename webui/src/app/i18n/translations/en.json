@@ -583,7 +583,8 @@
       "storage": "Storage",
       "network": "Network",
       "security": "Security",
-      "advanced": "Advanced"
+      "advanced": "Advanced",
+      "metadata": "Metadata"
     },
     "intros": {
       "general": "Logging, which parts of bitmagnet run, and how hard it works.",
@@ -591,7 +592,8 @@
       "storage": "Keep the database to a size you can live with.",
       "network": "DHT crawler tuning and web server options.",
       "security": "Who can use bitmagnet, and the key the arr apps use.",
-      "advanced": "Every setting bitmagnet resolved and where it came from. Read-only."
+      "advanced": "Every setting bitmagnet resolved and where it came from. Read-only.",
+      "metadata": "How torrents are identified. Imported torrents are named straight away and looked up slowly here, so bulk imports never flood an outside service."
     },
     "load_failed": "Settings could not be loaded.",
     "duration_invalid": "Use a duration like 90s, 15m or 2h.",
@@ -649,7 +651,11 @@
       "tpdb__enabled": "ThePornDB",
       "tpdb__api_key": "ThePornDB API key",
       "workers__enabled": "Running in this container",
-      "system__check_updates": "Check for updates daily"
+      "system__check_updates": "Check for updates daily",
+      "metadata_backlog__speed": "Lookup speed",
+      "metadata_backlog__paused": "Pause lookups",
+      "metadata_backlog__batch_size": "Torrents per round",
+      "metadata_backlog__interval": "Time between rounds"
     },
     "trim": {
       "source": "Source",
@@ -702,8 +708,8 @@
       "note": "Priority: environment, then saved here, then config.yml, then the default."
     },
     "extras": {
-      "toggle": "Show extra metadata services",
-      "hint": "OMDb and ThePornDB are optional and off by default."
+      "toggle": "Show advanced",
+      "hint": "Rarely needed; the defaults suit most setups."
     },
     "elsewhere": "Also configured from their own pages:",
     "unsaved": "{{n}} unsaved change(s)",
@@ -713,7 +719,49 @@
     "dismiss": "OK",
     "subtitle": "How bitmagnet runs. Changes save here; some need a restart.",
     "live": "Applies now",
-    "live_hint": "Takes effect as soon as it is saved; no restart needed."
+    "live_hint": "Takes effect as soon as it is saved; no restart needed.",
+    "options": {
+      "metadata_backlog__speed": {
+        "off": "Off",
+        "slow": "Slow (about 14,000 a day)",
+        "normal": "Normal (about 58,000 a day)",
+        "custom": "Custom"
+      },
+      "log__level": {
+        "debug": "Debug",
+        "info": "Info",
+        "warn": "Warn",
+        "error": "Error"
+      }
+    },
+    "backlog": {
+      "title": "Lookup backlog",
+      "subtitle": "Imported torrents waiting for a metadata lookup. Each torrent is held once, however many sources it came from.",
+      "waiting": "waiting",
+      "no_match": "no match yet",
+      "matched_today": "matched today (of {{looked}} looked up)",
+      "per_day": "per day at this speed",
+      "days_left": "about {{days}} days left",
+      "last_round": "last round",
+      "enqueuing": "Adding torrents to the backlog…",
+      "unavailable": "The backlog could not be loaded.",
+      "status": {
+        "idle": "Nothing due right now",
+        "off": "Lookups are off or paused",
+        "yielding": "Waiting: new torrents are being classified first",
+        "working": "Looking up a batch…",
+        "looked_up": "Working through the backlog",
+        "error": "The last round failed; its torrents will be retried soon"
+      },
+      "button_imports": "Backfill imported torrents",
+      "hint_imports": "Adds unmatched movies and TV from earlier database imports.",
+      "confirm_imports": "Add {{count}} unmatched imported torrents?",
+      "button_all": "Re-check unmatched now",
+      "hint_all": "Adds every unmatched movie and TV torrent, and retries those marked no match.",
+      "confirm_all": "Add {{count}} unmatched torrents and retry those marked no match?",
+      "add": "Add",
+      "cancel": "Cancel"
+    }
   },
   "system": {
     "about": "This instance",
