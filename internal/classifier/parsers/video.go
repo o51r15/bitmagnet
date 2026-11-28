@@ -2,6 +2,7 @@ package parsers
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier/classification"
 	"github.com/bitmagnet-io/bitmagnet/internal/keywords"
@@ -159,9 +160,30 @@ func ParseTitleYearEpisodes(
 	contentType model.NullContentType,
 	input string,
 ) (string, model.Year, model.Episodes, string, error) {
+	title, year, episodes, rest, err := parseTitleYearEpisodesClean(contentType, cleanName(input))
+	if err != nil {
+		return title, year, episodes, rest, err
+	}
+
+	// "Tsukimichi - Moonlit Fantasy - S02E11" leaves a dangling separator.
+	if trimmed := strings.TrimRight(title, " -–_."); trimmed != "" {
+		title = trimmed
+	}
+
+	return title, year, episodes, rest, nil
+}
+
+func parseTitleYearEpisodesClean(
+	contentType model.NullContentType,
+	input string,
+) (string, model.Year, model.Episodes, string, error) {
 	if !contentType.Valid || contentType.ContentType == model.ContentTypeTvShow {
 		if title, year, episodes, rest, err := parseTitleYearEpisodes(input); err == nil {
 			return title, year, episodes, rest, nil
+		}
+
+		if title, episodes, rest, ok := parseAnimeEpisode(input); ok {
+			return title, 0, episodes, rest, nil
 		}
 	}
 
