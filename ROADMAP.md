@@ -892,7 +892,24 @@ Still open: per-job retry/delete in the queue view and an affected-job count in 
 (both need new API), the search detail panel below 1280 px, and DHT settings that apply without a
 restart.
 
+## Metadata agents and imports (2026) - COMPLETE
+
+| Step | Scope | Status |
+|---|---|---|
+| 1 | Stop silent data loss in imports (batch de-duplication, honest counts) | Done |
+| 2 | Title parser cleanup (site tags, CJK prefixes, anime episodes) | Done |
+| 3 | Name-only imports and a slow lookup backlog | Done |
+| 4 | Metadata agents: TMDB plus Plex-format servers, ordered, one and done; OMDb and built-in TPDB removed | Done |
+| 5 | Adult agents (ThePornDB provider, trusted server scores) | Done; ebook/audiobook agents wait for a server to measure |
+| 6 | Import pipeline rebuild (upload once, preview, formats, history, stop, remove) | Done |
+
 ### To consider later
+
+- **Bulk writes with COPY** for imports. Imports run at about 2,000 rows a second today; Postgres
+  COPY into a staging table could be several times faster for dumps of tens of millions of rows.
+- **Second-opinion matching**: optionally ask a second agent to confirm a match before keeping it.
+- **Ebook and audiobook agents** (Audiobookshelf provider format), once a server is available to
+  measure whether it pays off.
 
 - **Resource monitor** — show RAM, CPU and disk I/O next to Crawl speed and on the System page, so
   it is easy to tell when the crawler is set too high. The main app can read its own container's

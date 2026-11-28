@@ -10,6 +10,72 @@ and the commit that implements the fix.
 Modernization phases 0–6: safety net, toolchain, zero-config boot, settings in the UI, login,
 setup wizard, a redesigned web UI, and settings that apply without a restart.
 
+### Metadata and imports (2026, steps 1–6)
+
+Database imports no longer flood metadata services, metadata comes from an ordered list of agents
+you choose, and the import page was rebuilt.
+
+#### Fixed
+
+- **Imports no longer lose rows silently.** A torrent repeated within one batch made Postgres refuse
+  the whole batch; batches are now de-duplicated, and a refused batch is retried row by row so only
+  the bad rows are lost. NUL bytes and invalid UTF-8 are cleaned from names first. The result shows
+  rows saved, merged, not saved, and why.
+- **Files that were read wrongly or stopped early:** SQL statements longer than 10 MB, mysqldump
+  `INSERT`s without a column list (columns now come from `CREATE TABLE`), `0x…`/`_binary`
+  hashes, pg_dump `COPY`, CSV rows with more or fewer fields than the header, a UTF-8 BOM, and
+  dumps that start with `--`/`/*` comments or `DROP TABLE`. magnetico SQLite files (binary
+  hashes) imported nothing before.
+- **Titles with junk around them now match**: leading site tags (`www.UIndex.org - …`,
+  `[HorribleSubs]`), CJK release prefixes, anime `Title - 13` episodes.
+- **Stricter, fairer title matching.** The fixed edit distance of 5 accepted "Cars" for "Cats";
+  titles must now agree by 85% after normalising (`&`/and, accents, a leading "The", a year, a
+  region tag), and movies must be within a year. Adjustable under Settings › Metadata › Show advanced.
+- `db_import.max_upload_bytes: 0` now means no limit (it refused every file).
+- TMDB requests back off on HTTP 429 and use up to 10 connections.
+
+#### Added
+
+- **Lookup backlog** (migration 00031). Database imports are named and typed straight away with no
+  outside lookups; movies and TV wait in a backlog that is worked through slowly (default about
+  14,000 a day) and gives way whenever live torrents are waiting. Settings › Metadata shows what is
+  waiting and can backfill earlier imports or re-check unmatched torrents.
+- **Metadata agents** (migrations 00032, 00033). TMDB plus any server that speaks the Plex metadata
+  provider format (such as TheTVDB-Provider or a ThePornDB provider), in an order you set. The first
+  agent that recognises a torrent wins; lower agents only see what the ones above could not identify.
+  Per agent: content types, requests per second, a daily limit (at the limit its torrents wait until
+  midnight instead of going to the next agent), an optional "trust this server's own matching" for
+  servers that match release names themselves, a test box, and "Remove its data", which unlinks its
+  matches and puts those torrents back in the backlog.
+- **Import page rebuilt** (migration 00034). Upload once with progress, then a preview (format,
+  compression, estimated count, rows without a hash, sample rows, categories) and a table picker for
+  dumps with several tables. gzip and bzip2 files, JSON arrays and magnet links are read. Imports show
+  progress through the file and can be stopped. A history lists every import, and **Remove…** deletes
+  an import's torrents except those also found another way (DHT, Prowlarr, RSS or another import),
+  after showing the counts and asking for the name.
+- `db_import.upload_dir`: where uploads wait (default: the system temp folder).
+
+#### Changed
+
+- Adult torrents are looked up by their release name, and only by agents set to handle adult
+  content. TMDB is no longer asked about them.
+- The Connections settings tab is gone: the TMDB key is under Settings › Metadata.
+
+#### Removed
+
+- **OMDb enrichment and the built-in ThePornDB lookup.** Their env variables are ignored with a
+  warning at startup; add a Plex-format server as a metadata agent instead. Custom
+  `classifier.yml` files that mention `attach_omdb_content` or `attach_tpdb_content` still load
+  (the actions do nothing).
+- `db_import.classify_delay_seconds` and `db_import.classify_batch_size` (unused).
+
+#### Upgrading
+
+Migrations 00031–00034 create small new tables and touch no large ones, so they run in seconds. To
+look up torrents from imports made before this version, use **Backfill imported torrents** under
+Settings › Metadata.
+
+
 ### Fixed
 
 - **Queue jobs now actually run concurrently** (`e08844b`). The poller only looked for the next job

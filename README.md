@@ -17,16 +17,15 @@ Crawls the BitTorrent DHT, classifies what it finds against TMDB, and gives you 
 
 bitmagnet listens on the BitTorrent DHT network, collects info hashes, fetches their metadata, classifies the content against TMDB, and stores everything in Postgres behind a web UI and GraphQL API. It integrates with the Servarr stack as a Torznab indexer.
 
-Upstream bitmagnet is alpha software that, under sustained load, tends to exhaust host resources and lock up the machine roughly every 24 hours. This fork's first job was to fix that — a queue index fix, DHT network recovery, a UDP connection cap, and queue backpressure all target documented crash paths. Beyond stability, it adds ingestion sources upstream doesn't have: Prowlarr crawling, RSS/Torznab feeds, bulk database dump import, plus OMDb and ThePornDB enrichment on top of TMDB.
+Upstream bitmagnet is alpha software that, under sustained load, tends to exhaust host resources and lock up the machine roughly every 24 hours. This fork's first job was to fix that — a queue index fix, DHT network recovery, a UDP connection cap, and queue backpressure all target documented crash paths. Beyond stability, it adds ingestion sources upstream doesn't have: Prowlarr crawling, RSS/Torznab feeds, bulk database dump import, and metadata agents: TMDB plus your own Plex-format metadata servers, in the order you choose.
 
 ## Features
 
 - **Stability fixes** — queue index fix ([#496](https://github.com/bitmagnet-io/bitmagnet/issues/496)), DHT network recovery ([#359](https://github.com/bitmagnet-io/bitmagnet/issues/359)), UDP connection cap, queue backpressure, bootstrap node updates, BEP-47 padding exclusion, and a disk guardian script
 - **Prowlarr integration** — connect from the Prowlarr page, test which indexers return usable info hashes, tick the ones to crawl; changes apply immediately. Crawls land in a persistent local index that survives indexer downtime, with per-indexer Crawl Now and seed count refresh
-- **Bulk database import** — import existing torrent database dumps (RARBG, Pirate Bay, magnetico, and more) through the web UI; auto-detects CSV, NDJSON, SQL dump, and SQLite formats, streams large files instead of loading them into memory, runs asynchronously with live progress, filters by category, and trim-protects imported sources
+- **Bulk database import** — import existing torrent database dumps (RARBG, Pirate Bay, magnetico, and more) through the web UI: CSV, JSON, SQL dumps (MySQL, PostgreSQL, SQLite) and SQLite files, plain or gzip/bzip2. Upload once, preview sample rows, pick the table, import with progress, stop, and later remove an import without touching torrents found another way. Imported torrents are named straight away and looked up slowly in the background, so millions of rows never flood TMDB
 - **RSS feed ingestion** — poll RSS and Torznab feeds on a per-feed schedule; a format-agnostic parser resolves an info hash from magnet links (hex or base32), Torznab/Newznab attributes, plain `info_hash` tags, ezRSS blocks, or a bare-hash GUID, and decodes non-UTF-8 feeds
-- **OMDb enrichment** — Rotten Tomatoes scores, Metacritic ratings, awards, and box office data via the OMDb API, applied automatically after TMDB classification on both DHT and Prowlarr torrents
-- **Adult content classification** — a ThePornDB (TPDB) classifier matches and titles XXX content that TMDB does not cover
+- **Metadata agents** — TMDB plus any server that speaks the Plex metadata provider format (for example TheTVDB-Provider, or a ThePornDB provider for adult content), tried in an order you set; the first that recognises a torrent wins. Per-agent request rate, daily limit, test box, and "remove its data"
 - **DB size management** — configurable per-source trim with Prowlarr protection, dry-run mode, and batch processing
 - **Settings in the web UI** — every common option is on the Settings page with plain descriptions; RSS feeds, the log level, the database size limit and trim rules apply as soon as you save, others show "Restart required" and a one-click restart
 - **Built-in log viewer and update notice** — the System page shows recent log lines (secrets masked) with a level filter and copy button, and says when a newer image is available
@@ -130,7 +129,7 @@ BitTorrent DHT
   -> DHT Crawler (info hash discovery, metadata fetch)
   -> Persist (Postgres, queue backpressure valve)
   -> Queue Processor (classification workflow)
-  -> Classifier (content type -> local search -> TMDB -> OMDb / TPDB enrichment)
+  -> Classifier (content type -> local search -> metadata agents in your order)
   -> Searchable Index (web UI + GraphQL + Torznab)
 
 Additional ingestion sources feed the same pipeline:
@@ -139,7 +138,7 @@ Additional ingestion sources feed the same pipeline:
   Bulk DB dumps -------+
 ```
 
-The DHT crawler is the baseline source. Prowlarr, RSS, and bulk import all feed the same importer and persistence path, so everything lands in one searchable index regardless of where it came from. Classification runs the same workflow for every source; Prowlarr-sourced items skip the TMDB API call but still get typed and titled from indexer metadata.
+The DHT crawler is the baseline source. Prowlarr, RSS, and bulk import all feed the same importer and persistence path, so everything lands in one searchable index regardless of where it came from. Classification runs the same workflow for every source. Database imports are classified by name only and their metadata lookups go through a slow background backlog (Settings › Metadata), so bulk imports never flood a metadata service.
 
 ## Requirements
 
@@ -150,7 +149,7 @@ The DHT crawler is the baseline source. Prowlarr, RSS, and bulk import all feed 
 
 ## Tech Stack
 
-Go 1.23+, PostgreSQL 16, Angular, GraphQL (gqlgen), Docker multi-arch (amd64 + arm64). Metadata via TMDB, OMDb, and ThePornDB.
+Go 1.23+, PostgreSQL 16, Angular, GraphQL (gqlgen), Docker multi-arch (amd64 + arm64). Metadata via TMDB and Plex-format metadata servers.
 
 ## License
 
