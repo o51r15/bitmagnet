@@ -184,25 +184,11 @@ workflows:
                 condition: "flags.local_search_enabled"
                 if_action: attach_local_content_by_search
                 else_action: unmatched
+            # ask the metadata agents in the order set under Settings > Metadata; the first match wins:
             - if_else:
-                condition: "flags.apis_enabled && flags.tmdb_enabled"
-                if_action: attach_tmdb_content_by_search
+                condition: "flags.apis_enabled"
+                if_action: attach_agent_content_by_search
                 else_action: unmatched
-            # try TPDB for unmatched XXX content:
-            - if_else:
-                condition:
-                  and:
-                    - "!result.hasAttachedContent"
-                    - "result.contentType == contentType.xxx"
-                    - "flags.apis_enabled && flags.tpdb_enabled"
-                if_action: attach_tpdb_content
-    # if content is attached and has an IMDB ID, enrich with OMDb metadata:
-    - if_else:
-        condition:
-          and:
-            - "result.hasAttachedContent"
-            - "flags.apis_enabled && flags.omdb_enabled"
-        if_action: attach_omdb_content
     # delete specific content types based on the configured flags:
     - if_else:
         condition:

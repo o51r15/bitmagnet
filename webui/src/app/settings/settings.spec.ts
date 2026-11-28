@@ -27,7 +27,8 @@ describe("settings helpers", () => {
   it("puts every setting in a section", () => {
     expect(sectionOf("log.level")).toBe("general");
     expect(sectionOf("workers.enabled")).toBe("general");
-    expect(sectionOf("tmdb.api_key")).toBe("connections");
+    expect(sectionOf("tmdb.api_key")).toBe("metadata");
+    expect(sectionOf("metadata_agents.match_strictness")).toBe("metadata");
     expect(sectionOf("db_trim.sources")).toBe("storage");
     expect(sectionOf("http_server.trusted_proxies")).toBe("network");
     expect(sectionOf("auth.require_torznab_key")).toBe("security");

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/blocking"
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier"
@@ -22,7 +23,14 @@ type Processor interface {
 	Process(ctx context.Context, params MessageParams) error
 }
 
+// WaitingSink parks torrents whose metadata agent is at its daily limit, to be
+// looked up again after the given time.
+type WaitingSink interface {
+	Defer(ctx context.Context, hashes []protocol.ID, until time.Time) error
+}
+
 type processor struct {
+	waiting         WaitingSink
 	defaultWorkflow string
 	search          search.Search
 	runner          classifier.Runner
@@ -92,6 +100,7 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 	tcs := make([]model.TorrentContent, 0, len(searchResult.Torrents))
 
 	tagsToAdd := make(map[protocol.ID]map[string]struct{})
+	waits := make(map[time.Time][]protocol.ID)
 
 	failedHashes := make([]protocol.ID, 0, len(searchResult.MissingInfoHashes))
 	failedHashes = append(failedHashes, searchResult.MissingInfoHashes...)
@@ -152,6 +161,10 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 				if len(cl.Tags) > 0 {
 					tagsToAdd[torrent.InfoHash] = cl.Tags
 				}
+
+				if !cl.WaitUntil.IsZero() {
+					waits[cl.WaitUntil] = append(waits[cl.WaitUntil], torrent.InfoHash)
+				}
 			}
 		}(torrent)
 	}
@@ -184,12 +197,24 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 		return nil
 	}
 
-	return c.persist(ctx, persistPayload{
+	if err := c.persist(ctx, persistPayload{
 		torrentContents:  tcs,
 		deleteIDs:        idsToDelete,
 		deleteInfoHashes: infoHashesToDelete,
 		addTags:          tagsToAdd,
-	})
+	}); err != nil {
+		return err
+	}
+
+	if c.waiting != nil {
+		for until, hashes := range waits {
+			if err := c.waiting.Defer(ctx, hashes, until); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 func newTorrentContent(t model.Torrent, c classification.Result) model.TorrentContent {

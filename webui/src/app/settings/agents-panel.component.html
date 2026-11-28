@@ -1,0 +1,383 @@
+<ng-container *transloco="let t; prefix: 'settings.agents'">
+  <app-section-card [title]="t('title')" [subtitle]="t('subtitle')" icon="hub">
+    @if (failed() && agents().length === 0) {
+      <p class="err">{{ t("unavailable") }}</p>
+    }
+
+    <ol class="agents">
+      @for (
+        a of agents();
+        track a.id;
+        let i = $index, first = $first, last = $last
+      ) {
+        <li class="agent" [class.off]="!a.active">
+          <div class="order">
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-icon bm-btn-sm"
+              [disabled]="first || busy()"
+              [attr.aria-label]="t('move_up', { name: a.name })"
+              (click)="move(i, -1)"
+            >
+              <span class="bm-ico bm-ico-sm">arrow_upward</span>
+            </button>
+            <span class="pos">{{ i + 1 }}</span>
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-icon bm-btn-sm"
+              [disabled]="last || busy()"
+              [attr.aria-label]="t('move_down', { name: a.name })"
+              (click)="move(i, 1)"
+            >
+              <span class="bm-ico bm-ico-sm">arrow_downward</span>
+            </button>
+          </div>
+
+          <div class="main">
+            <div class="head">
+              <strong>{{ a.name }}</strong>
+              <span class="bm-badge">{{ t("kind." + a.kind) }}</span>
+              @for (ct of a.contentTypes; track ct) {
+                <span class="bm-badge bm-badge-info">{{
+                  t("type." + ct)
+                }}</span>
+              }
+            </div>
+            <div class="state">
+              <span class="bm-dot bm-dot-{{ tone(a) }}"></span>
+              @if (!a.active) {
+                {{ t("state.off") }}
+              } @else if (a.waitUntil) {
+                {{
+                  t("state.waiting", { time: (a.waitUntil | date: "short") })
+                }}
+              } @else {
+                {{ t("state.on") }}
+              }
+              ·
+              {{
+                t("today", {
+                  looked: (a.today.lookups | number),
+                  matched: (a.today.matches | number),
+                })
+              }}
+              @if (a.kind === "plex" && a.dailyCap > 0) {
+                ·
+                {{
+                  t("requests_cap", {
+                    used: (a.today.requests | number),
+                    cap: (a.dailyCap | number),
+                  })
+                }}
+              }
+            </div>
+            @if (a.lastError) {
+              <div class="err small">{{ a.lastError }}</div>
+            }
+            @if (a.url) {
+              <code class="url">{{ a.url }}</code>
+            }
+          </div>
+
+          <div class="actions">
+            <button
+              type="button"
+              class="bm-switch"
+              role="switch"
+              [class.on]="a.enabled"
+              [attr.aria-checked]="a.enabled"
+              [attr.aria-label]="t('enabled', { name: a.name })"
+              [disabled]="busy()"
+              (click)="toggle(a)"
+            ></button>
+            <button
+              type="button"
+              class="bm-btn bm-btn-sm"
+              (click)="openTest(a)"
+            >
+              {{ t("test") }}
+            </button>
+            @if (a.kind === "plex") {
+              <button
+                type="button"
+                class="bm-btn bm-btn-sm"
+                (click)="openEdit(a)"
+              >
+                {{ t("edit") }}
+              </button>
+            }
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-sm"
+              [disabled]="purge()?.running"
+              (click)="openPurge(a)"
+            >
+              {{ t("purge") }}
+            </button>
+          </div>
+
+          @if (isOpen("test", a.id)) {
+            <div class="sub">
+              <div class="row">
+                <input
+                  class="bm-input grow"
+                  [(ngModel)]="testTitle"
+                  [placeholder]="t('test_title')"
+                  [attr.aria-label]="t('test_title')"
+                  (keydown.enter)="test(a)"
+                />
+                <select
+                  class="bm-select narrow"
+                  [(ngModel)]="testType"
+                  [attr.aria-label]="t('test_type')"
+                >
+                  @for (ct of a.contentTypes; track ct) {
+                    <option [value]="ct">{{ t("type." + ct) }}</option>
+                  }
+                </select>
+                <input
+                  class="bm-input year"
+                  type="number"
+                  [(ngModel)]="testYear"
+                  [placeholder]="t('test_year')"
+                  [attr.aria-label]="t('test_year')"
+                />
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-primary bm-btn-sm"
+                  [disabled]="busy() || !testTitle.trim()"
+                  (click)="test(a)"
+                >
+                  {{ t("look_up") }}
+                </button>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-ghost bm-btn-sm"
+                  (click)="close()"
+                >
+                  {{ t("close") }}
+                </button>
+              </div>
+              @if (testResult(); as r) {
+                @if (r.matched && r.content) {
+                  <p class="ok">
+                    {{
+                      t("test_found", {
+                        title: r.content.title,
+                        year: r.content.year || "?",
+                        id: r.content.source + ":" + r.content.id,
+                        ms: r.tookMs,
+                      })
+                    }}
+                  </p>
+                } @else if (r.error) {
+                  <p class="err">{{ r.error }}</p>
+                } @else {
+                  <p class="muted">{{ t("test_none", { ms: r.tookMs }) }}</p>
+                }
+              }
+            </div>
+          }
+
+          @if (isOpen("purge", a.id)) {
+            <div class="sub danger">
+              @if (purgeCounts(); as c) {
+                <p>
+                  {{
+                    t("purge_explain", {
+                      name: a.name,
+                      content: (c.content | number),
+                      torrents: (c.torrents | number),
+                    })
+                  }}
+                </p>
+                <div class="row">
+                  <input
+                    class="bm-input grow"
+                    [(ngModel)]="purgeConfirm"
+                    [placeholder]="t('purge_type', { name: a.name })"
+                    [attr.aria-label]="t('purge_type', { name: a.name })"
+                  />
+                  <button
+                    type="button"
+                    class="bm-btn bm-btn-danger bm-btn-sm"
+                    [disabled]="busy() || purgeConfirm.trim() !== a.name"
+                    (click)="runPurge(a)"
+                  >
+                    {{ t("purge_go") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="bm-btn bm-btn-ghost bm-btn-sm"
+                    (click)="close()"
+                  >
+                    {{ t("cancel") }}
+                  </button>
+                </div>
+                @if (a.kind === "plex") {
+                  <p class="muted small">
+                    {{ t("remove_hint") }}
+                    <button
+                      type="button"
+                      class="bm-btn bm-btn-ghost bm-btn-sm"
+                      [disabled]="busy()"
+                      (click)="remove(a)"
+                    >
+                      {{ t("remove") }}
+                    </button>
+                  </p>
+                }
+              } @else {
+                <p class="muted">{{ t("counting") }}</p>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ol>
+
+    @if (purge(); as p) {
+      @if (p.running) {
+        <p class="note">
+          {{
+            t("purging", {
+              name: p.name,
+              done: (p.done | number),
+              total: (p.total | number),
+            })
+          }}
+        </p>
+      } @else if (p.error) {
+        <p class="err">
+          {{ t("purge_failed", { name: p.name }) }} {{ p.error }}
+        </p>
+      }
+    }
+
+    @if (error(); as e) {
+      <p class="err">{{ e }}</p>
+    }
+
+    @if (isOpen("form")) {
+      <div class="form">
+        <h4>{{ form.id === null ? t("add_title") : t("edit_title") }}</h4>
+        <p class="muted small">{{ t("add_intro") }}</p>
+        <label class="bm-field">
+          <span class="bm-label">{{ t("url") }}</span>
+          <div class="row">
+            <input
+              class="bm-input grow"
+              [(ngModel)]="form.url"
+              placeholder="http://192.168.1.10:8081/tvdb"
+            />
+            <button
+              type="button"
+              class="bm-btn bm-btn-sm"
+              [disabled]="busy() || !form.url"
+              (click)="probe()"
+            >
+              {{ t("read_server") }}
+            </button>
+          </div>
+          @if (form.found) {
+            <span class="bm-hint ok">{{
+              t("found", { title: form.found })
+            }}</span>
+          }
+        </label>
+        <label class="bm-field">
+          <span class="bm-label">{{ t("token") }}</span>
+          <input
+            class="bm-input"
+            type="password"
+            autocomplete="off"
+            [(ngModel)]="form.token"
+            [placeholder]="form.id === null ? '' : t('token_keep')"
+          />
+          <span class="bm-hint">{{ t("token_hint") }}</span>
+        </label>
+        <div class="two">
+          <label class="bm-field">
+            <span class="bm-label">{{ t("name") }}</span>
+            <input class="bm-input" [(ngModel)]="form.name" />
+          </label>
+          <label class="bm-field">
+            <span class="bm-label">{{ t("source") }}</span>
+            <input
+              class="bm-input"
+              [(ngModel)]="form.source"
+              [disabled]="form.id !== null"
+            />
+            <span class="bm-hint">{{ t("source_hint") }}</span>
+          </label>
+        </div>
+        <div class="bm-field">
+          <span class="bm-label">{{ t("types") }}</span>
+          <div class="checks">
+            @for (ct of types; track ct) {
+              <label>
+                <input
+                  type="checkbox"
+                  class="bm-check"
+                  [(ngModel)]="form.types[ct]"
+                />
+                {{ t("type." + ct) }}
+              </label>
+            }
+          </div>
+        </div>
+        <label class="inline">
+          <input type="checkbox" class="bm-check" [(ngModel)]="form.advanced" />
+          {{ t("show_advanced") }}
+        </label>
+        @if (form.advanced) {
+          <div class="two">
+            <label class="bm-field">
+              <span class="bm-label">{{ t("rate") }}</span>
+              <input
+                class="bm-input"
+                type="number"
+                min="1"
+                max="50"
+                [(ngModel)]="form.ratePerSecond"
+              />
+              <span class="bm-hint">{{ t("rate_hint") }}</span>
+            </label>
+            <label class="bm-field">
+              <span class="bm-label">{{ t("cap") }}</span>
+              <input
+                class="bm-input"
+                type="number"
+                min="0"
+                [(ngModel)]="form.dailyCap"
+              />
+              <span class="bm-hint">{{ t("cap_hint") }}</span>
+            </label>
+          </div>
+        }
+        <div class="row end">
+          <button
+            type="button"
+            class="bm-btn bm-btn-ghost bm-btn-sm"
+            (click)="close()"
+          >
+            {{ t("cancel") }}
+          </button>
+          <button
+            type="button"
+            class="bm-btn bm-btn-primary bm-btn-sm"
+            [disabled]="busy() || !form.url || !form.source"
+            (click)="save()"
+          >
+            {{ form.id === null ? t("add") : t("save") }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <button type="button" class="bm-btn bm-btn-sm add" (click)="openAdd()">
+        <span class="bm-ico bm-ico-sm">add</span>
+        {{ t("add_button") }}
+      </button>
+    }
+  </app-section-card>
+</ng-container>

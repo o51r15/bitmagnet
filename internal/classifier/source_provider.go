@@ -4,13 +4,11 @@ import (
 	"os"
 
 	"github.com/adrg/xdg"
-	"github.com/bitmagnet-io/bitmagnet/internal/omdb"
 	"github.com/bitmagnet-io/bitmagnet/internal/tmdb"
-	"github.com/bitmagnet-io/bitmagnet/internal/tpdb"
 	"gopkg.in/yaml.v3"
 )
 
-func newSourceProvider(config Config, tmdbConfig tmdb.Config, omdbConfig omdb.Config, tpdbConfig tpdb.Config) sourceProvider {
+func newSourceProvider(config Config, tmdbConfig tmdb.Config) sourceProvider {
 	return mergeSourceProvider{
 		providers: []sourceProvider{
 			yamlSourceProvider{rawSourceProvider: coreSourceProvider{}},
@@ -19,8 +17,6 @@ func newSourceProvider(config Config, tmdbConfig tmdb.Config, omdbConfig omdb.Co
 			configSourceProvider{
 				config:      config,
 				tmdbEnabled: tmdbConfig.Enabled,
-				omdbEnabled: omdbConfig.Enabled && omdbConfig.APIKey != "",
-				tpdbEnabled: tpdbConfig.Enabled && tpdbConfig.APIKey != "",
 			},
 		},
 	}
@@ -123,8 +119,6 @@ func (cwdSourceProvider) source() ([]byte, error) {
 type configSourceProvider struct {
 	config      Config
 	tmdbEnabled bool
-	omdbEnabled bool
-	tpdbEnabled bool
 }
 
 func (c configSourceProvider) source() (Source, error) {
@@ -141,13 +135,9 @@ func (c configSourceProvider) source() (Source, error) {
 		fs["tmdb_enabled"] = false
 	}
 
-	if !c.omdbEnabled {
-		fs["omdb_enabled"] = false
-	}
-
-	if !c.tpdbEnabled {
-		fs["tpdb_enabled"] = false
-	}
+	// Removed integrations; the flags stay defined for older classifier.yml files.
+	fs["omdb_enabled"] = false
+	fs["tpdb_enabled"] = false
 
 	return Source{
 		Keywords:   c.config.Keywords,

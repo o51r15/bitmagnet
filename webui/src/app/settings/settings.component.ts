@@ -15,6 +15,7 @@ import { AuthService } from "../auth/auth.service";
 import { BrowserStorageService } from "../browser-storage/browser-storage.service";
 import { DocumentTitleComponent } from "../layout/document-title.component";
 import { UI } from "../ui";
+import { AgentsPanelComponent } from "./agents-panel.component";
 import { BacklogPanelComponent } from "./backlog-panel.component";
 import { SecurityPanelComponent } from "./security-panel.component";
 import { SettingFieldComponent } from "./setting-field.component";
@@ -35,17 +36,14 @@ export const settingsSections: SettingsSection[] = [
     prefixes: ["log.", "workers.", "processor.", "system."],
   },
   {
-    key: "connections",
-    icon: "link",
-    prefixes: ["tmdb.", "omdb.", "tpdb."],
-  },
-  {
     key: "metadata",
     icon: "travel_explore",
-    // speed first, then pause, then the advanced fields
+    // TMDB key, backlog speed and pause, then the advanced fields
     prefixes: [
+      "tmdb.",
       "metadata_backlog.speed",
       "metadata_backlog.paused",
+      "metadata_agents.",
       "metadata_backlog.",
     ],
   },
@@ -60,7 +58,7 @@ export const settingsSections: SettingsSection[] = [
 ];
 
 /** Edited on their own pages, not here. */
-const elsewhere = new Set(["rss.feeds"]);
+const elsewhere = new Set(["rss.feeds", "tmdb.enabled"]);
 const EXTRAS_KEY = "bitmagnet-settings-extras";
 
 export function sectionOf(path: string): string {
@@ -81,6 +79,7 @@ export function sectionOf(path: string): string {
     DocumentTitleComponent,
     SettingFieldComponent,
     TrimRulesComponent,
+    AgentsPanelComponent,
     BacklogPanelComponent,
     SecurityPanelComponent,
   ],

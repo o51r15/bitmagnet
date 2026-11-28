@@ -11,6 +11,7 @@ import (
 
 	"github.com/bitmagnet-io/bitmagnet/internal/dbtrim"
 	"github.com/bitmagnet-io/bitmagnet/internal/logging"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 	"github.com/bitmagnet-io/bitmagnet/internal/metadatabacklog"
 	"github.com/bitmagnet-io/bitmagnet/internal/rssfeed"
 	"github.com/bitmagnet-io/bitmagnet/internal/settings"
@@ -29,6 +30,7 @@ type Params struct {
 	RSS       rssfeed.SetConfigFunc         `name:"rssfeed_set_config" optional:"true"`
 	Trim      dbtrim.SetConfigFunc          `name:"db_trim_set_config" optional:"true"`
 	Backlog   metadatabacklog.SetConfigFunc `name:"metadata_backlog_set_config" optional:"true"`
+	Agents    metadataagents.SetConfigFunc  `name:"metadata_agents_set_config" optional:"true"`
 }
 
 // New returns the fx module that wires the watchers.
@@ -60,6 +62,10 @@ func wire(p Params) {
 
 			if p.Backlog != nil {
 				follow(ctx, p.Settings, "metadata_backlog", log, func(c metadatabacklog.Config) { p.Backlog(c) })
+			}
+
+			if p.Agents != nil {
+				follow(ctx, p.Settings, "metadata_agents", log, func(c metadataagents.Config) { p.Agents(c) })
 			}
 
 			return nil

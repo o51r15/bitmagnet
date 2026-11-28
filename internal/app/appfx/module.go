@@ -25,9 +25,9 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/ingeststatus/ingeststatusfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/livesettings"
 	"github.com/bitmagnet-io/bitmagnet/internal/logging/loggingfx"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents/metadataagentsfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metadatabacklog/metadatabacklogfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/metrics/metricsfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/omdb/omdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/processor/processorfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/dhtfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainfofx"
@@ -41,7 +41,6 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/telemetry/telemetryfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/tmdb/tmdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/torznab/torznabfx"
-	"github.com/bitmagnet-io/bitmagnet/internal/tpdb/tpdbfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/validation/validationfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/version/versionfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/webui"
@@ -58,7 +57,6 @@ func New() fx.Option {
 		configfx.New(),
 		dbimportfx.New(),
 		dbtrimfx.New(),
-		omdbfx.New(),
 		dhtcrawlerfx.New(),
 		dhtfx.New(),
 		databasefx.New(),
@@ -69,6 +67,7 @@ func New() fx.Option {
 		ingeststatusfx.New(),
 		loggingfx.New(),
 		metainfofx.New(),
+		metadataagentsfx.New(),
 		metadatabacklogfx.New(),
 		metricsfx.New(),
 		processorfx.New(),
@@ -82,7 +81,6 @@ func New() fx.Option {
 		system.Module(),
 		telemetryfx.New(),
 		tmdbfx.New(),
-		tpdbfx.New(),
 		torznabfx.New(),
 		validationfx.New(),
 		versionfx.New(),

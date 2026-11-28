@@ -3,21 +3,20 @@ package metadatabacklog
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol"
 	"gorm.io/gorm"
 )
-
-// EligibleTypes are the content types a metadata provider can identify today.
-// Step 4 (metadata agents) derives this from the enabled agents instead.
-var EligibleTypes = []string{"movie", "tv_show"}
 
 // Reasons a torrent entered the backlog.
 const (
 	ReasonImport   = "import"
 	ReasonBackfill = "backfill"
 	ReasonRecheck  = "recheck"
+	ReasonWaiting  = "agent_limit" // its agent reached the daily limit
 )
 
 // Store reads and writes the metadata_backlog table.
@@ -51,7 +50,7 @@ func (s Store) EnqueueHashes(ctx context.Context, hashes []protocol.ID, reason s
 INSERT INTO metadata_backlog (info_hash, content_type, reason)
 SELECT DISTINCT ON (c.info_hash) c.info_hash, c.content_type, ?`+unmatchedSQL+`
   AND c.info_hash IN ?
-ON CONFLICT (info_hash) DO NOTHING`, reason, EligibleTypes, hashes)
+ON CONFLICT (info_hash) DO NOTHING`, reason, metadataagents.EligibleTypes(), hashes)
 
 	return res.RowsAffected, res.Error
 }
@@ -87,7 +86,7 @@ func (s Store) CountUnmatched(ctx context.Context, scope string) (int64, error) 
 
 	var n int64
 	err = db.WithContext(ctx).Raw(`SELECT count(DISTINCT c.info_hash)`+unmatchedSQL+extra+`
-  AND NOT EXISTS (SELECT 1 FROM metadata_backlog b WHERE b.info_hash = c.info_hash)`, EligibleTypes).Scan(&n).Error
+  AND NOT EXISTS (SELECT 1 FROM metadata_backlog b WHERE b.info_hash = c.info_hash)`, metadataagents.EligibleTypes()).Scan(&n).Error
 
 	return n, err
 }
@@ -108,7 +107,7 @@ func (s Store) EnqueueUnmatched(ctx context.Context, scope, reason string) (int6
 	res := db.WithContext(ctx).Exec(`
 INSERT INTO metadata_backlog (info_hash, content_type, reason)
 SELECT DISTINCT ON (c.info_hash) c.info_hash, c.content_type, ?`+unmatchedSQL+extra+`
-ON CONFLICT (info_hash) DO NOTHING`, reason, EligibleTypes)
+ON CONFLICT (info_hash) DO NOTHING`, reason, metadataagents.EligibleTypes())
 	if res.Error != nil {
 		return 0, res.Error
 	}
@@ -175,15 +174,38 @@ WHERE info_hash IN ?
 
 		matched = del.RowsAffected
 
+		// Rows just deferred to a later time (agent at its daily limit) are
+		// left alone: that was not a failed lookup.
 		return tx.Exec(`UPDATE metadata_backlog SET
   last_attempt_at = now(),
   attempts = attempts + 1,
   state = CASE WHEN attempts >= 2 THEN 'no_match' ELSE 'waiting' END,
   next_attempt_at = now() + CASE WHEN attempts = 0 THEN interval '7 days' ELSE interval '30 days' END
-WHERE info_hash IN ?`, hashes).Error
+WHERE info_hash IN ? AND next_attempt_at <= now()`, hashes).Error
 	})
 
 	return matched, err
+}
+
+// Defer parks torrents until their metadata agent is available again. It adds
+// them when they are not in the backlog yet, whatever their content type.
+func (s Store) Defer(ctx context.Context, hashes []protocol.ID, until time.Time) error {
+	if len(hashes) == 0 {
+		return nil
+	}
+
+	db, err := s.DB.Get()
+	if err != nil {
+		return err
+	}
+
+	return db.WithContext(ctx).Exec(`
+INSERT INTO metadata_backlog (info_hash, content_type, reason, next_attempt_at)
+SELECT DISTINCT ON (c.info_hash) c.info_hash, coalesce(c.content_type, 'movie'), ?, ?
+FROM torrent_contents c
+WHERE c.info_hash IN ?
+ON CONFLICT (info_hash) DO UPDATE SET next_attempt_at = EXCLUDED.next_attempt_at, state = 'waiting'`,
+		ReasonWaiting, until, hashes).Error
 }
 
 // RetrySoon puts torrents back in line after a lookup error that was not

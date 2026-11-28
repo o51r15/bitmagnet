@@ -2,6 +2,7 @@ package classifier
 
 import (
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier/classification"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
 )
 
@@ -15,7 +16,7 @@ func (attachTmdbContentBySearchAction) name() string {
 
 var attachTmdbContentBySearchPayloadSpec = payloadLiteral[string]{
 	literal:     attachTmdbContentBySearchName,
-	description: "Attempt to attach content from the TMDB API with a search on the torrent name",
+	description: "Attempt to attach content from the TMDB API with a search on the torrent name (TMDB only; attach_agent_content_by_search uses every agent in order)",
 }
 
 func (attachTmdbContentBySearchAction) compileAction(ctx compilerContext) (action, error) {
@@ -32,7 +33,7 @@ func (attachTmdbContentBySearchAction) compileAction(ctx compilerContext) (actio
 			var content *model.Content
 			switch cl.ContentType.ContentType {
 			case model.ContentTypeTvShow:
-				result, searchErr := ctx.tmdbSearchTVShow(cl.BaseTitle.String, cl.Date.Year)
+				result, searchErr := metadataagents.TMDBSearchTV(ctx.Context, ctx.tmdbClient, cl.BaseTitle.String, cl.Date.Year)
 				if searchErr != nil {
 					return cl, searchErr
 				}
@@ -41,7 +42,7 @@ func (attachTmdbContentBySearchAction) compileAction(ctx compilerContext) (actio
 				if len(cl.Episodes) > 0 {
 					return cl, classification.ErrUnmatched
 				}
-				result, searchErr := ctx.tmdbSearchMovie(cl.BaseTitle.String, cl.Date.Year)
+				result, searchErr := metadataagents.TMDBSearchMovie(ctx.Context, ctx.tmdbClient, cl.BaseTitle.String, cl.Date.Year)
 				if searchErr != nil {
 					return cl, searchErr
 				}

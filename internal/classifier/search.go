@@ -8,6 +8,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/database/query"
 	"github.com/bitmagnet-io/bitmagnet/internal/database/search"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
+	"github.com/bitmagnet-io/bitmagnet/internal/titlematch"
 )
 
 type LocalSearch interface {
@@ -85,21 +86,16 @@ func (l localSearch) ContentBySearch(
 		return model.Content{}, searchErr
 	}
 
-	bestMatch, ok := levenshteinFindBestMatch[search.ContentResultItem](
-		baseTitle,
-		result.Items,
-		func(item search.ContentResultItem) []string {
-			candidates := []string{item.Title}
-			if item.OriginalTitle.Valid {
-				candidates = append(candidates, item.OriginalTitle.String)
-			}
+	candidates := make([]titlematch.Candidate, len(result.Items))
+	for i, item := range result.Items {
+		candidates[i] = titlematch.Candidate{Titles: []string{item.Title, item.OriginalTitle.String}}
+	}
 
-			return candidates
-		},
-	)
+	// The release-year filter above already applies the year.
+	i, ok := titlematch.Best(baseTitle, 0, titlematch.YearIgnored, candidates)
 	if !ok {
 		return model.Content{}, classification.ErrUnmatched
 	}
 
-	return bestMatch.Content, nil
+	return result.Items[i].Content, nil
 }

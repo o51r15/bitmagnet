@@ -8,64 +8,6 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/tmdb"
 )
 
-func (c executionContext) tmdbSearchMovie(title string, year model.Year) (model.Content, error) {
-	req := tmdb.SearchMovieRequest{
-		Query:        title,
-		IncludeAdult: true,
-	}
-	if !year.IsNil() {
-		req.Year = year
-	}
-
-	searchResult, searchErr := c.tmdbClient.SearchMovie(c.Context, req)
-	if searchErr != nil {
-		return model.Content{}, searchErr
-	}
-
-	bestMatch, ok := levenshteinFindBestMatch[tmdb.SearchMovieResult](
-		title,
-		searchResult.Results,
-		func(item tmdb.SearchMovieResult) []string {
-			return []string{item.Title, item.OriginalTitle}
-		},
-	)
-
-	if !ok {
-		return model.Content{}, classification.ErrUnmatched
-	}
-
-	return c.tmdbGetMovieByTMDBID(bestMatch.ID)
-}
-
-func (c executionContext) tmdbSearchTVShow(title string, year model.Year) (model.Content, error) {
-	req := tmdb.SearchTvRequest{
-		Query:        title,
-		IncludeAdult: true,
-	}
-	if !year.IsNil() {
-		req.FirstAirDateYear = year
-	}
-
-	searchResult, searchErr := c.tmdbClient.SearchTv(c.Context, req)
-	if searchErr != nil {
-		return model.Content{}, searchErr
-	}
-
-	bestMatch, ok := levenshteinFindBestMatch[tmdb.SearchTvResult](
-		title,
-		searchResult.Results,
-		func(item tmdb.SearchTvResult) []string {
-			return []string{item.Name, item.OriginalName}
-		},
-	)
-
-	if !ok {
-		return model.Content{}, classification.ErrUnmatched
-	}
-
-	return c.tmdbGetTVShowByTMDBID(bestMatch.ID)
-}
-
 func (c executionContext) tmdbGetMovieByTMDBID(id int64) (movie model.Content, err error) {
 	d, getDetailsErr := c.tmdbClient.MovieDetails(c.Context, tmdb.MovieDetailsRequest{
 		ID: id,

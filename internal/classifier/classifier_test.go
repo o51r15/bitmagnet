@@ -7,6 +7,7 @@ import (
 
 	"github.com/bitmagnet-io/bitmagnet/internal/classifier/classification"
 	classifier_mocks "github.com/bitmagnet-io/bitmagnet/internal/classifier/mocks"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
 	"github.com/bitmagnet-io/bitmagnet/internal/tmdb"
 	tmdb_mocks "github.com/bitmagnet-io/bitmagnet/internal/tmdb/mocks"
@@ -250,6 +251,7 @@ func newTestClassifierMocks(t *testing.T) testClassifierMocks {
 			dependencies: dependencies{
 				search:     search,
 				tmdbClient: tmdbClient,
+				agents:     metadataagents.NewTMDBOnlyChain(tmdbClient),
 			},
 		},
 		search:     search,

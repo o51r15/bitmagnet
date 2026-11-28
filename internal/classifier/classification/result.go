@@ -1,11 +1,19 @@
 package classification
 
-import "github.com/bitmagnet-io/bitmagnet/internal/model"
+import (
+	"time"
+
+	"github.com/bitmagnet-io/bitmagnet/internal/model"
+)
 
 type Result struct {
 	ContentAttributes
 	Content *model.Content
 	Tags    map[string]struct{}
+	// WaitUntil is set when a metadata agent that should look this torrent up
+	// has reached its daily limit. The torrent is saved without a match and
+	// looked up again after this time; lower agents are not tried meanwhile.
+	WaitUntil time.Time
 }
 
 func (r *Result) ApplyHint(h model.TorrentHint) {

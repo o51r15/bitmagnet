@@ -10,6 +10,6 @@ func New() fx.Option {
 	return fx.Module(
 		"metadata_backlog",
 		configfx.NewConfigModule[metadatabacklog.Config]("metadata_backlog", metadatabacklog.NewDefaultConfig()),
-		fx.Provide(metadatabacklog.New),
+		fx.Provide(metadatabacklog.NewStore, metadatabacklog.New),
 	)
 }

@@ -17,6 +17,7 @@ type Params struct {
 	Workflow         lazy.Lazy[classifier.Runner]
 	Dao              lazy.Lazy[*dao.Query]
 	BlockingManager  lazy.Lazy[blocking.Manager]
+	Waiting          WaitingSink `optional:"true"`
 	Logger           *zap.SugaredLogger
 }
 
@@ -46,6 +47,7 @@ func New(p Params) Result {
 			}
 
 			return processor{
+				waiting:         p.Waiting,
 				dao:             d,
 				search:          s,
 				blockingManager: bm,
