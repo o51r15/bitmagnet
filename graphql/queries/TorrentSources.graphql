@@ -1,0 +1,10 @@
+query TorrentSources {
+  torrent {
+    listSources {
+      sources {
+        key
+        name
+      }
+    }
+  }
+}

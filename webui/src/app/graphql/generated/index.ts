@@ -1702,6 +1702,23 @@ export type TorrentMetricsQuery = {
   };
 };
 
+export type TorrentSourcesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type TorrentSourcesQuery = {
+  __typename?: "Query";
+  torrent: {
+    __typename?: "TorrentQuery";
+    listSources: {
+      __typename?: "TorrentListSourcesResult";
+      sources: Array<{
+        __typename?: "TorrentSource";
+        key: string;
+        name: string;
+      }>;
+    };
+  };
+};
+
 export type TorrentSuggestTagsQueryVariables = Exact<{
   input: SuggestTagsQueryInput;
 }>;
@@ -2278,6 +2295,32 @@ export class TorrentMetricsGQL extends Apollo.Query<
   TorrentMetricsQueryVariables
 > {
   override document = TorrentMetricsDocument;
+
+  constructor(apollo: Apollo.Apollo) {
+    super(apollo);
+  }
+}
+export const TorrentSourcesDocument = gql`
+  query TorrentSources {
+    torrent {
+      listSources {
+        sources {
+          key
+          name
+        }
+      }
+    }
+  }
+`;
+
+@Injectable({
+  providedIn: "root",
+})
+export class TorrentSourcesGQL extends Apollo.Query<
+  TorrentSourcesQuery,
+  TorrentSourcesQueryVariables
+> {
+  override document = TorrentSourcesDocument;
 
   constructor(apollo: Apollo.Apollo) {
     super(apollo);

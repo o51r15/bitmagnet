@@ -532,7 +532,7 @@
       "never": "No DHT torrents yet",
       "health": "Health check",
       "tuning": "Crawler tuning in Settings › Network",
-      "vpn_note": "The crawler announces this machine's IP address to the DHT. Run it behind a VPN unless you are sure."
+      "vpn_note": "The crawler announces this machine's IP address to the DHT. A VPN is recommended for DHT usage."
     },
     "subtitle": "Everywhere new torrents come from."
   },
@@ -653,7 +653,10 @@
       "no_seed_data": "Skip if no seed data",
       "remove": "Remove rule",
       "add": "Add rule",
-      "hint": "A torrent is removed only when it is older than the max age AND has fewer seeders than the minimum. -1 switches a limit off. The default row covers sources without their own rule."
+      "hint": "A torrent is removed only when it is older than the max age AND has fewer seeders than the minimum. -1 switches a limit off. The default row covers sources without their own rule.",
+      "choose_source": "Choose a source",
+      "not_in_db": "{{key}} (not in the database)",
+      "all_have_rules": "Every source already has a rule."
     },
     "security": {
       "set_password": "Set a password",
