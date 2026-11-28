@@ -10,6 +10,47 @@ and the commit that implements the fix.
 Modernization phases 0–6: safety net, toolchain, zero-config boot, settings in the UI, login,
 setup wizard, a redesigned web UI, and settings that apply without a restart.
 
+### Remote DHT nodes (2026)
+
+The DHT crawler can run on other machines, behind a VPN or across Tailscale, and send what it
+finds to the main install, which keeps the only database.
+
+#### Added
+
+- **`bitmagnet dht-node`** (`MAIN_URL`, `NODE_TOKEN`, optional `NODE_BUFFER`): the DHT server,
+  meta info fetcher and crawler with no database or web UI. It asks the main which hashes it still
+  needs, sends torrents (with files, cut to the main's limit) and seed counts in batches, and
+  checks in every 30 seconds. While the main is unreachable it keeps crawling into a buffer of
+  5,000 torrents and retries with backoff up to 5 minutes; with the buffer full it stops fetching
+  new torrents until there is room. A pause or a new crawl speed on the main makes the node send
+  its buffer and restart with the new settings. A refused token waits a minute before exiting.
+- **Node API** under `/api/dht-node/v1` (migration 00036). Each node has its own token, stored
+  only as a hash; the login, the API key and the local network bypass never open these calls.
+  Per-node rate limits; a paused node gets no new work but can still send what it buffered.
+- **Settings › Network › DHT nodes**: nodes with online state, version, address, torrents and seed
+  counts sent, buffer use and warnings; per-node crawl speed, pause, rename, new token, remove;
+  **Add a DHT node** shows the token once with a compose file (plain, or behind gluetun with
+  `FIREWALL_OUTBOUND_SUBNETS` for the LAN and Tailscale). A switch turns this install's own
+  crawler on or off.
+- Overview: a **DHT crawling** card (nodes online, and whether this install crawls) and Needs
+  attention entries for nodes that have not checked in or have a full buffer. The `dht` health
+  check covers nodes.
+- Examples: `deploy/examples/dht-node.yml`, `deploy/examples/dht-node-gluetun.yml`.
+
+#### Changed
+
+- The crawler no longer touches the database itself: deciding what to fetch and saving what it
+  found go through one interface, used directly on the main and over HTTP on a node, so both follow
+  the same rules.
+- `dht_crawler.sidecar_enabled` and `sidecar_url` are gone; the `DHT_*SIDECAR*` variables log a
+  note pointing to DHT nodes. An old sidecar keeps working but no longer shows on the dashboard.
+
+#### Fixed
+
+- Seed counts for a torrent that was trimmed or removed after it was found made Postgres refuse the
+  whole batch of up to 1,000; the "torrent still exists" check never applied. Missing torrents are
+  now skipped.
+
 ### Metadata and imports (2026, steps 1–6)
 
 Database imports no longer flood metadata services, metadata comes from an ordered list of agents

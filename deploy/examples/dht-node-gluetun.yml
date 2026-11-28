@@ -1,0 +1,39 @@
+# A remote DHT node behind a VPN. All DHT traffic leaves through gluetun;
+# only the main install is reached outside the tunnel, on the LAN or over
+# Tailscale. Get the token from Settings › Network › DHT nodes on the main.
+#
+# Moving from the old sidecar (a second bitmagnet running
+# `worker run --keys=dht_crawler` against the main's Postgres): keep your
+# gluetun service, replace the sidecar's command and environment with the
+# node's below, and remove DHT_CRAWLER_SIDECAR_* from the main.
+services:
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: bitmagnet-dht-vpn
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    restart: unless-stopped
+    environment:
+      # Your VPN provider's settings; see the gluetun wiki.
+      VPN_SERVICE_PROVIDER: "your-provider"
+      VPN_TYPE: "wireguard"
+      WIREGUARD_PRIVATE_KEY: "your-key"
+      # Lets the node reach the main: your LAN and Tailscale's range.
+      FIREWALL_OUTBOUND_SUBNETS: "192.168.1.0/24,100.64.0.0/10"
+      # If your provider forwards a port, put it here and set
+      # DHT_SERVER_PORT on the node to the same number.
+      # FIREWALL_VPN_INPUT_PORTS: "3334"
+
+  bitmagnet-dht-node:
+    image: ghcr.io/o51r15/bitmagnet:latest
+    container_name: bitmagnet-dht-node
+    command: ["dht-node"]
+    network_mode: "service:gluetun"
+    depends_on:
+      - gluetun
+    restart: unless-stopped
+    environment:
+      MAIN_URL: "http://192.168.1.10:3333"
+      NODE_TOKEN: "paste-the-node-token-here"

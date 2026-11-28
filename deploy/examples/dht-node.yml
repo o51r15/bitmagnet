@@ -1,0 +1,22 @@
+# A remote DHT node: crawls the DHT on this machine and sends what it finds
+# to your main bitmagnet install, which does all the writing. No database
+# here. Get the token from Settings › Network › DHT nodes › Add a DHT node on
+# the main; that page also writes this file for you, with a VPN variant.
+#
+# MAIN_URL is the main as this machine sees it: a LAN address, or a
+# Tailscale address (100.x.y.z) when the node is somewhere else.
+services:
+  bitmagnet-dht-node:
+    image: ghcr.io/o51r15/bitmagnet:latest
+    container_name: bitmagnet-dht-node
+    command: ["dht-node"]
+    # The node restarts itself to pick up a pause or a new crawl speed.
+    restart: unless-stopped
+    environment:
+      MAIN_URL: "http://192.168.1.10:3333"
+      NODE_TOKEN: "paste-the-node-token-here"
+      # Torrents held while the main is unreachable (default 5000).
+      # NODE_BUFFER: "5000"
+    ports:
+      - "3334:3334/udp"
+      - "3334:3334/tcp"

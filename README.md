@@ -29,7 +29,7 @@ Upstream bitmagnet is alpha software that, under sustained load, tends to exhaus
 - **DB size management** — configurable per-source trim with Prowlarr protection, dry-run mode, and batch processing
 - **Settings in the web UI** — every common option is on the Settings page with plain descriptions; RSS feeds, the log level, the database size limit and trim rules apply as soon as you save, others show "Restart required" and a one-click restart
 - **Built-in log viewer and update notice** — the System page shows recent log lines (secrets masked) with a level filter and copy button, and says when a newer image is available
-- **VPN sidecar deployment** — split the DHT crawler behind gluetun while the main instance stays on the regular network, with dashboard health probing of the sidecar
+- **Remote DHT nodes** — crawl the DHT from other machines, behind a VPN or across Tailscale; nodes send what they find to the main install, which keeps the only database and does all the writing
 
 ## Quick Start
 
@@ -120,7 +120,40 @@ Environment variables set in the compose file:
 | `POSTGRES_HOST` | Postgres hostname (`postgres` in the compose above) |
 | `POSTGRES_PASSWORD` | Must match the Postgres container's password |
 | `TZ` | Set to `UTC` to keep UI timestamps correct |
-| `WORKERS_ENABLED` | Optional. Comma list of workers to start when the container has no `command:`. Default: `http_server,queue_server,dht_crawler,prowlarr_crawler,rssfeed_poller,db_trim` (Prowlarr, RSS and trim idle until configured). Example for a VPN sidecar: `dht_crawler,http_server` |
+| `WORKERS_ENABLED` | Optional. Comma list of workers to start when the container has no `command:`. Default: `http_server,queue_server,dht_crawler,prowlarr_crawler,rssfeed_poller,db_trim` (Prowlarr, RSS and trim idle until configured). Leave out `dht_crawler` to crawl only from DHT nodes. |
+
+## Remote DHT nodes
+
+A DHT node is bitmagnet running `dht-node`: the DHT crawler and nothing else, with no database.
+It asks the main install which torrents it still needs, fetches them from the DHT and sends them
+back; the main writes them. Use one to crawl from a machine behind a VPN, a VPS, or anywhere that
+reaches the main on the LAN or over Tailscale. Several nodes can feed one main.
+
+1. On the main, open **Settings › Network › DHT nodes** and choose **Add a DHT node**.
+2. Copy the compose file it shows (plain, or behind gluetun) to the node's machine. The token is
+   shown once.
+3. `docker compose up -d`. The node appears as online within a minute.
+
+| Variable | On the node |
+|---|---|
+| `MAIN_URL` | The main as the node sees it, e.g. `http://192.168.1.10:3333` or a Tailscale `100.x.y.z` address |
+| `NODE_TOKEN` | The node's token (`bmn_…`) from the main |
+| `NODE_BUFFER` | Optional. Torrents held while the main is unreachable (default 5000) |
+
+The main sets each node's crawl speed (its own, or one per node) and can pause it; the node
+restarts itself to apply a change. While the main is down a node keeps crawling into its buffer
+and sends it when the main is back; with the buffer full it stops fetching new torrents. Node
+calls need the node's token: the login, the API key and the local network bypass do not open
+them. Examples: [`deploy/examples/dht-node.yml`](deploy/examples/dht-node.yml),
+[`deploy/examples/dht-node-gluetun.yml`](deploy/examples/dht-node-gluetun.yml).
+
+Behind gluetun, `FIREWALL_OUTBOUND_SUBNETS` must include the network the main is on (its LAN
+/24, `100.64.0.0/10` for Tailscale, or the Docker network when both run on one host).
+
+**Moving from the DHT sidecar** (a second bitmagnet running `worker run --keys=dht_crawler` against
+the main's Postgres): add a node on the main, change the sidecar's command to `dht-node` with
+`MAIN_URL` and `NODE_TOKEN`, drop its database settings, and remove `DHT_CRAWLER_SIDECAR_*` from
+the main. Until then the old sidecar keeps working, but no longer shows on the dashboard.
 
 ## How It Works
 

@@ -903,6 +903,17 @@ restart.
 | 5 | Adult agents (ThePornDB provider, trusted server scores); ebook and audiobook agents (Audiobookshelf format) | Done |
 | 6 | Import pipeline rebuild (upload once, preview, formats, history, stop, remove) | Done |
 
+## Remote DHT nodes (2026) - COMPLETE
+
+| Step | Scope | Status |
+|---|---|---|
+| 1 | Crawler split from the database behind a Store (direct on the main, remote on a node) | Done |
+| 2 | Node API on the main: tokens, triage, torrents, scrapes, heartbeat, rate limits | Done |
+| 3 | `bitmagnet dht-node`: no database, buffer and backoff, follows the main's settings | Done |
+| 4 | Settings › Network › DHT nodes with a compose generator (plain and gluetun) | Done |
+| 5 | Shared-Postgres sidecar retired; nodes on Overview and in the health check | Done |
+| 6 | Live test through gluetun with real DHT traffic | Waiting |
+
 ### To consider later
 
 - **Bulk writes with COPY** for imports. Imports run at about 2,000 rows a second today; Postgres
@@ -912,5 +923,5 @@ restart.
 - **Resource monitor** — show RAM, CPU and disk I/O next to Crawl speed and on the System page, so
   it is easy to tell when the crawler is set too high. The main app can read its own container's
   stats (cgroup); Postgres disk activity and growth can come from SQL (`pg_stat_io`, Postgres 16+).
-  The DHT sidecar's stats wait for the sidecar rewrite, which will decide how it reports. Avoid
+  DHT nodes already report their buffer and peer counts on each heartbeat; their RAM and CPU could join them. Avoid
   mounting the Docker socket: even read-only it gives full control of Docker.
