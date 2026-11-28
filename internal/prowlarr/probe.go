@@ -56,7 +56,7 @@ func probe(ctx context.Context, cl *prowlarrClient, idx Indexer) (CompatStatus, 
 
 	switch {
 	case hashes == 0:
-		return CompatNoHashes, fmt.Sprintf("None of %d results had an info hash (private trackers usually hide it)", len(results))
+		return CompatNoHashes, fmt.Sprintf("None of %d results had an info hash", len(results))
 	case hashes < len(results):
 		return CompatCompatible, fmt.Sprintf("%d of %d results had info hashes", hashes, len(results))
 	default:

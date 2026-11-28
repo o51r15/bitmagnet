@@ -170,3 +170,36 @@ func TestIndexersMergesLiveAndStored(t *testing.T) {
 		t.Fatalf("74: %+v", found[74])
 	}
 }
+
+func TestIndexersRefreshStaleResults(t *testing.T) {
+	srv := fakeProwlarr(t, nil, nil)
+	defer srv.Close()
+
+	ctx := context.Background()
+	store := newFakeStore()
+	_ = store.SaveConnection(ctx, Connection{URL: srv.URL, APIKey: "k"})
+	// 74 was disabled when last seen but is enabled in Prowlarr now.
+	_ = store.SaveProbe(ctx, 74, "", CompatDisabled, "Disabled in Prowlarr")
+	// 15 was tested by an older version whose reason carried a hint.
+	_ = store.SaveProbe(ctx, 15, "", CompatNoHashes, "None of 5 results had an info hash (private trackers usually hide it)")
+
+	c, _ := newTestCrawler(t, store, Config{})
+
+	list, err := c.Indexers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	found := map[int]IndexerView{}
+	for _, v := range list {
+		found[v.ID] = v
+	}
+
+	if got := found[74].Compat; got.Status != CompatUntested || got.Reason != "" {
+		t.Fatalf("re-enabled indexer should need a test: %+v", got)
+	}
+
+	if got := found[15].Compat; got.Status != CompatNoHashes || got.Reason != "None of 5 results had an info hash" {
+		t.Fatalf("old reason not trimmed: %+v", got)
+	}
+}

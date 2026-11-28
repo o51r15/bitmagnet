@@ -247,9 +247,15 @@ func (c *crawler) Indexers(ctx context.Context) ([]IndexerView, error) {
 			v.Selected, v.IntervalSecs, v.SelectedCategories = ic.Enabled, int(clampInterval(ic.Interval)/time.Second), nonNil(ic.Categories)
 		}
 
+		// Results saved by older versions carried a hint that now lives in the docs.
+		v.Compat.Reason = strings.TrimSuffix(v.Compat.Reason, " (private trackers usually hide it)")
+
 		// Static facts override a stale stored status (e.g. disabled in Prowlarr since the last test).
 		if st, reason, needsSearch := classify(ctx, idx, static); !needsSearch {
 			v.Compat = CompatView{Status: st, Reason: reason, TestedAt: v.Compat.TestedAt}
+		} else if v.Compat.Status == CompatDisabled {
+			// Re-enabled in Prowlarr since it was found disabled: it needs a fresh test.
+			v.Compat = CompatView{Status: CompatUntested}
 		}
 
 		out = append(out, v)

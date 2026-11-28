@@ -33,6 +33,41 @@ export const intervalOptions = [
 
 type Group = "compatible" | "untested" | "incompatible";
 
+/** Unusable statuses that can change on the indexer's side, so a retest is worth offering. */
+export const retestableStatuses: ReadonlySet<CompatStatus> = new Set([
+  "no_hashes",
+  "disabled",
+]);
+
+/** Unusable rows hidden unless their box is ticked. */
+export type HiddenKind = "usenet" | "self";
+const hiddenKinds: HiddenKind[] = ["usenet", "self"];
+const showKey = "bitmagnet-prowlarr-show";
+
+function loadShown(): Set<HiddenKind> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(showKey) ?? "[]");
+    return new Set(
+      Array.isArray(v)
+        ? hiddenKinds.filter((k) => (v as unknown[]).includes(k))
+        : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/** Rows of the "Can't be used" group to display, given which kinds are shown. */
+export function visibleUnusable(
+  rows: IndexerView[],
+  shown: ReadonlySet<HiddenKind>,
+): IndexerView[] {
+  return rows.filter((i) => {
+    const s = i.compat.status;
+    return !(hiddenKinds as string[]).includes(s) || shown.has(s as HiddenKind);
+  });
+}
+
 function groupOf(status: CompatStatus): Group {
   if (status === "compatible") return "compatible";
   if (unusableStatuses.has(status)) return "incompatible";
@@ -62,6 +97,9 @@ export class ProwlarrIndexersComponent {
 
   /** Edits not yet saved, keyed by indexer id. */
   drafts = signal<Map<number, Draft>>(new Map());
+  /** Hidden kinds the user chose to show (remembered in this browser). */
+  shown = signal<Set<HiddenKind>>(loadShown());
+  readonly hiddenKinds = hiddenKinds;
   expanded = signal<Set<number>>(new Set());
 
   constructor() {
@@ -86,6 +124,52 @@ export class ProwlarrIndexersComponent {
     }
     return out;
   });
+
+  /** "Can't be used" rows after the Usenet / incompatible filters. */
+  visible = computed<Record<Group, IndexerView[]>>(() => {
+    const g = this.grouped();
+    return {
+      ...g,
+      incompatible: visibleUnusable(g.incompatible, this.shown()),
+    };
+  });
+
+  /** How many unusable rows each hidden kind has. */
+  hiddenCounts = computed(() => {
+    const c: Record<HiddenKind, number> = { usenet: 0, self: 0 };
+    for (const i of this.grouped().incompatible) {
+      if ((hiddenKinds as string[]).includes(i.compat.status)) {
+        c[i.compat.status as HiddenKind]++;
+      }
+    }
+    return c;
+  });
+
+  /** Visible rows in "Can't be used" that a retest could change. */
+  retestIds = computed(() =>
+    this.visible()
+      .incompatible.filter((i) => retestableStatuses.has(i.compat.status))
+      .map((i) => i.id),
+  );
+
+  canTest(i: IndexerView): boolean {
+    return this.selectable(i) || retestableStatuses.has(i.compat.status);
+  }
+
+  setShown(kind: HiddenKind, on: boolean) {
+    const s = new Set(this.shown());
+    if (on) {
+      s.add(kind);
+    } else {
+      s.delete(kind);
+    }
+    this.shown.set(s);
+    try {
+      localStorage.setItem(showKey, JSON.stringify([...s]));
+    } catch {
+      // Storage unavailable: the choice lasts for this visit only.
+    }
+  }
 
   testing = computed(() => this.indexers().some((i) => i.testing));
   dirty = computed(() => this.drafts().size > 0);

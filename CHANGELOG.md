@@ -75,6 +75,12 @@ setup wizard, a redesigned web UI, and settings that apply without a restart.
   filter chips, a result line, a bulk bar and a detail panel on wide screens; Queues get readable
   charts and status chips. Saved themes from older versions map to light or dark.
 
+- **Retest indexers that can't be used.** On the Prowlarr page, *No info hashes* and *Disabled*
+  indexers get a test button and the group a **Retest these** button, since indexers and Prowlarr's
+  definitions change. Usenet and incompatible (bitmagnet itself) rows are hidden unless ticked. An
+  indexer re-enabled in Prowlarr shows as *Not tested yet* without a retest.
+- Trim rules pick their source from a list of the sources in the database instead of a text box.
+
 ### Changed
 
 - **Secrets are masked in logs.** API keys, passkeys and passwords in URLs (query values and

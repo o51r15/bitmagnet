@@ -18,13 +18,37 @@
     @if (grouped()[group].length) {
       <h3 class="group-title">
         {{ t("groups." + group) }}
-        <span class="count">{{ grouped()[group].length }}</span>
+        <span class="count">{{ visible()[group].length }}</span>
+        @if (group === "incompatible" && retestIds().length) {
+          <button
+            mat-button
+            class="group-action"
+            [disabled]="testing()"
+            [matTooltip]="t('retest_hint')"
+            (click)="testRequested.emit(retestIds())"
+          >
+            <mat-icon>science</mat-icon>{{ t("retest") }}
+          </button>
+        }
       </h3>
       @if (group === "untested") {
         <p class="group-hint">{{ t("untested_hint") }}</p>
       }
+      @if (group === "incompatible") {
+        <div class="group-filters">
+          @for (k of hiddenKinds; track k) {
+            @if (hiddenCounts()[k]) {
+              <mat-checkbox
+                [checked]="shown().has(k)"
+                (change)="setShown(k, $event.checked)"
+                >{{ t("show_" + k, { n: hiddenCounts()[k] }) }}</mat-checkbox
+              >
+            }
+          }
+        </div>
+      }
       <div class="rows" role="list">
-        @for (i of grouped()[group]; track i.id) {
+        @for (i of visible()[group]; track i.id) {
           <div
             class="row"
             role="listitem"
@@ -81,10 +105,10 @@
               }
             </div>
             <div class="actions">
-              @if (selectable(i)) {
+              @if (canTest(i)) {
                 <button
                   mat-icon-button
-                  [matTooltip]="t('test_one')"
+                  [matTooltip]="selectable(i) ? t('test_one') : t('retest_one')"
                   [disabled]="i.testing"
                   (click)="testRequested.emit([i.id])"
                 >

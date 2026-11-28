@@ -89,4 +89,55 @@ describe("ProwlarrIndexersComponent", () => {
     expect(c.selectable(c.indexers()[2])).toBeFalse();
     expect(c.selectable(c.indexers()[1])).toBeTrue();
   });
+
+  describe("can't be used group", () => {
+    beforeEach(() => {
+      localStorage.removeItem("bitmagnet-prowlarr-show");
+      c.shown.set(new Set());
+      fixture.componentRef.setInput("indexers", [
+        indexer(3, { compat: { status: "no_hashes" } }),
+        indexer(4, { compat: { status: "disabled" } }),
+        indexer(5, { protocol: "usenet", compat: { status: "usenet" } }),
+        indexer(6, { compat: { status: "self" } }),
+      ]);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => localStorage.removeItem("bitmagnet-prowlarr-show"));
+
+    it("hides Usenet and incompatible by default, always shows the rest", () => {
+      expect(c.visible().incompatible.map((i) => i.id)).toEqual([3, 4]);
+      expect(c.hiddenCounts()).toEqual({ usenet: 1, self: 1 });
+    });
+
+    it("shows a hidden kind when ticked and remembers it", () => {
+      c.setShown("usenet", true);
+      expect(c.visible().incompatible.map((i) => i.id)).toEqual([3, 4, 5]);
+      expect(localStorage.getItem("bitmagnet-prowlarr-show")).toBe(
+        '["usenet"]',
+      );
+      c.setShown("self", true);
+      expect(c.visible().incompatible.length).toBe(4);
+    });
+
+    it("offers a retest for no-hashes and disabled only", () => {
+      const byId = (id: number) => c.indexers().find((i) => i.id === id)!;
+      expect(c.canTest(byId(3))).toBeTrue();
+      expect(c.canTest(byId(4))).toBeTrue();
+      expect(c.canTest(byId(5))).toBeFalse();
+      expect(c.canTest(byId(6))).toBeFalse();
+      c.setShown("usenet", true);
+      expect(c.retestIds()).toEqual([3, 4]);
+    });
+
+    it("retest these emits the visible retestable ids", () => {
+      let emitted: number[] = [];
+      c.testRequested.subscribe((ids) => (emitted = ids));
+      const btn = (fixture.nativeElement as HTMLElement).querySelector(
+        "button.group-action",
+      ) as HTMLButtonElement;
+      btn.click();
+      expect(emitted).toEqual([3, 4]);
+    });
+  });
 });

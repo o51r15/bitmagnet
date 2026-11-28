@@ -320,7 +320,12 @@
       "testing": "Testing…",
       "torrents": "{{count}} torrents",
       "unsaved": "{{count}} unsaved changes",
-      "untested_hint": "These can be selected now; a test shows whether they return info hashes bitmagnet can use."
+      "untested_hint": "These can be selected now; a test shows whether they return info hashes bitmagnet can use.",
+      "retest": "Retest these",
+      "retest_hint": "Indexers change over time; test the ones below again",
+      "retest_one": "Test this indexer again",
+      "show_usenet": "Show Usenet / Newznab ({{n}})",
+      "show_self": "Show incompatible ({{n}})"
     },
     "intro": "Pick the Prowlarr indexers bitmagnet should import from. Changes apply immediately.",
     "origin": {
