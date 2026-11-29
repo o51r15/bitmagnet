@@ -6,47 +6,53 @@
     </p>
   } @else {
     <table class="table-health">
-      <thead>
-        <tr>
-          <th></th>
-          <th>{{ t("health.component") }}</th>
-          <th>{{ t("general.status") }}</th>
-          @if (health.result.status === "down") {
-            <th>{{ t("general.error") }}</th>
-          }
-        </tr>
-      </thead>
       <tbody>
+        <tr class="group">
+          <th colspan="3" scope="colgroup">{{ t("health.group_checks") }}</th>
+        </tr>
         @for (check of health.result.checks; track check.key) {
+          @let d = checkDetail(check.key, check.status, dht());
           <tr>
             <td class="td-icon">
               <mat-icon>{{ check.icon }}</mat-icon>
             </td>
             <th scope="row">{{ t("health.components." + check.key) }}</th>
-            <td>{{ t("health.statuses." + check.status) }}</td>
-            @if (health.result.status === "down") {
-              <td>{{ check.error }}</td>
-            }
+            <td>
+              <span class="state">{{
+                t("health.statuses." + check.status)
+              }}</span>
+              @if (check.status === "down" && check.error) {
+                <span class="detail err">{{ check.error }}</span>
+              } @else if (d) {
+                <span class="detail">{{
+                  t("health.detail." + d.key, d.params ?? {})
+                }}</span>
+              }
+            </td>
           </tr>
         }
+        <tr class="group">
+          <th colspan="3" scope="colgroup">
+            {{ t("health.group_workers") }}
+          </th>
+        </tr>
         @for (worker of health.result.workers; track worker.key) {
+          @let w = workerDetail(worker.key, worker.started, dht());
           <tr>
             <td class="td-icon">
               <mat-icon>{{ worker.icon }}</mat-icon>
             </td>
-            <th scope="row">
-              {{ t("health.worker") }}: {{ t("health.workers." + worker.key) }}
-            </th>
+            <th scope="row">{{ t("health.workers." + worker.key) }}</th>
             <td>
-              {{
+              <span class="state">{{
                 t(
                   "health.statuses." + (worker.started ? "started" : "inactive")
                 )
-              }}
+              }}</span>
+              @if (w) {
+                <span class="detail">{{ t("health.detail." + w) }}</span>
+              }
             </td>
-            @if (health.result.status === "down") {
-              <td></td>
-            }
           </tr>
         }
       </tbody>

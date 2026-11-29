@@ -1,9 +1,47 @@
 .table-health {
+  border-collapse: collapse;
+
   th,
   td {
-    padding-right: 20px;
+    padding: 4px 20px 4px 0;
+    vertical-align: top;
   }
+
   th {
     text-align: left;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .group th {
+    padding-top: 14px;
+    font-size: var(--fs-xs, 12px);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-dim, inherit);
+  }
+
+  tr.group:first-child th {
+    padding-top: 0;
+  }
+
+  .td-icon {
+    padding-right: 10px;
+  }
+
+  .state {
+    display: block;
+  }
+
+  .detail {
+    display: block;
+    font-size: var(--fs-sm, 13px);
+    color: var(--text-muted, inherit);
+    max-width: 340px;
+  }
+
+  .err {
+    color: var(--danger-fg, inherit);
   }
 }

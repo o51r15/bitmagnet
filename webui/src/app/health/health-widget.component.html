@@ -2,25 +2,18 @@
   <button
     mat-icon-button
     [class]="'health-icon ' + 'health-icon-' + health.result.status"
-    [matTooltip]="
-      t('health.bitmagnet_is_status', {
-        status: t('health.statuses.' + health.result.status),
-      })
-    "
+    [matTooltip]="t('health.headline.' + health.result.status)"
     (click)="dialog.open(healthDialog)"
   >
     <mat-icon>{{ health.result.icon }}</mat-icon>
   </button>
   <ng-template #healthDialog>
     <h2 matDialogTitle>
-      {{ t("health.summary") }}:
       {{
-        t("health.bitmagnet_is_status", {
-          status: t(
-            "health.statuses." +
-              (health.result.error ? "down" : health.result.status)
-          ),
-        })
+        t(
+          "health.headline." +
+            (health.result.error ? "error" : health.result.status)
+        )
       }}
     </h2>
     <mat-dialog-content>

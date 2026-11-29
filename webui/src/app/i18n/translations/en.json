@@ -129,22 +129,22 @@
     "check_failed_with_error": "Check failed with error",
     "component": "Component",
     "components": {
-      "dht": "DHT",
-      "postgres": "Postgres",
-      "storage": "Storage limit",
+      "dht": "DHT crawling",
+      "postgres": "Database",
+      "storage": "Database size limit",
       "tmdb": "TMDB"
     },
     "dismiss": "Dismiss",
     "error": "Error",
     "status": "Status",
     "statuses": {
-      "degraded": "Degraded",
-      "down": "Down",
+      "degraded": "Problem",
+      "down": "Problem",
       "error": "Error",
-      "inactive": "Inactive",
-      "started": "Started",
-      "unknown": "Pending",
-      "up": "Up"
+      "inactive": "Off",
+      "started": "Running",
+      "unknown": "Checking",
+      "up": "OK"
     },
     "summary": "Health summary",
     "worker": "Worker",
@@ -155,6 +155,34 @@
       "prowlarr_crawler": "Prowlarr crawler",
       "db_trim": "Database trim",
       "rssfeed_poller": "RSS feed poller"
+    },
+    "headline": {
+      "up": "Everything is working",
+      "started": "Everything is working",
+      "inactive": "Everything is working",
+      "degraded": "Something needs attention",
+      "down": "Something needs attention",
+      "unknown": "Starting up: checks are still running",
+      "error": "Can't reach bitmagnet"
+    },
+    "group_checks": "Checks",
+    "group_workers": "Running in this container",
+    "detail": {
+      "checking": "Waiting for the first check",
+      "dht_here": "Crawling on this install",
+      "dht_nodes": "{{online}} of {{active}} DHT nodes online; this install does not crawl",
+      "dht_both": "Crawling on this install, and {{online}} of {{active}} DHT nodes online",
+      "dht_none": "Nothing is crawling the DHT",
+      "dht_off": "Nothing is crawling the DHT",
+      "dht_up": "Crawling",
+      "postgres_up": "Connected",
+      "postgres_off": "Not checked",
+      "storage_up": "Below the size limit",
+      "storage_off": "No size limit set",
+      "tmdb_up": "Reachable",
+      "tmdb_off": "Not in use (turned off or no API key)",
+      "crawler_off": "Not running in this container",
+      "crawler_off_nodes": "Not running here; your DHT nodes do the crawling"
     }
   },
   "languages": {
@@ -222,11 +250,9 @@
     "zu": "Zulu"
   },
   "layout": {
-    "bitmagnet_on_service": "bitmagnet on {{service}}",
     "change_theme": "Change theme",
     "external_links": "External links",
     "sponsor": "Sponsor",
-    "support_bitmagnet": "Support bitmagnet",
     "translate": "Translate",
     "log_out": "Log out",
     "menu": "Menu",
@@ -243,7 +269,10 @@
     "help": "Help and links",
     "fork_on_github": "This fork on GitHub",
     "open_menu": "Open menu",
-    "close_menu": "Close menu"
+    "close_menu": "Close menu",
+    "fork_docs": "Documentation (wiki)",
+    "fork_changelog": "What's changed",
+    "fork_issues": "Report a problem"
   },
   "paginator": {
     "first_page": "First page",
