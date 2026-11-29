@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation (wiki)
+    url: https://github.com/o51r15/bitmagnet/wiki
+    about: Installing, settings, DHT nodes, metadata agents and imports.
+  - name: What has changed in this fork
+    url: https://github.com/o51r15/bitmagnet/blob/main/CHANGELOG.md
+    about: Check here first if something works differently from the original bitmagnet.

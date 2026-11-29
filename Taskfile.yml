@@ -38,7 +38,7 @@ tasks:
 
   gen-classifier-schema:
     cmds:
-      - go run . classifier schema --format json > ./bitmagnet.io/schemas/classifier-0.1.json
+      - go run . classifier schema --format json > ./schemas/classifier-0.1.json
 
   gen-webui-graphql:
     dir: ./webui
@@ -99,12 +99,6 @@ tasks:
     cmds:
       - npm run build
 
-  build-docsite:
-    dir: ./bitmagnet.io
-    cmds:
-      - bundle install
-      - bundle exec jekyll build
-
   install-webui:
     dir: ./webui
     cmds:
@@ -117,14 +111,6 @@ tasks:
     vars:
       HOST: localhost
       PORT: 3334
-
-  serve-docsite:
-    dir: ./bitmagnet.io
-    cmds:
-      - bundle exec jekyll serve --host {{.HOST}} --port {{.PORT}} --livereload
-    vars:
-      HOST: localhost
-      PORT: 3335
 
   export-data:
     cmds:

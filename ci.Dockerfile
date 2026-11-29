@@ -51,7 +51,7 @@ go build -ldflags "-s -w \
 # build runner
 FROM alpine:3.24 AS runner
 
-LABEL org.opencontainers.image.source = "https://github.com/bitmagnet-io/bitmagnet"
+LABEL org.opencontainers.image.source = "https://github.com/o51r15/bitmagnet"
 LABEL org.opencontainers.image.licenses = "MIT"
 LABEL org.opencontainers.image.base.name = "alpine:3.24"
 

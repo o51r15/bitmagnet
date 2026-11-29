@@ -5,7 +5,6 @@
 .idea
 /data
 /bitmagnet
-/bitmagnet.io/_site
 /export.sql
 dump.rdb
 .jekyll-cache
@@ -48,5 +47,5 @@ HANDOFF.md
 
 WIKI_NOTES.md
 
-# Contains live VPN/qBittorrent secrets — never commit
+# Contains live VPN/qBittorrent secrets ï¿½ never commit
 gluetun-compose.yml

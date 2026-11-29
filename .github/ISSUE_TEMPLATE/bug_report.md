@@ -1,43 +1,47 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: Short description of bug
+about: Something in this fork does not work as it should
+title: Short description of the bug
 labels: bug
 assignees: ""
 ---
 
 <!--
-Please do not open issues asking for general support with setting up the app and configuring Docker, as such requests are too time-consuming to handle. All the information you need to get up and running is in the Bitmagnet docs, the Docker docs, and on Google. If you're still stuck, someone on the Discord channel may be able to help: https://discord.gg/6mFNszX8qM
-If you'd like to suggest improvements or corrections to the docs, please open a PR. If you think you've found a bug, then please help us out by letting us know!
-Please do not paste logs or screenshots without first redacting any info hashes and content metadata.
+This is the issue tracker for the o51r15/bitmagnet fork. It has diverged a lot
+from the original bitmagnet project, so please report problems here and not to
+the original project or its Discord.
+
+Setup help: the wiki covers installing, settings, DHT nodes and imports:
+https://github.com/o51r15/bitmagnet/wiki
+
+Before pasting logs or screenshots, remove info hashes, torrent names, API keys,
+node tokens and anything else you would not want public.
 -->
 
-- [ ] I have checked the existing issues to avoid duplicates
-- [ ] I have redacted any info hashes and content metadata from any logs or screenshots attached to this issue
+- [ ] I searched the existing issues for this problem
+- [ ] I removed info hashes, tokens and keys from anything attached
 
-### Describe the bug
+### What happened
 
-A clear and concise description of what the bug is.
+### What you expected
 
-### To Reproduce
-
-Steps to reproduce the behavior:
+### How to make it happen
 
 1. Go to '...'
-2. Click on '....'
-3. See error
+2. Click on '...'
+3. See ...
 
-### Expected behavior
+### Your setup
 
-A clear and concise description of what you expected to happen.
+- bitmagnet version (System page, or the image tag): `...`
+- How it runs (Docker compose, behind a VPN, with DHT nodes, ...): `...`
+- Browser, if it is a web UI problem: `...`
+- Settings you changed that might matter (Settings › Advanced lists them): `...`
 
-### Environment Information (Required)
+### Logs
 
-- Bitmagnet version: `[e.g. 0.7.2]`
-- OS and version: `[e.g. macOS Ventura v13.0]`
-- Browser and version (if issue is with WebUI): `[e.g. Chrome 117.0.5938.149]`
-- Please specify any config values for which you have overridden the defaults: `(e.g. dht_crawler.save_pieces: true)`
+<!-- System › Logs, or `docker logs bitmagnet`. Redact first. -->
 
-### Additional context
+```
 
-Add any other context about the problem here.
+```

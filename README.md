@@ -11,7 +11,7 @@ Crawls the BitTorrent DHT, classifies what it finds against TMDB, and gives you 
 
 ---
 
-> **Community fork of [bitmagnet-io/bitmagnet](https://github.com/bitmagnet-io/bitmagnet), not affiliated with the upstream project.** Changes are additive — nothing is removed from upstream, and if upstream merges equivalent fixes this fork drops the duplicates. Under active development; expect rough edges. Full documentation lives in the **[Wiki](https://github.com/o51r15/bitmagnet/wiki)**.
+> **Community fork of [bitmagnet-io/bitmagnet](https://github.com/bitmagnet-io/bitmagnet), not affiliated with the upstream project.** It has diverged a lot from the original (see [Relationship to Upstream](#relationship-to-upstream)); please report problems in [this fork's issues](https://github.com/o51r15/bitmagnet/issues), not to the original project. Under active development; expect rough edges. Full documentation lives in the **[Wiki](https://github.com/o51r15/bitmagnet/wiki)**.
 
 ## What It Does
 
@@ -44,12 +44,12 @@ services:
     container_name: bitmagnet
     restart: unless-stopped
     ports:
-      - "3333:3333"       # web UI, API, Torznab
-      - "3334:3334/tcp"   # DHT
-      - "3334:3334/udp"   # DHT
+      - "3333:3333" # web UI, API, Torznab
+      - "3334:3334/tcp" # DHT
+      - "3334:3334/udp" # DHT
     environment:
       - POSTGRES_HOST=postgres
-      - POSTGRES_PASSWORD=postgres       # change both passwords together
+      - POSTGRES_PASSWORD=postgres # change both passwords together
       - TZ=UTC
       # - TMDB_API_KEY=                  # optional, free at themoviedb.org/settings/api
     depends_on:
@@ -97,16 +97,16 @@ For VPN-protected crawling, Prowlarr integration, or advanced Postgres tuning, s
 
 See the [Wiki](https://github.com/o51r15/bitmagnet/wiki) for all options. Key settings:
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `dht_crawler.scaling_factor` | `1` | Pipeline concurrency multiplier; raise on capable hardware |
-| `dht_crawler.save_files_threshold` | `50` | Max files saved per torrent, limits DB write storms |
-| `dht_crawler.rescrape_threshold` | `720h` | Age before a torrent's seeder/leecher counts are refreshed |
-| `processor.concurrency` | `1` | Classification jobs run at once. `2` measured ~40% faster with no errors on a 4-core host; capped at half of `postgres.max_conns` |
-| `postgres.max_conns` | `0` | Database connection pool size; `0` = max(4, CPU count). Raise it before raising `processor.concurrency` above 2 |
-| `storage_guard.max_database_size` | `0` (off) | e.g. `200GB`. At this database size new DHT torrents pause (seed updates, Prowlarr, RSS and imports continue) and the `storage` health check reports down |
-| `tmdb.enabled` | `true` | Classify movies and TV against TMDB |
-| `log.level` | `warn` | Reduce log I/O under sustained crawl load; set `info` when troubleshooting |
+| Setting                            | Default   | Description                                                                                                                                               |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dht_crawler.scaling_factor`       | `1`       | Pipeline concurrency multiplier; raise on capable hardware                                                                                                |
+| `dht_crawler.save_files_threshold` | `50`      | Max files saved per torrent, limits DB write storms                                                                                                       |
+| `dht_crawler.rescrape_threshold`   | `720h`    | Age before a torrent's seeder/leecher counts are refreshed                                                                                                |
+| `processor.concurrency`            | `1`       | Classification jobs run at once. `2` measured ~40% faster with no errors on a 4-core host; capped at half of `postgres.max_conns`                         |
+| `postgres.max_conns`               | `0`       | Database connection pool size; `0` = max(4, CPU count). Raise it before raising `processor.concurrency` above 2                                           |
+| `storage_guard.max_database_size`  | `0` (off) | e.g. `200GB`. At this database size new DHT torrents pause (seed updates, Prowlarr, RSS and imports continue) and the `storage` health check reports down |
+| `tmdb.enabled`                     | `true`    | Classify movies and TV against TMDB                                                                                                                       |
+| `log.level`                        | `warn`    | Reduce log I/O under sustained crawl load; set `info` when troubleshooting                                                                                |
 
 Most of these can also be changed on the Settings page; saved values there take precedence over `config.yml`. `system.check_updates` (default `true`) controls the once-a-day GitHub check behind the update notice; turn it off for an offline install.
 
@@ -114,13 +114,13 @@ Unknown keys in `config.yml` are ignored and logged as a warning at startup (wit
 
 Environment variables set in the compose file:
 
-| Variable | Description |
-| --- | --- |
-| `TMDB_API_KEY` | Free key from themoviedb.org/settings/api |
-| `POSTGRES_HOST` | Postgres hostname (`postgres` in the compose above) |
-| `POSTGRES_PASSWORD` | Must match the Postgres container's password |
-| `TZ` | Set to `UTC` to keep UI timestamps correct |
-| `WORKERS_ENABLED` | Optional. Comma list of workers to start when the container has no `command:`. Default: `http_server,queue_server,dht_crawler,prowlarr_crawler,rssfeed_poller,db_trim` (Prowlarr, RSS and trim idle until configured). Leave out `dht_crawler` to crawl only from DHT nodes. |
+| Variable            | Description                                                                                                                                                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TMDB_API_KEY`      | Free key from themoviedb.org/settings/api                                                                                                                                                                                                                                    |
+| `POSTGRES_HOST`     | Postgres hostname (`postgres` in the compose above)                                                                                                                                                                                                                          |
+| `POSTGRES_PASSWORD` | Must match the Postgres container's password                                                                                                                                                                                                                                 |
+| `TZ`                | Set to `UTC` to keep UI timestamps correct                                                                                                                                                                                                                                   |
+| `WORKERS_ENABLED`   | Optional. Comma list of workers to start when the container has no `command:`. Default: `http_server,queue_server,dht_crawler,prowlarr_crawler,rssfeed_poller,db_trim` (Prowlarr, RSS and trim idle until configured). Leave out `dht_crawler` to crawl only from DHT nodes. |
 
 ## Remote DHT nodes
 
@@ -134,11 +134,11 @@ reaches the main on the LAN or over Tailscale. Several nodes can feed one main.
    shown once.
 3. `docker compose up -d`. The node appears as online within a minute.
 
-| Variable | On the node |
-|---|---|
-| `MAIN_URL` | The main as the node sees it, e.g. `http://192.168.1.10:3333` or a Tailscale `100.x.y.z` address |
-| `NODE_TOKEN` | The node's token (`bmn_…`) from the main |
-| `NODE_BUFFER` | Optional. Torrents held while the main is unreachable (default 5000) |
+| Variable      | On the node                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `MAIN_URL`    | The main as the node sees it, e.g. `http://192.168.1.10:3333` or a Tailscale `100.x.y.z` address |
+| `NODE_TOKEN`  | The node's token (`bmn_…`) from the main                                                         |
+| `NODE_BUFFER` | Optional. Torrents held while the main is unreachable (default 5000)                             |
 
 The main sets each node's crawl speed (its own, or one per node) and can pause it; the node
 restarts itself to apply a change. While the main is down a node keeps crawling into its buffer
@@ -190,4 +190,6 @@ Go 1.23+, PostgreSQL 16, Angular, GraphQL (gqlgen), Docker multi-arch (amd64 + a
 
 ## Relationship to Upstream
 
-This fork tracks [bitmagnet-io/bitmagnet](https://github.com/bitmagnet-io/bitmagnet) `main`. Changes are additive — nothing is removed from upstream. If upstream merges equivalent fixes, this fork drops the duplicates. Issues and PRs welcome; this is a community project, not a commercial product.
+This fork started from [bitmagnet-io/bitmagnet](https://github.com/bitmagnet-io/bitmagnet), and the credit for bitmagnet belongs to its authors. It has since diverged a lot: settings and setup live in the web UI, metadata comes from agents you choose (OMDb and the built-in ThePornDB lookup are gone), the DHT crawler can run on remote nodes, and the web UI was redesigned. Upstream fixes are still taken where they apply.
+
+Please report problems with this fork in [its issues](https://github.com/o51r15/bitmagnet/issues), not to the original project or its Discord: they cannot help with what is different here. Issues and PRs welcome; this is a community project, not a commercial product.

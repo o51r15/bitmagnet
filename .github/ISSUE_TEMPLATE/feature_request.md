@@ -1,31 +1,28 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-title: Short description of feature
+about: Suggest something for this fork
+title: Short description of the feature
 labels: enhancement
 assignees: ""
 ---
 
 <!--
-Please do not open issues asking for general support with setting up the app and configuring Docker, as such requests are too time-consuming to handle. All the information you need to get up and running is in the Bitmagnet docs, the Docker docs, and on Google. If you're still stuck, someone on the Discord channel may be able to help: https://discord.gg/6mFNszX8qM
-Please do not paste logs or screenshots without first redacting any info hashes and content metadata.
+This is the issue tracker for the o51r15/bitmagnet fork, which has diverged a
+lot from the original bitmagnet project. Please suggest features for this fork
+here, not to the original project or its Discord.
+
+The ROADMAP lists what is planned or being considered:
+https://github.com/o51r15/bitmagnet/blob/main/ROADMAP.md
 -->
 
-- [ ] I have checked the existing issues to avoid duplicates
-- [ ] I have redacted any info hashes and content metadata from any logs or screenshots attached to this issue
+- [ ] I searched the existing issues and the ROADMAP for this idea
 
-### Is your feature request related to a problem? Please describe
+### The problem
 
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+<!-- What are you trying to do, and what gets in the way? -->
 
-### Describe the solution you'd like
+### What you would like
 
-A clear and concise description of what you want to happen.
+### Other ways you have considered
 
-### Describe alternatives you've considered
-
-A clear and concise description of any alternative solutions or features you've considered.
-
-### Additional context
-
-Add any other context or screenshots about the feature request here.
+### Anything else

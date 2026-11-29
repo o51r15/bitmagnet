@@ -1,5 +1,5 @@
 {
-  "$id": "https://bitmagnet.io/schemas/classifier-0.1.json",
+  "$id": "https://raw.githubusercontent.com/o51r15/bitmagnet/main/schemas/classifier-0.1.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
@@ -29,6 +29,10 @@
       ],
       "type": "object"
     },
+    "action__attach_agent_content_by_search": {
+      "const": "attach_agent_content_by_search",
+      "description": "Look the torrent up with the metadata agents, in the order set under Settings ??? Metadata; the first agent that recognises it wins"
+    },
     "action__attach_local_content_by_id": {
       "const": "attach_local_content_by_id",
       "description": "Use the torrent hint to attach locally stored content by ID"
@@ -37,13 +41,21 @@
       "const": "attach_local_content_by_search",
       "description": "Attempt to attach local content with a search on the torrent name"
     },
+    "action__attach_omdb_content": {
+      "const": "attach_omdb_content",
+      "description": "Removed; does nothing. Use metadata agents (Settings ??? Metadata) instead."
+    },
     "action__attach_tmdb_content_by_id": {
       "const": "attach_tmdb_content_by_id",
       "description": "Use the torrent hint to attach content from the TMDB API by ID"
     },
     "action__attach_tmdb_content_by_search": {
       "const": "attach_tmdb_content_by_search",
-      "description": "Attempt to attach content from the TMDB API with a search on the torrent name"
+      "description": "Attempt to attach content from the TMDB API with a search on the torrent name (TMDB only; attach_agent_content_by_search uses every agent in order)"
+    },
+    "action__attach_tpdb_content": {
+      "const": "attach_tpdb_content",
+      "description": "Removed; does nothing. Use metadata agents (Settings ??? Metadata) instead."
     },
     "action__delete": {
       "const": "delete",
@@ -171,6 +183,15 @@
           "$ref": "#/definitions/action__attach_tmdb_content_by_search"
         },
         {
+          "$ref": "#/definitions/action__attach_agent_content_by_search"
+        },
+        {
+          "$ref": "#/definitions/action__attach_omdb_content"
+        },
+        {
+          "$ref": "#/definitions/action__attach_tpdb_content"
+        },
+        {
           "$ref": "#/definitions/action__delete"
         },
         {
@@ -283,7 +304,7 @@
   },
   "properties": {
     "$schema": {
-      "const": "https://bitmagnet.io/schemas/classifier-0.1.json"
+      "const": "https://raw.githubusercontent.com/o51r15/bitmagnet/main/schemas/classifier-0.1.json"
     },
     "extensions": {
       "additionalProperties": {
