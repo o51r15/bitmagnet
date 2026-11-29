@@ -236,6 +236,25 @@ func TestRemoteStoreDropsRejectedBatches(t *testing.T) {
 	}
 }
 
+func TestRecoveryClearsLastError(t *testing.T) {
+	f, c := newFakeMain(t)
+	r := NewRemoteStore(c, 10, zap.NewNop().Sugar())
+	f.down.Store(true)
+
+	_, _ = r.Triage(context.Background(), []protocol.ID{{1}})
+
+	if r.Stats(Stats{}).LastError == "" {
+		t.Fatal("error while down not recorded")
+	}
+
+	f.down.Store(false)
+	r.MarkUp()
+
+	if st := r.Stats(Stats{}); st.LastError != "" || st.FailedRequests == 0 {
+		t.Fatalf("after recovery: %+v", st)
+	}
+}
+
 func TestDrainGivesUpWhenMainIsDown(t *testing.T) {
 	f, c := newFakeMain(t)
 	r := NewRemoteStore(c, 10, zap.NewNop().Sugar())

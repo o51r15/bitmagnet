@@ -101,8 +101,14 @@ func (r *RemoteStore) noteError(err error) {
 	}
 }
 
-// MarkUp records that the main answered (the heartbeat calls this).
+// MarkUp records that the main answered (the heartbeat calls this). The last
+// error is cleared, so the UI shows a problem only while it is still current;
+// FailedRequests keeps the count.
 func (r *RemoteStore) MarkUp() {
+	r.mu.Lock()
+	r.lastErr = ""
+	r.mu.Unlock()
+
 	if r.down.Swap(false) {
 		r.logger.Infow("main is reachable again")
 		r.poke()
