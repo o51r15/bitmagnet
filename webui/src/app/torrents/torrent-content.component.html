@@ -1,13 +1,4 @@
 <ng-container *transloco="let t">
-  @if (getAttribute("poster_path", "tmdb"); as posterPath) {
-    <img
-      [ngSrc]="'https://image.tmdb.org/t/p/w300/' + posterPath"
-      [alt]="t('torrents.poster')"
-      class="poster"
-      [width]="breakpoints.sizeAtLeast('Medium') ? 300 : 150"
-      [height]="breakpoints.sizeAtLeast('Medium') ? 450 : 225"
-    />
-  }
   @if (heading) {
     <h2>
       <a
@@ -16,6 +7,15 @@
         >{{ torrentContent.torrent.name }}</a
       >
     </h2>
+  }
+  @if (getAttribute("poster_path", "tmdb"); as posterPath) {
+    <img
+      [ngSrc]="'https://image.tmdb.org/t/p/w300/' + posterPath"
+      [alt]="t('torrents.poster')"
+      class="poster"
+      width="300"
+      height="450"
+    />
   }
   @if (size) {
     <p class="size">
