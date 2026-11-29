@@ -10,6 +10,26 @@ and the commit that implements the fix.
 Modernization phases 0–6: safety net, toolchain, zero-config boot, settings in the UI, login,
 setup wizard, a redesigned web UI, and settings that apply without a restart.
 
+### This fork's own identity, and UI fixes (2026)
+
+#### Changed
+
+- **Help and links** in the web UI point to this fork: its GitHub page, wiki, changelog and issue
+  tracker. The original project's website, Discord and donation page are gone from the menu, the
+  issue templates, the release notes and the Code of Conduct: its maintainers should not get
+  questions about what is different here. The inherited copy of the original website is removed
+  (docs are the wiki); the classifier JSON schema moved to `schemas/` and now matches this fork's
+  classifier.
+- **Health summary in plain words**: headlines ("Everything is working", "Something needs
+  attention", "Starting up"), checks and "running in this container" shown apart, and a line under
+  each saying what it means, such as where DHT crawling happens or that no size limit is set.
+
+#### Fixed
+
+- Torrent details next to a poster: the poster was sized from the window, so in the side panel
+  the details were squeezed into a narrow strip and the release name broke every few letters. The
+  name now runs full width and the poster is sized from the panel (stacked in narrow panels).
+
 ### Remote DHT nodes (2026)
 
 The DHT crawler can run on other machines, behind a VPN or across Tailscale, and send what it
