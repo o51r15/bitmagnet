@@ -2,6 +2,7 @@ package metadataagents
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/titlematch"
@@ -11,6 +12,9 @@ import (
 type BookGuess struct {
 	Title  string
 	Author string
+	// Number is the volume, book or part number in the name ("Vol. 04",
+	// "Book 3", "#2"); 0 when there is none.
+	Number int
 }
 
 var (
@@ -22,7 +26,31 @@ var (
 	bookSpaces    = regexp.MustCompile(`\s+`)
 	bookByAuthor  = regexp.MustCompile(`(?i)^(.+?)\s+by\s+(.+)$`)
 	bookSeriesNum = regexp.MustCompile(`(?i),?\s*\b(book|bk|vol|volume|#)\s*\.?\s*\d+\b.*$`)
+	bookNumber    = regexp.MustCompile(`(?i)(?:\b(?:book|bk|vol|volume|part|pt|tome)\s*\.?|#)\s*0*(\d{1,4})\b`)
 )
+
+// volumeNumber finds a volume, book or part number such as "Vol. 04", "Book
+// 3", "Part 2" or "#11"; 0 when there is none.
+func volumeNumber(s string) int {
+	m := bookNumber.FindStringSubmatch(s)
+	if m == nil {
+		return 0
+	}
+
+	n, err := strconv.Atoi(m[1])
+	if err != nil {
+		return 0
+	}
+
+	return n
+}
+
+// numbersAgree is false only when both sides name a volume and they differ:
+// "Slime Vol. 04" must not match "Slime, Vol. 11", but a name or a candidate
+// without a number still matches on its title.
+func numbersAgree(guess, candidate int) bool {
+	return guess == 0 || candidate == 0 || guess == candidate
+}
 
 func cleanBookPart(s string) string {
 	s = bookBrackets.ReplaceAllString(s, " ")
@@ -45,12 +73,14 @@ func BookGuesses(name string) []BookGuess {
 
 	var out []BookGuess
 
+	number := volumeNumber(raw)
+
 	add := func(title, author string) {
 		title = strings.TrimSpace(bookSeriesNum.ReplaceAllString(cleanBookPart(title), ""))
 		author = cleanBookPart(author)
 
 		if title != "" {
-			out = append(out, BookGuess{Title: title, Author: author})
+			out = append(out, BookGuess{Title: title, Author: author, Number: number})
 		}
 	}
 

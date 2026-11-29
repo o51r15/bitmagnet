@@ -19,7 +19,7 @@ func TestBookGuesses(t *testing.T) {
 		"Andy Weir - Project Hail Mary (2021) [EPUB]":                      {Title: "Project Hail Mary", Author: "Andy Weir"},
 		"The Perfect Son by Freida McFadden EPUB":                          {Title: "The Perfect Son", Author: "Freida McFadden"},
 		"Kylie Lee Baker - The Scarlet Alchemist 01 - The Scarlet Alc.m4b": {Title: "The Scarlet Alc", Author: "Kylie Lee Baker"},
-		"Kalzara - Cultivation Is a Game, Bk.1":                            {Title: "Cultivation Is a Game", Author: "Kalzara"},
+		"Kalzara - Cultivation Is a Game, Bk.1":                            {Title: "Cultivation Is a Game", Author: "Kalzara", Number: 1},
 		"Brisingr.m4b":                                                     {Title: "Brisingr"},
 		"Ladyfish (Unabridged).m4b":                                        {Title: "Ladyfish"},
 	}

@@ -72,6 +72,9 @@ you choose, and the import page was rebuilt.
 - **Stricter, fairer title matching.** The fixed edit distance of 5 accepted "Cars" for "Cats";
   titles must now agree by 85% after normalising (`&`/and, accents, a leading "The", a year, a
   region tag), and movies must be within a year. Adjustable under Settings › Metadata › Show advanced.
+- **Book volumes must agree.** A release named "… Vol. 04" could be matched to Vol. 11 of the same
+  series, because both titles reduce to the series name. When the name and the candidate both have
+  a volume, book or part number (from the title, subtitle or series position), they must match.
 - `db_import.max_upload_bytes: 0` now means no limit (it refused every file).
 - TMDB requests back off on HTTP 429 and use up to 10 connections.
 

@@ -67,10 +67,36 @@ type absMatch struct {
 	Duration      any         `json:"duration"`
 }
 
+// number is the candidate's volume, book or part number: from its title or
+// subtitle, else its position in a series; 0 when it has none.
+func (m absMatch) number() int {
+	if n := volumeNumber(m.Title + " " + m.Subtitle); n > 0 {
+		return n
+	}
+
+	for _, s := range m.Series {
+		var seq string
+
+		switch v := s.Sequence.(type) {
+		case string:
+			seq = v
+		case float64:
+			seq = strconv.FormatFloat(v, 'f', -1, 64)
+		}
+
+		// "4", "4.5" (a novella between books) -> 4
+		if n, err := strconv.Atoi(strings.SplitN(strings.TrimSpace(seq), ".", 2)[0]); err == nil && n > 0 {
+			return n
+		}
+	}
+
+	return 0
+}
+
 func (a absSearcher) search(ctx context.Context, q Query, count func()) (model.Content, error) {
 	guesses := BookGuesses(q.Name)
 	if len(guesses) == 0 && q.Title != "" {
-		guesses = []BookGuess{{Title: q.Title}}
+		guesses = []BookGuess{{Title: q.Title, Number: volumeNumber(q.Title)}}
 	}
 
 	// At most two requests: the two readings of "A - B".
@@ -87,7 +113,8 @@ func (a absSearcher) search(ctx context.Context, q Query, count func()) (model.C
 		min := float64(titlematch.Strictness()) / 100
 
 		for _, m := range matches {
-			if bookTitleScore(g.Title, m.Title, m.Subtitle) >= min && AuthorAgrees(g.Author, m.Author) {
+			if bookTitleScore(g.Title, m.Title, m.Subtitle) >= min && AuthorAgrees(g.Author, m.Author) &&
+				numbersAgree(g.Number, m.number()) {
 				return a.toContent(q.ContentType, m), nil
 			}
 		}
