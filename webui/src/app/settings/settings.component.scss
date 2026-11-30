@@ -42,7 +42,7 @@ app-security-panel,
 app-dht-nodes-panel,
 app-agents-panel,
 app-backlog-panel {
-  display: block;
+  // each panel sets its own display (the security panel is a flex column)
   max-width: $content-width;
   margin-bottom: 16px;
 }
