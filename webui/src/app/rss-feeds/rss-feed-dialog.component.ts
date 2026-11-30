@@ -124,10 +124,19 @@ export class RssFeedDialogComponent {
       enabled: v.enabled,
       interval: v.interval.trim() || "15m",
     };
-    const next = this.editing
-      ? this.data.all.map((f) => (f.name === entry.name ? entry : f))
-      : [...this.data.all, entry];
-    await this.write(next);
+    await this.write((current) => {
+      if (this.editing) {
+        return current.map((f) => (f.name === entry.name ? entry : f));
+      }
+      if (
+        current.some((f) => f.name.toLowerCase() === entry.name.toLowerCase())
+      ) {
+        throw new Error(
+          `A feed named "${entry.name}" was added elsewhere meanwhile.`,
+        );
+      }
+      return [...current, entry];
+    });
   }
 
   async remove(): Promise<void> {
@@ -135,15 +144,26 @@ export class RssFeedDialogComponent {
       return;
     }
     const name = this.data.feed.name;
-    await this.write(this.data.all.filter((f) => f.name !== name));
+    await this.write((current) => current.filter((f) => f.name !== name));
   }
 
-  private async write(feeds: FeedSetting[]): Promise<void> {
+  /**
+   * The setting is one list, so a save replaces it whole. Apply this dialog's
+   * one change to the list as it is now, not as it was when the page loaded:
+   * otherwise an old tab (or a page left open) puts back an old list and drops
+   * feeds added since.
+   */
+  private async write(
+    change: (current: FeedSetting[]) => FeedSetting[],
+  ): Promise<void> {
     this.saving.set(true);
     this.error.set(null);
     try {
+      const tree = await firstValueFrom(this.settings.load());
+      const f = tree.fields.find((x) => x.path === "rss.feeds");
+      const current = (f?.value as FeedSetting[] | undefined) ?? [];
       await firstValueFrom(
-        this.settings.apply({ set: { "rss.feeds": feeds } }),
+        this.settings.apply({ set: { "rss.feeds": change(current) } }),
       );
       await firstValueFrom(this.settings.load());
       this.ref.close(true);
@@ -151,7 +171,9 @@ export class RssFeedDialogComponent {
       this.error.set(
         e instanceof HttpErrorResponse
           ? ((e.error as { error?: string } | null)?.error ?? e.message)
-          : String(e),
+          : e instanceof Error
+            ? e.message
+            : String(e),
       );
     } finally {
       this.saving.set(false);

@@ -112,7 +112,10 @@ export class RssFeedsComponent implements OnInit {
       .afterClosed()
       .subscribe((saved?: boolean) => {
         if (saved) {
-          this.loadSettings();
+          // The list shown comes from the poller, which picks up the saved
+          // feeds within a moment: reload now and once more shortly after.
+          this.load();
+          setTimeout(() => this.load(), 1500);
         }
       });
   }
