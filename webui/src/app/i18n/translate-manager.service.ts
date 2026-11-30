@@ -4,11 +4,20 @@ import { BrowserStorageService } from "../browser-storage/browser-storage.servic
 
 const LOCAL_STORAGE_KEY = "bitmagnet-language";
 
+/**
+ * Off until the translations cover this fork's pages (they hold only the
+ * upstream strings, about a quarter of the UI). While off, the picker is hidden
+ * and the UI is English, whatever the browser language or an earlier choice;
+ * the translation files and that stored choice are kept for when it returns.
+ */
+export const LANGUAGE_PICKER_ENABLED = false;
+
 @Injectable({ providedIn: "root" })
 export class TranslateManager {
   transloco = inject(TranslocoService);
   private browserStorage = inject(BrowserStorageService);
 
+  readonly pickerEnabled = LANGUAGE_PICKER_ENABLED;
   availableLanguages = this.transloco.getAvailableLangs() as LangDefinition[];
 
   constructor() {
@@ -16,6 +25,7 @@ export class TranslateManager {
   }
 
   getPreferredLanguage(): string {
+    if (!this.pickerEnabled) return "en";
     return this.getStoredLanguage() ?? this.getAutoLanguage();
   }
 

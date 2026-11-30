@@ -145,28 +145,31 @@
             </button>
           </mat-menu>
 
-          <button
-            type="button"
-            class="bm-btn bm-btn-ghost bm-btn-icon"
-            [matMenuTriggerFor]="languagesMenu"
-            [matTooltip]="t('layout.translate')"
-            [attr.aria-label]="t('layout.translate')"
-          >
-            <span class="bm-ico">translate</span>
-          </button>
-          <mat-menu #languagesMenu="matMenu">
-            @for (l of translateManager.availableLanguages; track l.id) {
-              <button
-                mat-menu-item
-                (click)="translateManager.setLanguage(l.id)"
-                [class.active]="
-                  l.id === translateManager.getPreferredLanguage()
-                "
-              >
-                {{ l.label }}
-              </button>
-            }
-          </mat-menu>
+          <!-- Hidden until the translations cover this fork (see TranslateManager). -->
+          @if (translateManager.pickerEnabled) {
+            <button
+              type="button"
+              class="bm-btn bm-btn-ghost bm-btn-icon"
+              [matMenuTriggerFor]="languagesMenu"
+              [matTooltip]="t('layout.translate')"
+              [attr.aria-label]="t('layout.translate')"
+            >
+              <span class="bm-ico">translate</span>
+            </button>
+            <mat-menu #languagesMenu="matMenu">
+              @for (l of translateManager.availableLanguages; track l.id) {
+                <button
+                  mat-menu-item
+                  (click)="translateManager.setLanguage(l.id)"
+                  [class.active]="
+                    l.id === translateManager.getPreferredLanguage()
+                  "
+                >
+                  {{ l.label }}
+                </button>
+              }
+            </mat-menu>
+          }
 
           <button
             type="button"

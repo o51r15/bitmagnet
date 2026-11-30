@@ -955,3 +955,17 @@ albums, so use both.
 - Skip compilations (VA, about 15% of the sample), discographies and single tracks at first.
 - MusicBrainz allows about one request a second; go through an abs-agg instance with the provider
   enabled (and its cache) rather than the public API.
+
+### Translations
+
+The 13 translations hold only the upstream strings: 265 of 974 (about 27%) in 2026-11. Everything
+this fork added (Settings, Sources, Prowlarr, RSS, Import, Setup, System, sign-in) is English in
+every language, so the language picker is hidden (`LANGUAGE_PICKER_ENABLED` in
+`translate-manager.service.ts`) and the UI is English. The translation files are kept.
+
+- Fill the missing strings in bulk (local models are a good fit), then check every string by script:
+  placeholders (`{{n}}`, `{{name}}`, …) unchanged, no English left behind where a translation was
+  expected, ICU/plural forms intact.
+- Spot-check the languages someone can read before turning the picker back on.
+- Show each language's coverage in the picker, and only list a language once it is complete enough.
+- A check in CI that fails when en.json gains a key the other files lack, so the gap does not reopen.
