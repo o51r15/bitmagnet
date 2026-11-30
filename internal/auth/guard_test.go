@@ -188,10 +188,17 @@ func TestAccessMatrix(t *testing.T) {
 		{"/metrics", "GET", credHeader, 200},
 		{"/metrics", "GET", credParam, 200},
 		{"/debug/pprof/", "GET", credNone, 401},
-		{"/torznab/api?t=caps", "GET", credNone, 401},
-		{"/torznab/api?t=caps", "GET", credBadKey, 401},
+		// caps only describes the feed; open so bitmagnet can recognise its own feed in Prowlarr.
+		{"/torznab/api?t=caps", "GET", credNone, 200},
+		{"/torznab/api?t=CAPS", "GET", credNone, 200},
+		{"/torznab/api?t=caps", "GET", credBadKey, 200},
 		{"/torznab/api?t=caps", "GET", credParam, 200},
-		{"/torznab/api?t=caps", "GET", credHeader, 200},
+		{"/torznab/api?t=search&q=x", "GET", credNone, 401},
+		{"/torznab/api?t=search&q=x", "GET", credBadKey, 401},
+		{"/torznab/api?t=search&q=x", "GET", credParam, 200},
+		{"/torznab/api?t=search&q=x", "GET", credHeader, 200},
+		{"/torznab/api?t=tvsearch&q=caps", "GET", credNone, 401},
+		{"/torznab/api", "GET", credNone, 401},
 		{"/api/auth/apikey", "GET", credNone, 401},
 		{"/api/auth/apikey", "GET", credCookie, 200},
 	}
@@ -264,7 +271,7 @@ func TestAccessMatrix(t *testing.T) {
 		cfg.RequireTorznabKey = false
 
 		f := newFixture(t, cfg, true)
-		if got := f.do("GET", "/torznab/api?t=caps", credNone, remoteIP).Code; got != 200 {
+		if got := f.do("GET", "/torznab/api?t=search", credNone, remoteIP).Code; got != 200 {
 			t.Errorf("got %d, want 200", got)
 		}
 
@@ -489,7 +496,7 @@ func TestTorznabRowWrittenAfterBoot(t *testing.T) {
 		g.GET("/torznab/api", func(c *gin.Context) { c.Status(200) })
 
 		w := httptest.NewRecorder()
-		g.ServeHTTP(w, httptest.NewRequest("GET", "/torznab/api?t=caps", nil))
+		g.ServeHTTP(w, httptest.NewRequest("GET", "/torznab/api?t=search", nil))
 
 		if w.Code != tc.want {
 			t.Errorf("fromDefault=%v: got %d, want %d", tc.fromDefault, w.Code, tc.want)

@@ -43,6 +43,10 @@ func classify(path string) pathClass {
 	}
 }
 
+func isCapsRequest(c *gin.Context) bool {
+	return strings.EqualFold(c.Query("t"), "caps")
+}
+
 func isLocalIP(s string) bool {
 	ip := net.ParseIP(s)
 
@@ -104,7 +108,10 @@ func (s *Service) Middleware() gin.HandlerFunc {
 		if !allowed {
 			switch class {
 			case classTorznab:
-				allowed = !st.requireTorznab || a.torznabKey || a.apiKey
+				// t=caps only describes the feed (title, categories, limits), no
+				// torrents. Leaving it open lets bitmagnet recognise its own feed
+				// when it is added to Prowlarr, without sending the key anywhere.
+				allowed = !st.requireTorznab || a.torznabKey || a.apiKey || isCapsRequest(c)
 			case classKeyOnly:
 				allowed = a.apiKey || a.torznabKey
 			default:
