@@ -976,18 +976,19 @@ Feeds such as FOSS Torrents (fosstorrents.com/feed/torrents.xml, ~1,100 items) c
 `.torrent` link: no magnet, no v1 info hash (the GUID is a 64-hex SHA-256). The parser drops every
 such item without a word, so the feed looks idle.
 
-- **Where to poll from:** a "Poll RSS feeds from" choice, This install or any registered DHT node,
-  on Sources › RSS and in the setup wizard. Lets RSS run behind a node's VPN, and on remote nodes.
+- **Where to poll from:** one "Poll RSS feeds from" dropdown on Sources › RSS (and in the setup
+  wizard): This install, or any registered node by name, each with its online status and version.
+  The user decides; no assumptions about which of them is behind a VPN.
 - **On a node:** main hands the node its feeds in the heartbeat; the node polls, takes hashes from
   magnets, reads `.torrent` files where needed, and sends the results back through the existing
   Torrents call (name, files, size). Main keeps the feed list, the per-feed position, and all writes.
-- **`.torrent` links:** download the file (size-capped, a couple per second, each link once), compute
-  the v1 info hash, import with its file list. On by default on a node; off by default on This install,
-  with a switch for installs that already run behind a VPN.
+- **`.torrent` links:** wherever polling runs, download the file (size-capped, a couple per second,
+  each link once), compute the v1 info hash, import with its file list. No separate switch: the
+  "poll from" choice is the control.
 - **No silent fallback:** if the chosen node is offline, polling pauses and the RSS page says why.
   A node too old to poll RSS cannot be chosen.
-- **Show each feed's last result** ("1,089 items, 0 importable: no magnet links or hashes",
-  "needs .torrent downloads, which are off here") instead of failing silently.
+- **Show each feed's last result** ("1,089 items, 312 new, fetched 312 .torrent files") instead of
+  failing silently.
 - Later: a per-feed choice of where to poll from.
 
 ### Settings hold every action; System only shows
