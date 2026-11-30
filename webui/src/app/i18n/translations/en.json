@@ -182,7 +182,8 @@
       "tmdb_up": "Reachable",
       "tmdb_off": "Not in use (turned off or no API key)",
       "crawler_off": "Not running in this container",
-      "crawler_off_nodes": "Not running here; your DHT nodes do the crawling"
+      "crawler_off_nodes": "Not running here; your DHT nodes do the crawling",
+      "trim_idle": "Idle: trimming is turned off (Settings › Storage), so nothing is removed"
     }
   },
   "languages": {
@@ -886,10 +887,8 @@
     "dht_nodes": {
       "title": "DHT nodes",
       "subtitle": "Crawl the DHT from other machines. A node sends what it finds here and this install does all the writing, so the database never leaves it.",
-      "own_title": "Crawl the DHT on this install",
-      "own_hint": "Turn off to leave crawling to your nodes. Takes effect after a restart.",
+      "own_title": "This install",
       "own_locked": "Set by this container's command (--keys) or the WORKERS_ENABLED variable, so it can't be changed here.",
-      "own_restart": "Saved. Restart bitmagnet for this to take effect.",
       "unavailable": "Could not load the node list.",
       "empty": "No nodes yet. A node can run on any machine that can reach this one on the LAN or over Tailscale.",
       "online": "Online",
@@ -929,7 +928,10 @@
       "variant_hint_gluetun": "All DHT traffic goes through the VPN; only this install is reached outside it. Fill in your VPN settings.",
       "copy": "Copy",
       "copied": "Copied",
-      "per_hour": "Torrents in the last hour: {{n}}"
+      "per_hour": "Torrents in the last hour: {{n}}",
+      "own_status_on": "Crawls the DHT itself as well as receiving from your nodes.",
+      "own_status_off": "Doesn't crawl the DHT itself; your nodes do the crawling.",
+      "own_change": "Change in Sources › DHT"
     }
   },
   "system": {

@@ -27,18 +27,31 @@ a[mat-tab-link] mat-icon {
   max-width: 760px;
 }
 
+// One width for everything on a settings tab: the section panels above the
+// fields and the setting cards line up, with the same gap between them.
+$content-width: 1000px;
+
 .fields {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 900px;
+  max-width: $content-width;
+}
+
+app-security-panel,
+app-dht-nodes-panel,
+app-agents-panel,
+app-backlog-panel {
+  display: block;
+  max-width: $content-width;
+  margin-bottom: 16px;
 }
 
 .card.notice {
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: 900px;
+  max-width: $content-width;
   margin-bottom: 12px;
   padding: 12px 16px;
   border-radius: 12px;

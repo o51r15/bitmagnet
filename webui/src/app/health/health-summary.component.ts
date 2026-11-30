@@ -2,6 +2,7 @@ import { HttpClient } from "@angular/common/http";
 import { Component, DestroyRef, inject, OnInit, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { catchError, of, switchMap, timer } from "rxjs";
+import { SettingsService } from "../settings/settings.service";
 import { HealthService } from "./health.service";
 
 interface NodesReply {
@@ -51,9 +52,15 @@ export function workerDetail(
   key: string,
   started: boolean,
   dht: DhtWhere | null,
+  trimEnabled: boolean | null = null,
 ): string | null {
   if (key === "dht_crawler" && !started) {
     return dht && dht.active > 0 ? "crawler_off_nodes" : "crawler_off";
+  }
+  // The trim worker runs whenever it is in the worker list, but only removes
+  // anything while db_trim.enabled is on; say so, or "Running" reads as trimming.
+  if (key === "db_trim" && started && trimEnabled === false) {
+    return "trim_idle";
   }
   return null;
 }
@@ -67,13 +74,25 @@ export function workerDetail(
 export class HealthSummaryComponent implements OnInit {
   health = inject(HealthService);
   private http = inject(HttpClient);
+  private settings = inject(SettingsService);
   private destroyRef = inject(DestroyRef);
 
   readonly dht = signal<DhtWhere | null>(null);
+  readonly trimEnabled = signal<boolean | null>(null);
   readonly checkDetail = checkDetail;
   readonly workerDetail = workerDetail;
 
   ngOnInit(): void {
+    this.settings
+      .load()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((tree) => {
+        const f = tree?.fields.find((x) => x.path === "db_trim.enabled");
+        if (f && typeof f.value === "boolean") this.trimEnabled.set(f.value);
+      });
     timer(0, 15_000)
       .pipe(
         switchMap(() =>

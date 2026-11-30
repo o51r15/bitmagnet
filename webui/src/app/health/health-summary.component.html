@@ -37,7 +37,8 @@
           </th>
         </tr>
         @for (worker of health.result.workers; track worker.key) {
-          @let w = workerDetail(worker.key, worker.started, dht());
+          @let w =
+            workerDetail(worker.key, worker.started, dht(), trimEnabled());
           <tr>
             <td class="td-icon">
               <mat-icon>{{ worker.icon }}</mat-icon>

@@ -1,27 +1,22 @@
 <ng-container *transloco="let t; prefix: 'settings.dht_nodes'">
   <app-section-card [title]="t('title')" [subtitle]="t('subtitle')" icon="hub">
-    <div class="own">
-      <div class="own-text">
-        <strong>{{ t("own_title") }}</strong>
-        <span class="muted small">{{ t("own_hint") }}</span>
-        @if (workersLocked()) {
-          <span class="muted small">{{ t("own_locked") }}</span>
-        }
-        @if (ownChanged()) {
-          <span class="warn small">{{ t("own_restart") }}</span>
-        }
+    <!-- One switch for this container's own crawler, on Sources › DHT; here only its state. -->
+    @if (workers() !== null) {
+      <div class="own">
+        <div class="own-text">
+          <strong>{{ t("own_title") }}</strong>
+          <span class="muted small">{{
+            ownOn() ? t("own_status_on") : t("own_status_off")
+          }}</span>
+          @if (workersLocked()) {
+            <span class="muted small">{{ t("own_locked") }}</span>
+          }
+        </div>
+        <a class="bm-btn bm-btn-sm" routerLink="/sources/dht">{{
+          t("own_change")
+        }}</a>
       </div>
-      <button
-        type="button"
-        class="bm-switch"
-        role="switch"
-        [class.on]="ownOn()"
-        [attr.aria-checked]="ownOn()"
-        [attr.aria-label]="t('own_title')"
-        [disabled]="busy() || workersLocked() || workers() === null"
-        (click)="setOwn(!ownOn())"
-      ></button>
-    </div>
+    }
 
     @if (failed() && nodes().length === 0) {
       <p class="err">{{ t("unavailable") }}</p>

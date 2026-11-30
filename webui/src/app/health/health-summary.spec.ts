@@ -51,4 +51,11 @@ describe("Health summary wording", () => {
     expect(workerDetail("dht_crawler", true, nodesOnly)).toBeNull();
     expect(workerDetail("queue_server", false, nodesOnly)).toBeNull();
   });
+
+  it("says the trim worker is idle while trimming is turned off", () => {
+    expect(workerDetail("db_trim", true, null, false)).toBe("trim_idle");
+    expect(workerDetail("db_trim", true, null, true)).toBeNull();
+    expect(workerDetail("db_trim", true, null, null)).toBeNull(); // setting not loaded
+    expect(workerDetail("db_trim", false, null, false)).toBeNull();
+  });
 });

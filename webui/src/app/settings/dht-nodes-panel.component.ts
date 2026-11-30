@@ -12,6 +12,7 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormsModule } from "@angular/forms";
+import { RouterLink } from "@angular/router";
 import { TranslocoDirective } from "@jsverse/transloco";
 import { catchError, firstValueFrom, of, switchMap, timer } from "rxjs";
 import { SectionCardComponent } from "../ui/section-card.component";
@@ -78,12 +79,14 @@ function errorText(e: unknown): string {
 }
 
 /**
- * Settings › Network: the main's own DHT crawler switch and the list of
- * remote DHT nodes, with a compose file for adding one.
+ * Settings › Network: whether this install crawls too (the switch itself is
+ * on Sources › DHT) and the list of remote DHT nodes, with a compose file for
+ * adding one.
  */
 @Component({
   selector: "app-dht-nodes-panel",
   imports: [
+    RouterLink,
     TranslocoDirective,
     SectionCardComponent,
     FormsModule,
@@ -111,13 +114,12 @@ export class DhtNodesPanelComponent implements OnInit {
   readonly issued = signal<Issued | null>(null);
   readonly copied = signal(false);
 
-  // the main's own crawler (workers.enabled)
+  // the main's own crawler (workers.enabled): shown here, switched on Sources › DHT
   readonly workers = signal<string[] | null>(null);
   readonly workersLocked = signal(false);
   readonly ownOn = computed(
     () => this.workers()?.includes(crawlerWorker) ?? false,
   );
-  readonly ownChanged = signal(false);
 
   // add form and compose generator
   newName = "";
@@ -211,23 +213,6 @@ export class DhtNodesPanelComponent implements OnInit {
   close(): void {
     this.panel.set(null);
     this.error.set(null);
-  }
-
-  // ---- the main's own crawler ----
-
-  async setOwn(on: boolean): Promise<void> {
-    const current = this.workers() ?? [];
-    const next = on
-      ? [...current.filter((w) => w !== crawlerWorker), crawlerWorker]
-      : current.filter((w) => w !== crawlerWorker);
-    const ok = await this.run(() =>
-      firstValueFrom(this.settings.apply({ set: { "workers.enabled": next } })),
-    );
-    if (ok) {
-      this.workers.set(next);
-      this.ownChanged.set(true);
-      void this.loadWorkers();
-    }
   }
 
   // ---- add ----
