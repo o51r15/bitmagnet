@@ -969,3 +969,33 @@ every language, so the language picker is hidden (`LANGUAGE_PICKER_ENABLED` in
 - Spot-check the languages someone can read before turning the picker back on.
 - Show each language's coverage in the picker, and only list a language once it is complete enough.
 - A check in CI that fails when en.json gains a key the other files lack, so the gap does not reopen.
+
+### RSS from a DHT node, and .torrent-link feeds
+
+Feeds such as FOSS Torrents (fosstorrents.com/feed/torrents.xml, ~1,100 items) carry only a
+`.torrent` link: no magnet, no v1 info hash (the GUID is a 64-hex SHA-256). The parser drops every
+such item without a word, so the feed looks idle.
+
+- **Where to poll from:** a "Poll RSS feeds from" choice, This install or any registered DHT node,
+  on Sources › RSS and in the setup wizard. Lets RSS run behind a node's VPN, and on remote nodes.
+- **On a node:** main hands the node its feeds in the heartbeat; the node polls, takes hashes from
+  magnets, reads `.torrent` files where needed, and sends the results back through the existing
+  Torrents call (name, files, size). Main keeps the feed list, the per-feed position, and all writes.
+- **`.torrent` links:** download the file (size-capped, a couple per second, each link once), compute
+  the v1 info hash, import with its file list. On by default on a node; off by default on This install,
+  with a switch for installs that already run behind a VPN.
+- **No silent fallback:** if the chosen node is offline, polling pauses and the RSS page says why.
+  A node too old to poll RSS cannot be chosen.
+- **Show each feed's last result** ("1,089 items, 0 importable: no magnet links or hashes",
+  "needs .torrent downloads, which are off here") instead of failing silently.
+- Later: a per-feed choice of where to poll from.
+
+### Settings hold every action; System only shows
+
+System › Queues › Admin hides actions that belong with their settings.
+
+- Settings › Metadata in two parts: Movie & TV matching (TMDB key, plus "Re-run classification…",
+  the batch reprocess dialog moved from System) and Metadata agents (list, backlog, Backfill, Re-check).
+- Purge queue jobs moves to Settings › Storage.
+- System › Queues keeps Visualize and Jobs; the Admin tab goes, and its old URL redirects to
+  Settings › Metadata. Check the rest of System for other actions.
