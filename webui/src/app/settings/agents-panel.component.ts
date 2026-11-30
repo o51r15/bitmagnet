@@ -74,6 +74,9 @@ interface AgentForm {
   name: string;
   url: string;
   token: string;
+  // a key is saved for this agent (edit only); removeToken clears it on save
+  hasToken: boolean;
+  removeToken: boolean;
   source: string;
   types: Record<string, boolean>;
   enabled: boolean;
@@ -319,6 +322,8 @@ export class AgentsPanelComponent implements OnInit {
       name: "",
       url: "",
       token: "",
+      hasToken: false,
+      removeToken: false,
       source: "",
       types: {
         movie: true,
@@ -350,6 +355,8 @@ export class AgentsPanelComponent implements OnInit {
       name: a.name,
       url: a.url,
       token: "",
+      hasToken: a.hasToken,
+      removeToken: false,
       source: a.source,
       types: Object.fromEntries(
         contentTypes.map((t) => [t, a.contentTypes.includes(t)]),
@@ -384,7 +391,10 @@ export class AgentsPanelComponent implements OnInit {
         this.http.post<Manifest>("/api/metadata/agents/probe", {
           kind: this.form.kind,
           url: this.form.url,
-          token: this.form.token,
+          token: this.form.removeToken ? "" : this.form.token,
+          // empty token on an existing agent: the server uses the saved key
+          // if the address is unchanged
+          id: this.form.removeToken ? null : this.form.id,
         }),
       );
       this.form.found = m.title || m.identifier;
@@ -410,8 +420,15 @@ export class AgentsPanelComponent implements OnInit {
       ratePerSecond: f.ratePerSecond,
       dailyCap: f.dailyCap,
       trustServerScore: f.trustServerScore,
-      // an empty token on edit keeps the saved one
-      token: f.id !== null && !f.token ? null : f.token,
+      // on edit: a typed key replaces the saved one, "remove" sends "" to
+      // clear it, and an empty field (null) keeps it
+      token: f.token
+        ? f.token
+        : f.id !== null && f.removeToken
+          ? ""
+          : f.id !== null
+            ? null
+            : "",
     };
     const ok = await this.run(() =>
       firstValueFrom(

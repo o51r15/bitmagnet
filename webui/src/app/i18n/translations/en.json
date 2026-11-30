@@ -853,7 +853,7 @@
       "url": "Address",
       "read_server": "Read server",
       "found": "Found {{title}}.",
-      "token_keep": "Leave empty to keep the saved token",
+      "token_keep": "Saved key in use (hidden). Type a new one to replace it.",
       "name": "Name",
       "source": "Source key",
       "source_hint": "Stored with every match from this server; cannot be changed later.",
@@ -872,8 +872,16 @@
       "format_hint_abs": "Audiobookshelf custom metadata providers, such as Goodreads or Audible providers: ebooks and audiobooks. Title and author are read from the torrent name.",
       "token_plex": "Token (optional)",
       "token_abs": "Authorization header (optional)",
-      "token_hint_plex": "Sent as X-Plex-Token, only if your server needs one.",
-      "token_hint_abs": "Sent as the Authorization header, only if your server needs one."
+      "token_hint_plex": "Sent as X-Plex-Token. Only for a server that asks for its own access token; it is not your TheTVDB or TMDB API key, which is set on the provider server itself.",
+      "token_hint_abs": "Sent as the Authorization header. Only for a server that requires its own login (abs-agg's AUTH_TOKEN, if you set one); it is not a Hardcover or Goodreads key, which belongs in the server's own settings (e.g. HARDCOVER_TOKEN).",
+      "token_saved": "A key is saved and sent with every request.",
+      "token_none": "No key saved.",
+      "token_will_replace": "The key you typed replaces the saved one when you save.",
+      "token_will_remove": "The saved key will be removed when you save.",
+      "token_remove": "Remove key",
+      "token_undo": "Keep key",
+      "token_badge": "key",
+      "token_badge_hint": "A key is saved for this agent and sent with every request."
     },
     "dht_nodes": {
       "title": "DHT nodes",

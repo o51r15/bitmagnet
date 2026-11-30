@@ -175,6 +175,17 @@
   color: var(--ok-fg);
 }
 
+.warn {
+  color: var(--warn-fg);
+}
+
+.token-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .err {
   color: var(--danger-fg);
   font-size: var(--fs-sm);

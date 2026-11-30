@@ -184,6 +184,10 @@ func (a *api) Apply(e *gin.Engine) error {
 			Kind  string `json:"kind"`
 			URL   string `json:"url"`
 			Token string `json:"token"`
+			// ID: when editing, an empty token means "use the saved one", but
+			// only while the address is unchanged, so a saved key is never
+			// sent to a different server.
+			ID *int `json:"id"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			fail(c, http.StatusBadRequest, "bad request")
@@ -194,6 +198,12 @@ func (a *api) Apply(e *gin.Engine) error {
 		if err != nil {
 			fail(c, http.StatusBadRequest, err.Error())
 			return
+		}
+
+		if req.Token == "" && req.ID != nil {
+			if row, err := a.store.Get(c.Request.Context(), *req.ID); err == nil && row.URL == u {
+				req.Token = row.Token
+			}
 		}
 
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)

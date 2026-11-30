@@ -37,6 +37,12 @@
             <div class="head">
               <strong>{{ a.name }}</strong>
               <span class="bm-badge">{{ t("kind." + a.kind) }}</span>
+              @if (a.hasToken) {
+                <span class="bm-badge" [title]="t('token_badge_hint')">
+                  <span class="bm-ico bm-ico-sm">key</span
+                  >{{ t("token_badge") }}
+                </span>
+              }
               @for (ct of a.contentTypes; track ct) {
                 <span class="bm-badge bm-badge-info">{{
                   t("type." + ct)
@@ -322,8 +328,38 @@
             type="password"
             autocomplete="off"
             [(ngModel)]="form.token"
-            [placeholder]="form.id === null ? '' : t('token_keep')"
+            [disabled]="form.removeToken"
+            [placeholder]="
+              form.hasToken && !form.removeToken ? t('token_keep') : ''
+            "
           />
+          @if (form.id !== null) {
+            <span class="token-state">
+              @if (form.removeToken) {
+                <span class="bm-hint warn">{{ t("token_will_remove") }}</span>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-sm"
+                  (click)="form.removeToken = false"
+                >
+                  {{ t("token_undo") }}
+                </button>
+              } @else if (form.token) {
+                <span class="bm-hint">{{ t("token_will_replace") }}</span>
+              } @else if (form.hasToken) {
+                <span class="bm-hint ok">{{ t("token_saved") }}</span>
+                <button
+                  type="button"
+                  class="bm-btn bm-btn-sm"
+                  (click)="form.removeToken = true; form.token = ''"
+                >
+                  {{ t("token_remove") }}
+                </button>
+              } @else {
+                <span class="bm-hint">{{ t("token_none") }}</span>
+              }
+            </span>
+          }
           <span class="bm-hint">{{ t("token_hint_" + form.kind) }}</span>
         </label>
         <div class="two">
