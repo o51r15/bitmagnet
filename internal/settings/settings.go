@@ -131,6 +131,15 @@ func NewService(
 		s.current[k] = n.Value
 	}
 
+	s.leaves = leavesOf(startup)
+
+	return s
+}
+
+// leavesOf maps every leaf setting of a resolved config by its path.
+func leavesOf(rc config.ResolvedConfig) map[string]config.ResolvedNode {
+	out := map[string]config.ResolvedNode{}
+
 	var walk func(n config.ResolvedNode)
 	walk = func(n config.ResolvedNode) {
 		if n.IsStruct {
@@ -141,14 +150,43 @@ func NewService(
 			return
 		}
 
-		s.leaves[n.PathString] = n
+		out[n.PathString] = n
 	}
 
-	for _, n := range startup.NodeMap {
+	for _, n := range rc.NodeMap {
 		walk(n)
 	}
 
-	return s
+	return out
+}
+
+// resolve resolves the config exactly as startup would with these stored rows.
+func (s *Service) resolve(rows map[string]json.RawMessage) (config.ResolvedConfig, error) {
+	dbLayer, err := configresolver.NewDB(rows, s.validate)
+	if err != nil {
+		return config.ResolvedConfig{}, err
+	}
+
+	res, err := config.New(config.Params{
+		Specs: s.specs, Resolvers: append(append([]configresolver.Resolver(nil), s.resolvers...), dbLayer), Validate: s.validate,
+	})
+	if err != nil {
+		return config.ResolvedConfig{}, err
+	}
+
+	return res.Resolved, nil
+}
+
+// currentLeaves is every setting as stored now: what live settings already
+// use and what the next start will use. The startup snapshot is only right
+// until the first save, so the UI must not read it.
+func (s *Service) currentLeaves(rows map[string]json.RawMessage) map[string]config.ResolvedNode {
+	rc, err := s.resolve(rows)
+	if err != nil {
+		return s.leaves // stored rows that no longer resolve: show what is running
+	}
+
+	return leavesOf(rc)
 }
 
 func sourceName(resolverKey string) string {
@@ -248,9 +286,20 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 		tree.RestartPending = []string{}
 	}
 
+	// Values and sources as stored now, not as they were at startup: after a
+	// save the page must show the saved value (live settings already use it,
+	// the others are marked RestartPending), or the next save writes back the
+	// old one.
+	cur := s.currentLeaves(now)
+
 	for _, n := range s.leaves {
 		if !n.Visible() || strings.HasPrefix(n.PathString, "prowlarr.") {
 			continue
+		}
+
+		v := n
+		if c, ok := cur[n.PathString]; ok {
+			v = c
 		}
 
 		f := Field{
@@ -261,7 +310,7 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 			Enum:           n.Enum,
 			UI:             n.UI,
 			Secret:         n.Secret,
-			Source:         sourceName(n.ResolverKey),
+			Source:         sourceName(v.ResolverKey),
 			EnvVar:         envVar(n.PathString),
 			RestartPending: slices.Contains(pending, n.PathString),
 			Live:           n.Live(),
@@ -269,10 +318,10 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 		f.Locked = f.Source == SourceEnv
 
 		if n.Secret {
-			f.HasValue = fmt.Sprint(n.Value) != ""
+			f.HasValue = fmt.Sprint(v.Value) != ""
 		} else {
 			f.HasValue = true
-			f.Value = toJSONValue(n.Value)
+			f.Value = toJSONValue(v.Value)
 			f.Default = toJSONValue(n.DefaultValue)
 		}
 
@@ -537,7 +586,14 @@ func Watch[T any](s *Service, specKey string) (T, <-chan T) {
 func (s *Service) ImportYAML(ctx context.Context) (int, error) {
 	set := map[string]json.RawMessage{}
 
-	for p, n := range s.leaves {
+	now, err := s.storedRows(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	// Judge by what is stored now: a value saved in the UI since startup must
+	// not be overwritten by config.yml.
+	for p, n := range s.currentLeaves(now) {
 		if n.ResolverKey == "" || n.ResolverKey == "env" || n.ResolverKey == "database" || !editable(n) {
 			continue
 		}
