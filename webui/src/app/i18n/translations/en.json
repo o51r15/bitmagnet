@@ -576,7 +576,8 @@
       "never": "No DHT torrents yet",
       "health": "Health check",
       "tuning": "Crawler tuning in Settings › Network",
-      "vpn_note": "The crawler announces this machine's IP address to the DHT. A VPN is recommended for DHT usage."
+      "vpn_note": "The crawler announces this machine's IP address to the DHT. A VPN is recommended for DHT usage.",
+      "locked_command": "Set by this container's command (worker run --keys), which overrides this switch. Change the command in your compose file to change it."
     },
     "subtitle": "Everywhere new torrents come from."
   },
@@ -639,7 +640,8 @@
       "env": "Environment",
       "saved": "Saved",
       "yaml": "config.yml",
-      "default": "Default"
+      "default": "Default",
+      "command": "Command line"
     },
     "restart_pending_field": "Saved; takes effect after a restart",
     "reset": "Reset",
@@ -878,7 +880,7 @@
       "subtitle": "Crawl the DHT from other machines. A node sends what it finds here and this install does all the writing, so the database never leaves it.",
       "own_title": "Crawl the DHT on this install",
       "own_hint": "Turn off to leave crawling to your nodes. Takes effect after a restart.",
-      "own_locked": "Set by an environment variable (WORKERS_ENABLED), so it can't be changed here.",
+      "own_locked": "Set by this container's command (--keys) or the WORKERS_ENABLED variable, so it can't be changed here.",
       "own_restart": "Saved. Restart bitmagnet for this to take effect.",
       "unavailable": "Could not load the node list.",
       "empty": "No nodes yet. A node can run on any machine that can reach this one on the LAN or over Tailscale.",
@@ -934,7 +936,8 @@
       "default": "defaults",
       "env": "set by WORKERS_ENABLED",
       "database": "set in Settings",
-      "config_yml": "set in config.yml"
+      "config_yml": "set in config.yml",
+      "command": "set by the container's command (--keys)"
     },
     "worker": {
       "running": "running",

@@ -218,6 +218,10 @@ func signalSelf() error {
 }
 
 func workersSource(r config.ResolvedConfig) string {
+	if _, ok := worker.CommandLine(); ok {
+		return "command"
+	}
+
 	root, ok := r.NodeMap["workers"]
 	if !ok {
 		return "default"

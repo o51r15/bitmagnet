@@ -912,7 +912,7 @@ restart.
 | 3 | `bitmagnet dht-node`: no database, buffer and backoff, follows the main's settings | Done |
 | 4 | Settings › Network › DHT nodes with a compose generator (plain and gluetun) | Done |
 | 5 | Shared-Postgres sidecar retired; nodes on Overview and in the health check | Done |
-| 6 | Live test through gluetun with real DHT traffic | Waiting |
+| 6 | Live test through gluetun with real DHT traffic | Done (24 h; in production since 2026-11-29) |
 
 ### To consider later
 
@@ -925,3 +925,33 @@ restart.
   stats (cgroup); Postgres disk activity and growth can come from SQL (`pg_stat_io`, Postgres 16+).
   DHT nodes already report their buffer and peer counts on each heartbeat; their RAM and CPU could join them. Avoid
   mounting the Docker socket: even read-only it gives full control of Docker.
+
+## Planned
+
+### Choose which content types to keep
+
+The classifier can already drop content types (`delete_content_types`, `delete_xxx` in the classifier
+config), but only by editing YAML. Put it in Settings, so someone who does not want adult content, or
+even movies, can turn a type off and have it dropped on crawl.
+
+- A checklist of content types, Unknown included, under Settings › Classification.
+- Applies to new torrents from every source (DHT nodes, Prowlarr, RSS, imports).
+- Dropped torrents are added to the block list, so the crawler does not fetch them again.
+- An optional "also remove what is already stored" action, with counts shown and a confirmation first,
+  the same as Remove on an import.
+- Show the effect: how many were dropped per type in the last day.
+
+### Music metadata
+
+There is no music lookup today. A probe on 120 real music torrents (2026-11-29) parsed 100 as
+artist and album; Deezer matched 53, MusicBrainz 52, either of them 68. They miss different
+albums, so use both.
+
+- New music agent kind: parse artist, album and year; Deezer first, then MusicBrainz.
+- Strict matching: artist and album must both agree (85%); the year must agree when the name has one;
+  live, remix and box-set releases must not stand in for the studio album.
+- Store the MusicBrainz release-group ID (MBID) as the global ID where possible (federation needs it);
+  Deezer's album ID otherwise.
+- Skip compilations (VA, about 15% of the sample), discographies and single tracks at first.
+- MusicBrainz allows about one request a second; go through an abs-agg instance with the provider
+  enabled (and its cache) rather than the public API.

@@ -7,7 +7,9 @@
       <div class="row-text">
         <strong>{{ t("sources.dht.toggle") }}</strong>
         <span class="muted">
-          @if (workersField()?.locked) {
+          @if (workersField()?.source === "command") {
+            {{ t("sources.dht.locked_command") }}
+          } @else if (workersField()?.locked) {
             {{ t("settings.locked_by_env", { env: workersField()?.envVar }) }}
           } @else if (pendingRestart()) {
             {{ t("sources.dht.restart_to_apply") }}

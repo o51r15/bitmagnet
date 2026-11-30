@@ -70,11 +70,17 @@ func New(p Params) (Result, error) {
 					switch {
 					case ctx.Bool("all"):
 						p.Workers.EnableAll()
+						all := make([]string, 0, len(p.Workers.Workers()))
+						for _, w := range p.Workers.Workers() {
+							all = append(all, w.Key())
+						}
+						worker.SetCommandLine(all)
 					case len(ctx.StringSlice("keys")) > 0:
 						// Explicit keys are strict: a typo on the command line should fail loudly.
 						if err := p.Workers.Enable(ctx.StringSlice("keys")...); err != nil {
 							return err
 						}
+						worker.SetCommandLine(ctx.StringSlice("keys"))
 					default:
 						known, unknown := splitKnown(p.Config.Enabled, p.Workers.Workers())
 						for _, k := range unknown {

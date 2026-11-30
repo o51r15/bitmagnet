@@ -16,6 +16,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/config"
 	"github.com/bitmagnet-io/bitmagnet/internal/config/configresolver"
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
+	"github.com/bitmagnet-io/bitmagnet/internal/worker"
 	"github.com/go-playground/validator/v10"
 	"gorm.io/gorm"
 )
@@ -26,7 +27,28 @@ const (
 	SourceDatabase = "database"
 	SourceYAML     = "config.yml"
 	SourceDefault  = "default"
+	// SourceCommand: `worker run --keys/--all` chose the workers, so
+	// workers.enabled is ignored until the container's command changes.
+	SourceCommand = "command"
 )
+
+const workersPath = "workers.enabled"
+
+func isCommandLine(path string) bool {
+	_, ok := commandLineWorkers(path)
+
+	return ok
+}
+
+// commandLineWorkers reports the workers set on the command line, which
+// override workers.enabled.
+func commandLineWorkers(path string) ([]string, bool) {
+	if path != workersPath {
+		return nil, false
+	}
+
+	return worker.CommandLine()
+}
 
 type Field struct {
 	Path           string      `json:"path"`
@@ -254,6 +276,10 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 			f.Default = toJSONValue(n.DefaultValue)
 		}
 
+		if keys, ok := commandLineWorkers(n.PathString); ok {
+			f.Source, f.Locked, f.Value, f.RestartPending = SourceCommand, true, keys, false
+		}
+
 		if f.Source == SourceYAML && editable(n) {
 			tree.YAMLKeyCount++
 		}
@@ -291,8 +317,9 @@ func (s *Service) ApplyInternal(ctx context.Context, ch Change) ([]string, error
 // IsLocked reports whether an environment variable sets path.
 func (s *Service) IsLocked(path string) bool {
 	n, ok := s.leaves[path]
+	_, cmd := commandLineWorkers(path)
 
-	return ok && n.ResolverKey == "env"
+	return ok && (n.ResolverKey == "env" || cmd)
 }
 
 func (s *Service) apply(ctx context.Context, ch Change, allowHidden bool) ([]string, error) {
@@ -332,6 +359,10 @@ func (s *Service) apply(ctx context.Context, ch Change, allowHidden bool) ([]str
 		case n.ResolverKey == "env":
 			verr.Locked = true
 			verr.Fields = append(verr.Fields, FieldError{p, "set by the environment variable " + envVar(p)})
+		case isCommandLine(p):
+			verr.Locked = true
+			verr.Fields = append(verr.Fields, FieldError{p,
+				"set by the container's command (worker run --keys), which overrides this setting; change the command instead"})
 		default:
 			return n, true
 		}

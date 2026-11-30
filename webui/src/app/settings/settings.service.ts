@@ -2,7 +2,9 @@ import { HttpClient } from "@angular/common/http";
 import { inject, Injectable, signal } from "@angular/core";
 import { Observable, tap } from "rxjs";
 
-export type FieldSource = "default" | "database" | "config.yml" | "env";
+// "command": workers set by `worker run --keys`, which overrides workers.enabled.
+export type FieldSource =
+  "default" | "database" | "config.yml" | "env" | "command";
 
 export interface SettingField {
   path: string;
