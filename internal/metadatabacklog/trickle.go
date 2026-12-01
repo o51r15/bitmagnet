@@ -22,11 +22,19 @@ const (
 	StatusError    = "error"     // last round failed; its torrents retry soon
 )
 
+// Blocker says which content types cannot be backfilled right now because
+// every agent for them is at its backfill limit or paused (metadataagents.Chain).
+type Blocker interface {
+	BacklogBlocked(ctx context.Context, types []string) map[string]metadataagents.BacklogBlock
+}
+
 // Trickle works through the backlog a small batch at a time.
 type Trickle struct {
 	Store     Store
 	Processor lazy.Lazy[processor.Processor]
 	Logger    *zap.SugaredLogger
+	// Blocker may be nil (tests): then no type is ever held back.
+	Blocker Blocker
 
 	config atomic.Pointer[Config]
 	kick   chan struct{}
@@ -136,8 +144,13 @@ func (t *Trickle) keyLoop(ctx context.Context) {
 			t.Logger.Warnw("metadata backlog: could not key titles", "error", err)
 		}
 
+		sized, serr := t.Store.SizeGroups(ctx, keyBatch)
+		if serr != nil && ctx.Err() == nil {
+			t.Logger.Warnw("metadata backlog: could not size title groups", "error", serr)
+		}
+
 		wait := time.Minute
-		if err == nil && n == keyBatch {
+		if (err == nil && n == keyBatch) || (serr == nil && sized == keyBatch) {
 			wait = 100 * time.Millisecond
 		}
 
@@ -168,6 +181,31 @@ func nextWait(status string, every, took time.Duration) time.Duration {
 	}
 }
 
+// roundChunk torrents of a round are classified at a time.
+const roundChunk = 20
+
+// RunnableTypes are the content types this round may take: the chosen ones
+// (all eligible when none are chosen) minus those whose agents are all at
+// their backfill limit or paused.
+func (t *Trickle) RunnableTypes(ctx context.Context) []string {
+	types := t.Config().Selected(metadataagents.EligibleTypes())
+	if t.Blocker == nil || len(types) == 0 {
+		return types
+	}
+
+	blocked := t.Blocker.BacklogBlocked(ctx, types)
+
+	out := types[:0:0]
+
+	for _, ty := range types {
+		if _, held := blocked[ty]; !held {
+			out = append(out, ty)
+		}
+	}
+
+	return out
+}
+
 // round runs one batch and returns its outcome.
 func (t *Trickle) round(ctx context.Context) string {
 	size, _, ok := t.Config().Rate()
@@ -187,7 +225,13 @@ func (t *Trickle) round(ctx context.Context) string {
 		return StatusYielding
 	}
 
-	hashes, err := t.Store.Due(ctx, size)
+	types := t.RunnableTypes(ctx)
+	if len(types) == 0 {
+		t.setStatus(StatusIdle, "")
+		return StatusIdle
+	}
+
+	hashes, err := t.Store.Due(ctx, size, types)
 	if err != nil {
 		t.setStatus(StatusError, err.Error())
 		return StatusError
@@ -207,17 +251,27 @@ func (t *Trickle) round(ctx context.Context) string {
 	}
 
 	// Full classification: bitmagnet's own database first, then the providers.
-	// Marked as backlog work: it may use only part of each agent's daily cap.
-	if err := pr.Process(metadataagents.ForBacklog(ctx), processor.MessageParams{InfoHashes: hashes}); err != nil {
-		t.Logger.Warnw("metadata backlog: lookup failed, retrying soon", "torrents", len(hashes), "error", err)
+	// Marked as backlog work: it counts against each agent's backfill limit.
+	// Done roundChunk torrents at a time, so new torrents never queue behind
+	// a whole round at an agent's rate limit.
+	var failure error
 
-		if rerr := t.Store.RetrySoon(ctx, hashes); rerr != nil {
-			t.Logger.Errorw("metadata backlog: could not reschedule", "error", rerr)
+	for start := 0; start < len(hashes); start += roundChunk {
+		chunk := hashes[start:min(start+roundChunk, len(hashes))]
+
+		if err := pr.Process(metadataagents.ForBacklog(ctx), processor.MessageParams{InfoHashes: chunk}); err != nil {
+			t.Logger.Warnw("metadata backlog: lookup failed, retrying soon", "torrents", len(hashes)-start, "error", err)
+
+			// This chunk and the rest of the round go back in line; the chunks
+			// already done are settled below as usual.
+			if rerr := t.Store.RetrySoon(ctx, hashes[start:]); rerr != nil {
+				t.Logger.Errorw("metadata backlog: could not reschedule", "error", rerr)
+			}
+
+			failure, hashes = err, hashes[:start]
+
+			break
 		}
-
-		t.setStatus(StatusError, err.Error())
-
-		return StatusError
 	}
 
 	matched, err := t.Store.Settle(ctx, hashes)
@@ -227,6 +281,12 @@ func (t *Trickle) round(ctx context.Context) string {
 	}
 
 	t.count(int64(len(hashes)), matched)
+
+	if failure != nil {
+		t.setStatus(StatusError, failure.Error())
+		return StatusError
+	}
+
 	t.Logger.Infow("metadata backlog: round done", "looked_up", len(hashes), "matched", matched)
 	t.setStatus(StatusLooked, "")
 

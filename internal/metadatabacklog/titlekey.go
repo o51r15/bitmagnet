@@ -88,3 +88,53 @@ WHERE b.info_hash = v.h`, values.String()), args...)
 
 	return int(res.RowsAffected), res.Error
 }
+
+// SizeGroups records how many backlog torrents share each title, for up to n
+// titles not sized yet (new titles, or titles that gained a torrent), and
+// returns how many titles it sized. The size is a snapshot used for ordering:
+// a group that shrinks as its torrents match keeps its place.
+func (s Store) SizeGroups(ctx context.Context, n int) (int, error) {
+	db, err := s.DB.Get()
+	if err != nil {
+		return 0, err
+	}
+
+	var keys []string
+	if err := db.WithContext(ctx).Raw(`SELECT DISTINCT title_key FROM metadata_backlog
+WHERE group_size IS NULL AND title_key IS NOT NULL
+LIMIT ?`, n).Scan(&keys).Error; err != nil {
+		return 0, err
+	}
+
+	if len(keys) == 0 {
+		return 0, nil
+	}
+
+	err = db.WithContext(ctx).Exec(`UPDATE metadata_backlog b SET group_size = g.n
+FROM (SELECT title_key, count(*) AS n FROM metadata_backlog WHERE title_key IN ? GROUP BY title_key) g
+WHERE b.title_key = g.title_key`, keys).Error
+
+	return len(keys), err
+}
+
+// TypeCount is the backlog of one content type.
+type TypeCount struct {
+	Type    string `json:"type"`
+	Waiting int64  `json:"waiting"`
+	Titles  int64  `json:"titles"`
+}
+
+// CountsByType counts waiting torrents and distinct titles per content type.
+func (s Store) CountsByType(ctx context.Context) ([]TypeCount, error) {
+	db, err := s.DB.Get()
+	if err != nil {
+		return nil, err
+	}
+
+	var out []TypeCount
+	err = db.WithContext(ctx).Raw(`SELECT content_type AS type, count(*) AS waiting, count(DISTINCT title_key) AS titles
+FROM metadata_backlog WHERE state = 'waiting'
+GROUP BY content_type ORDER BY content_type`).Scan(&out).Error
+
+	return out, err
+}

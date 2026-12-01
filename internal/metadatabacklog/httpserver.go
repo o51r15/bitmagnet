@@ -3,7 +3,11 @@ package metadatabacklog
 import (
 	"context"
 	"net/http"
+	"sync"
 	"sync/atomic"
+	"time"
+
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -12,8 +16,36 @@ import (
 type httpOption struct {
 	store   Store
 	trickle *Trickle
+	chain   *metadataagents.Chain
 	logger  *zap.SugaredLogger
 	running atomic.Bool
+
+	// Counting every type of a large backlog takes a second or two: cached.
+	typesMu   sync.Mutex
+	typesAt   time.Time
+	typesMemo []TypeCount
+}
+
+// typeCountsTTL is how long the per-type counts are reused.
+const typeCountsTTL = 2 * time.Minute
+
+func (o *httpOption) typeCounts(ctx context.Context) []TypeCount {
+	o.typesMu.Lock()
+	defer o.typesMu.Unlock()
+
+	if time.Since(o.typesAt) < typeCountsTTL {
+		return o.typesMemo
+	}
+
+	counts, err := o.store.CountsByType(ctx)
+	if err != nil {
+		o.logger.Warnw("metadata backlog: could not count by type", "error", err)
+		return o.typesMemo
+	}
+
+	o.typesMemo, o.typesAt = counts, time.Now()
+
+	return counts
 }
 
 func (*httpOption) Key() string { return "metadata_backlog_api" }
@@ -26,6 +58,12 @@ type statusResponse struct {
 	PerDay    int     `json:"perDay"`
 	DaysLeft  float64 `json:"daysLeft,omitempty"`
 	Enqueuing bool    `json:"enqueuing"`
+	// Types are the content types chosen for backfill (empty: all); Eligible
+	// those an enabled agent looks up; ByType the backlog of each type.
+	Types    []string                      `json:"types"`
+	Eligible []string                      `json:"eligible"`
+	ByType   []TypeCount                   `json:"byType"`
+	Blocked  []metadataagents.BacklogBlock `json:"blocked"`
 }
 
 type enqueueRequest struct {
@@ -46,6 +84,7 @@ func (o *httpOption) Apply(e *gin.Engine) error {
 		}
 
 		cfg := o.trickle.Config()
+		eligible := metadataagents.EligibleTypes()
 		resp := statusResponse{
 			Counts:    counts,
 			Snapshot:  o.trickle.Snapshot(),
@@ -53,6 +92,19 @@ func (o *httpOption) Apply(e *gin.Engine) error {
 			Paused:    cfg.Paused,
 			PerDay:    cfg.PerDay(),
 			Enqueuing: o.running.Load(),
+			Types:     append([]string{}, cfg.Types...),
+			Eligible:  eligible,
+			ByType:    o.typeCounts(c.Request.Context()),
+			Blocked:   []metadataagents.BacklogBlock{},
+		}
+
+		if o.chain != nil {
+			blocked := o.chain.BacklogBlocked(c.Request.Context(), cfg.Selected(eligible))
+			for _, t := range cfg.Selected(eligible) {
+				if b, ok := blocked[t]; ok {
+					resp.Blocked = append(resp.Blocked, b)
+				}
+			}
 		}
 
 		if resp.PerDay > 0 && counts.Waiting > 0 {

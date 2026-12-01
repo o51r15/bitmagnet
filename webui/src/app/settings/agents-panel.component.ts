@@ -15,7 +15,10 @@ import { catchError, firstValueFrom, of, switchMap, timer } from "rxjs";
 import { SectionCardComponent } from "../ui/section-card.component";
 
 export interface AgentUsage {
+  /** calls for new torrents today */
   requests: number;
+  /** calls for backfill today */
+  backlogRequests: number;
   lookups: number;
   matches: number;
 }
@@ -29,13 +32,17 @@ export interface Agent {
   enabled: boolean;
   position: number;
   ratePerSecond: number;
+  /** daily call limit for new torrents; 0 = none */
   dailyCap: number;
+  /** daily call limit for backfill; 0 = none */
+  backlogDailyCap: number;
   trustServerScore: boolean;
   contentTypes: string[];
   hasToken: boolean;
   active: boolean;
   today: AgentUsage;
   waitUntil?: string;
+  backlogWaitUntil?: string;
   pausedUntil?: string;
   lastError?: string;
 }
@@ -82,10 +89,17 @@ interface AgentForm {
   types: Record<string, boolean>;
   enabled: boolean;
   ratePerSecond: number;
-  dailyCap: number;
+  // daily call limits; null (blank) = no limit
+  dailyCap: number | null;
+  backlogDailyCap: number | null;
   trustServerScore: boolean;
   advanced: boolean;
   found: string | null;
+}
+
+/** A blank or non-positive limit field means no limit (0 on the server). */
+function limit(v: number | null | undefined): number {
+  return v && v > 0 ? Math.floor(v) : 0;
 }
 
 type Panel =
@@ -250,6 +264,7 @@ export class AgentsPanelComponent implements OnInit {
       enabled: a.enabled,
       ratePerSecond: a.ratePerSecond,
       dailyCap: a.dailyCap,
+      backlogDailyCap: a.backlogDailyCap,
       trustServerScore: a.trustServerScore,
     };
   }
@@ -337,7 +352,8 @@ export class AgentsPanelComponent implements OnInit {
       },
       enabled: true,
       ratePerSecond: 5,
-      dailyCap: 0,
+      dailyCap: null,
+      backlogDailyCap: null,
       trustServerScore: false,
       advanced: false,
       found: null,
@@ -365,9 +381,10 @@ export class AgentsPanelComponent implements OnInit {
       ),
       enabled: a.enabled,
       ratePerSecond: a.ratePerSecond,
-      dailyCap: a.dailyCap,
+      dailyCap: a.dailyCap > 0 ? a.dailyCap : null,
+      backlogDailyCap: a.backlogDailyCap > 0 ? a.backlogDailyCap : null,
       trustServerScore: a.trustServerScore,
-      advanced: a.ratePerSecond !== 5 || a.dailyCap > 0 || a.trustServerScore,
+      advanced: a.ratePerSecond !== 5 || a.trustServerScore,
       found: null,
     };
     this.error.set(null);
@@ -420,7 +437,8 @@ export class AgentsPanelComponent implements OnInit {
       contentTypes: contentTypes.filter((t) => f.types[t]),
       enabled: f.enabled,
       ratePerSecond: f.ratePerSecond,
-      dailyCap: f.dailyCap,
+      dailyCap: limit(f.dailyCap),
+      backlogDailyCap: limit(f.backlogDailyCap),
       trustServerScore: f.trustServerScore,
       // on edit: a typed key replaces the saved one, "remove" sends "" to
       // clear it, and an empty field (null) keeps it

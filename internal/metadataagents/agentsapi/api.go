@@ -92,7 +92,8 @@ type agentRequest struct {
 	ContentTypes  []string `json:"contentTypes"`
 	Enabled       bool     `json:"enabled"`
 	RatePerSecond int      `json:"ratePerSecond"`
-	DailyCap      int      `json:"dailyCap"`
+	DailyCap      int      `json:"dailyCap"`        // new torrents; 0 = no limit
+	BacklogCap    int      `json:"backlogDailyCap"` // backfill; 0 = no limit
 	TrustScore    bool     `json:"trustServerScore"`
 }
 
@@ -275,6 +276,7 @@ func (a *api) Apply(e *gin.Engine) error {
 			Enabled:       req.Enabled,
 			RatePerSecond: clampRate(req.RatePerSecond),
 			DailyCap:      max(req.DailyCap, 0),
+			BacklogCap:    max(req.BacklogCap, 0),
 			TrustScore:    req.TrustScore,
 		}
 		if req.Token != nil {
@@ -332,6 +334,7 @@ func (a *api) Apply(e *gin.Engine) error {
 
 			row.RatePerSecond = clampRate(req.RatePerSecond)
 			row.DailyCap = max(req.DailyCap, 0)
+			row.BacklogCap = max(req.BacklogCap, 0)
 			row.TrustScore = req.TrustScore
 
 			if req.Token != nil {

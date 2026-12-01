@@ -169,7 +169,9 @@ func TestCancelledLookupIsNotAnAgentError(t *testing.T) {
 	}
 }
 
-func TestBacklogKeepsAReserveOfTheDailyCap(t *testing.T) {
+// Each agent has its own daily limit for backfill and for new torrents, counted
+// separately; a blank (0) limit never stops it.
+func TestSeparateLimitsForNewTorrentsAndBackfill(t *testing.T) {
 	var failing atomic.Bool
 
 	var hits atomic.Int64
@@ -177,35 +179,57 @@ func TestBacklogKeepsAReserveOfTheDailyCap(t *testing.T) {
 	a := flakyProvider(t, &failing, &hits) // healthy: every lookup is one request, no match
 	defer a.Close()
 
-	chain := testChain(Row{ID: 1, Kind: KindPlex, Name: "A", URL: a.URL, Source: "a", ContentTypes: "movie", Enabled: true, RatePerSecond: 50, DailyCap: 10})
+	chain := testChain(Row{ID: 1, Kind: KindPlex, Name: "Hardcover", URL: a.URL, Source: "a", ContentTypes: "movie", Enabled: true, RatePerSecond: 50, BacklogCap: 6})
 	movie := model.NewNullContentType(model.ContentTypeMovie)
 	backlog := ForBacklog(context.Background())
 
-	// The backlog may use 70% of 10: it stops once another lookup (2 requests)
-	// would pass 7.
+	// Backfill stops once another lookup (2 requests) would pass its 6.
 	for i := 0; ; i++ {
 		// A different title each time: a repeated miss is answered from memory.
 		_, err := chain.Search(backlog, NewQuery(movie, fmt.Sprintf("Nothing %d", i), 0))
-		if _, ok := AsWait(err); ok {
+		if w, ok := AsWait(err); ok {
+			if w.Until.IsZero() {
+				t.Fatal("a limit must say when it resets")
+			}
+
 			break
 		}
 
 		if i > 20 {
-			t.Fatal("backlog never stopped at its share of the cap")
+			t.Fatal("backfill never stopped at its limit")
 		}
 	}
 
-	if got := chain.agents[0].requests.Load(); got != 6 {
-		t.Fatalf("backlog should stop at 6 of 10 requests, used %d", got)
+	if got := chain.agents[0].backlogRequests.Load(); got != 5 {
+		t.Fatalf("backfill should stop at 5 of 6 calls (the next lookup needs 2), used %d", got)
 	}
 
-	// New torrents still have the rest of the day's cap.
-	if _, err := chain.Search(context.Background(), NewQuery(movie, "Something Else", 0)); !errors.Is(err, classification.ErrUnmatched) {
-		t.Fatalf("live lookups should still run on the reserve, got %v", err)
+	if blocked := chain.BacklogBlocked(context.Background(), []string{"movie"}); blocked["movie"].Reason != "limit" {
+		t.Errorf("movies should be blocked for backfill: %+v", blocked)
+	}
+
+	// New torrents have no limit set: they keep going, on their own counter.
+	for i := range 20 {
+		if _, err := chain.Search(context.Background(), NewQuery(movie, fmt.Sprintf("New %d", i), 0)); !errors.Is(err, classification.ErrUnmatched) {
+			t.Fatalf("new torrents should not be limited, got %v", err)
+		}
+	}
+
+	if got := chain.agents[0].requests.Load(); got != 20 {
+		t.Errorf("new-torrent calls counted separately: %d", got)
 	}
 
 	st, _ := chain.Statuses(context.Background())
-	if st[0].WaitUntil != nil {
-		t.Error("the agent is not at its full cap; the status must not say it is waiting")
+	if st[0].WaitUntil != nil || st[0].BacklogWaitUntil == nil || st[0].Today.BacklogRequests != 5 {
+		t.Errorf("status should show only the backfill limit reached: %+v", st[0])
+	}
+
+	// A limit for new torrents works the same way.
+	// At 20 of 21 calls another lookup (up to 2 calls) no longer fits.
+	chain.agents[0].row.DailyCap = 21
+
+	_, err := chain.Search(context.Background(), NewQuery(movie, "One More", 0))
+	if _, ok := AsWait(err); !ok {
+		t.Fatalf("at 20 of 21 the next new-torrent lookup should wait, got %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package metadatabacklog
 import (
 	"github.com/bitmagnet-io/bitmagnet/internal/httpserver"
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 	"github.com/bitmagnet-io/bitmagnet/internal/processor"
 	"github.com/bitmagnet-io/bitmagnet/internal/queue/server"
 	"go.uber.org/fx"
@@ -33,6 +34,7 @@ type Params struct {
 	Config    Config
 	Store     Store
 	Processor lazy.Lazy[processor.Processor]
+	Chain     *metadataagents.Chain
 	Logger    *zap.SugaredLogger
 }
 
@@ -50,10 +52,11 @@ func New(p Params) Result {
 	logger := p.Logger.Named("metadata_backlog")
 	store := p.Store
 	trickle := NewTrickle(p.Config, store, p.Processor, logger)
+	trickle.Blocker = p.Chain
 
 	return Result{
 		Companion:   trickle,
-		HTTPOption:  &httpOption{store: store, trickle: trickle, logger: logger},
+		HTTPOption:  &httpOption{store: store, trickle: trickle, chain: p.Chain, logger: logger},
 		SetConfigFn: trickle.SetConfig,
 	}
 }

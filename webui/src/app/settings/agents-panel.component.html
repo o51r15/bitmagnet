@@ -82,7 +82,25 @@
                   })
                 }}
               }
+              @if (a.kind !== "tmdb" && a.backlogDailyCap > 0) {
+                ·
+                {{
+                  t("backlog_cap", {
+                    used: (a.today.backlogRequests | number),
+                    cap: (a.backlogDailyCap | number),
+                  })
+                }}
+              }
             </div>
+            @if (a.active && a.backlogWaitUntil && !a.waitUntil) {
+              <div class="small muted">
+                {{
+                  t("state.backlog_waiting", {
+                    time: (a.backlogWaitUntil | date: "shortTime"),
+                  })
+                }}
+              </div>
+            }
             @if (a.lastError) {
               <div class="err small">{{ a.lastError }}</div>
             }
@@ -398,6 +416,32 @@
             }
           </div>
         </div>
+        <div class="bm-field">
+          <span class="bm-label">{{ t("limits") }}</span>
+          <div class="two">
+            <label class="bm-field">
+              <span class="bm-hint">{{ t("cap_new") }}</span>
+              <input
+                class="bm-input"
+                type="number"
+                min="1"
+                [placeholder]="t('no_limit')"
+                [(ngModel)]="form.dailyCap"
+              />
+            </label>
+            <label class="bm-field">
+              <span class="bm-hint">{{ t("cap_backlog") }}</span>
+              <input
+                class="bm-input"
+                type="number"
+                min="1"
+                [placeholder]="t('no_limit')"
+                [(ngModel)]="form.backlogDailyCap"
+              />
+            </label>
+          </div>
+          <span class="bm-hint">{{ t("limits_hint") }}</span>
+        </div>
         <label class="inline">
           <input type="checkbox" class="bm-check" [(ngModel)]="form.advanced" />
           {{ t("show_advanced") }}
@@ -414,16 +458,6 @@
                 [(ngModel)]="form.ratePerSecond"
               />
               <span class="bm-hint">{{ t("rate_hint") }}</span>
-            </label>
-            <label class="bm-field">
-              <span class="bm-label">{{ t("cap") }}</span>
-              <input
-                class="bm-input"
-                type="number"
-                min="0"
-                [(ngModel)]="form.dailyCap"
-              />
-              <span class="bm-hint">{{ t("cap_hint") }}</span>
             </label>
           </div>
           <label class="inline">

@@ -102,10 +102,11 @@ type liveAgent struct {
 	row      Row
 	searcher searcher
 
-	requests atomic.Int64
-	lookups  atomic.Int64
-	matches  atomic.Int64
-	lastErr  atomic.Value // string
+	requests        atomic.Int64 // calls for new torrents today
+	backlogRequests atomic.Int64 // calls for backfill today
+	lookups         atomic.Int64
+	matches         atomic.Int64
+	lastErr         atomic.Value // string
 
 	// failures counts errors in a row; pausedUntil (unix nanoseconds, 0 = not
 	// paused) and pauses (pauses in a row, for the back-off) follow from it.
@@ -240,6 +241,7 @@ func (c *Chain) Reload(ctx context.Context) error {
 
 		if prev, ok := old[r.ID]; ok {
 			a.requests.Store(prev.requests.Load())
+			a.backlogRequests.Store(prev.backlogRequests.Load())
 			a.lookups.Store(prev.lookups.Load())
 			a.matches.Store(prev.matches.Load())
 
@@ -256,6 +258,7 @@ func (c *Chain) Reload(ctx context.Context) error {
 			}
 		} else if u, ok := usage[r.ID]; ok {
 			a.requests.Store(u.Requests)
+			a.backlogRequests.Store(u.BacklogRequests)
 			a.lookups.Store(u.Lookups)
 			a.matches.Store(u.Matches)
 		}
@@ -329,6 +332,7 @@ func (c *Chain) rollDay() {
 		c.day = d
 		for _, a := range c.agents {
 			a.requests.Store(0)
+			a.backlogRequests.Store(0)
 			a.lookups.Store(0)
 			a.matches.Store(0)
 		}
@@ -336,14 +340,10 @@ func (c *Chain) rollDay() {
 	c.mu.Unlock()
 }
 
-// backlogCapShare is the share (percent) of an agent's daily cap that backlog
-// lookups may use; the rest is kept for torrents arriving later in the day.
-const backlogCapShare = 70
-
 type backlogKey struct{}
 
-// ForBacklog marks lookups made for the metadata backlog, which may use only
-// backlogCapShare percent of each agent's daily cap.
+// ForBacklog marks lookups made for the metadata backlog (backfill): they are
+// counted against each agent's backfill limit, not its new-torrent limit.
 func ForBacklog(ctx context.Context) context.Context {
 	return context.WithValue(ctx, backlogKey{}, true)
 }
@@ -354,27 +354,84 @@ func isBacklog(ctx context.Context) bool {
 }
 
 // atCap is true when an agent cannot afford another lookup (two requests)
-// today; for the backlog, within its share of the cap.
+// today under the limit that applies: backfill or new torrents. A limit of 0
+// means no limit.
 func atCap(a *liveAgent, backlog bool) bool {
-	limit := int64(a.row.DailyCap)
-	if limit <= 0 {
-		return false
-	}
-
+	limit, used := int64(a.row.DailyCap), a.requests.Load()
 	if backlog {
-		limit = limit * backlogCapShare / 100
+		limit, used = int64(a.row.BacklogCap), a.backlogRequests.Load()
 	}
 
-	return a.requests.Load()+2 > limit
+	return limit > 0 && used+2 > limit
+}
+
+// BacklogBlock says why a content type cannot be backfilled right now.
+type BacklogBlock struct {
+	Type   string    `json:"type"`
+	Agents []string  `json:"agents"`
+	Until  time.Time `json:"until"`
+	// Reason is "limit" when every agent for the type is at its backfill limit
+	// (or paused), "none" when no enabled agent looks the type up.
+	Reason string `json:"reason"`
+}
+
+// BacklogBlocked reports, for each content type given, whether backfill has
+// to wait: every enabled agent for it is at its backfill limit or paused.
+// Rounds leave those types out until the time given.
+func (c *Chain) BacklogBlocked(ctx context.Context, types []string) map[string]BacklogBlock {
+	out := map[string]BacklogBlock{}
+
+	if err := c.ensureLoaded(ctx); err != nil {
+		return out
+	}
+
+	c.rollDay()
+
+	c.mu.RLock()
+	agents := c.agents
+	c.mu.RUnlock()
+
+	now := nowFunc()
+
+	for _, t := range types {
+		b := BacklogBlock{Type: t, Reason: "none"}
+		usable := false
+
+		for _, a := range agents {
+			if !c.active(a.row) || !a.row.Supports(t) {
+				continue
+			}
+
+			b.Reason = "limit"
+			b.Agents = append(b.Agents, a.row.Name)
+
+			switch until, paused := a.paused(now); {
+			case paused:
+				if b.Until.IsZero() || until.Before(b.Until) {
+					b.Until = until
+				}
+			case atCap(a, true):
+				if mid := nextMidnight(); b.Until.IsZero() || mid.Before(b.Until) {
+					b.Until = mid
+				}
+			default:
+				usable = true
+			}
+		}
+
+		if !usable {
+			out[t] = b
+		}
+	}
+
+	return out
 }
 
 // Search asks the agents in order. The first match wins.
 //
-// An agent at its daily cap stops the search with a WaitError instead of
-// passing the torrent on, so its torrents wait for it rather than falling to
-// a lower agent.
-//
-// An agent that fails, or is paused after failing repeatedly, is passed over:
+// An agent at its daily limit (for new torrents, or for backfill when the
+// lookup is backlog work), that fails, or that is paused after failing
+// repeatedly, is passed over:
 // the agents after it are still asked, and a match from one of them is kept.
 // When none matches, the search ends with a WaitError (Unavailable) so the
 // torrent is saved unmatched and looked up again later, instead of failing
@@ -443,8 +500,12 @@ func (c *Chain) search(ctx context.Context, q Query) (model.Content, error) {
 			continue
 		}
 
+		// At its daily limit: passed over like a paused agent. The agents after it
+		// are still asked; if none matches, the torrent waits for the reset
+		// rather than counting as a miss.
 		if atCap(a, backlog) {
-			return model.Content{}, WaitError{Agent: a.row.Name, Until: nextMidnight()}
+			skip(a, nextMidnight())
+			continue
 		}
 
 		if until, ok := a.paused(nowFunc()); ok {
@@ -486,11 +547,17 @@ func (c *Chain) run(ctx context.Context, a *liveAgent, q Query) (model.Content, 
 	a.lookups.Add(1)
 	c.dirty.Store(true)
 
-	countRequest := func() { a.requests.Add(1) }
+	// Calls count against the limit that applies: backfill or new torrents.
+	counter := &a.requests
+	if isBacklog(ctx) {
+		counter = &a.backlogRequests
+	}
+
+	countRequest := func() { counter.Add(1) }
 	if a.row.Kind == KindTMDB {
 		// TMDB has no daily cap; a lookup is a search plus a details call.
 		countRequest = nil
-		a.requests.Add(2)
+		counter.Add(2)
 	}
 
 	content, err := a.searcher.search(ctx, q, countRequest)
@@ -536,6 +603,8 @@ type Status struct {
 	Active    bool       `json:"active"`
 	Today     Usage      `json:"today"`
 	WaitUntil *time.Time `json:"waitUntil,omitempty"`
+	// BacklogWaitUntil is set when the backfill limit is reached for today.
+	BacklogWaitUntil *time.Time `json:"backlogWaitUntil,omitempty"`
 	// PausedUntil is set while the agent rests after repeated errors.
 	PausedUntil *time.Time `json:"pausedUntil,omitempty"`
 	LastError   string     `json:"lastError,omitempty"`
@@ -560,15 +629,21 @@ func (c *Chain) Statuses(ctx context.Context) ([]Status, error) {
 			HasToken: a.row.Token != "",
 			Active:   c.active(a.row),
 			Today: Usage{
-				Requests: a.requests.Load(),
-				Lookups:  a.lookups.Load(),
-				Matches:  a.matches.Load(),
+				Requests:        a.requests.Load(),
+				BacklogRequests: a.backlogRequests.Load(),
+				Lookups:         a.lookups.Load(),
+				Matches:         a.matches.Load(),
 			},
 		}
 
 		if atCap(a, false) {
 			until := nextMidnight()
 			s.WaitUntil = &until
+		}
+
+		if atCap(a, true) {
+			until := nextMidnight()
+			s.BacklogWaitUntil = &until
 		}
 
 		if until, ok := a.paused(nowFunc()); ok {
@@ -611,7 +686,10 @@ func (c *Chain) flush() {
 	usage := make(map[int]Usage, len(c.agents))
 
 	for _, a := range c.agents {
-		usage[a.row.ID] = Usage{Requests: a.requests.Load(), Lookups: a.lookups.Load(), Matches: a.matches.Load()}
+		usage[a.row.ID] = Usage{
+			Requests: a.requests.Load(), BacklogRequests: a.backlogRequests.Load(),
+			Lookups: a.lookups.Load(), Matches: a.matches.Load(),
+		}
 	}
 	c.mu.RUnlock()
 

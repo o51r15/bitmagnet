@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/lazy"
+	"github.com/bitmagnet-io/bitmagnet/internal/metadataagents"
 	"github.com/bitmagnet-io/bitmagnet/internal/testutil/pgtest"
 	"gorm.io/gorm"
 )
@@ -96,5 +97,30 @@ func TestLiveWorkWaiting(t *testing.T) {
 	var claimed []string
 	if err := db.Raw(`SELECT id FROM queue_jobs WHERE id = 'old' FOR UPDATE NOWAIT`).Scan(&claimed).Error; err != nil || len(claimed) != 1 {
 		t.Fatalf("job should be claimable after the check: %v %v", claimed, err)
+	}
+}
+
+type fakeBlocker map[string]metadataagents.BacklogBlock
+
+func (f fakeBlocker) BacklogBlocked(_ context.Context, _ []string) map[string]metadataagents.BacklogBlock {
+	return f
+}
+
+func TestRunnableTypes(t *testing.T) {
+	eligible := metadataagents.EligibleTypes() // movie, tv_show unless agents are loaded
+
+	tr := NewTrickle(Config{Speed: SpeedNormal}, Store{}, nil, nil)
+	if got := tr.RunnableTypes(context.Background()); len(got) != len(eligible) {
+		t.Errorf("nothing chosen means every eligible type: %v", got)
+	}
+
+	tr.SetConfig(Config{Speed: SpeedNormal, Types: []string{"tv_show", "comic"}})
+	if got := tr.RunnableTypes(context.Background()); len(got) != 1 || got[0] != "tv_show" {
+		t.Errorf("only chosen types that an agent looks up: %v", got)
+	}
+
+	tr.Blocker = fakeBlocker{"tv_show": {Type: "tv_show", Reason: "limit"}}
+	if got := tr.RunnableTypes(context.Background()); len(got) != 0 {
+		t.Errorf("a type whose agents are all at their limit waits: %v", got)
 	}
 }

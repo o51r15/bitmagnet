@@ -16,6 +16,32 @@ type Config struct {
 	Paused    bool          `yaml:"paused" desc:"Pause lookups without changing the speed" reload:"live"`
 	BatchSize int           `yaml:"batch_size" desc:"Torrents looked up per round when the speed is custom" ui:"extras" reload:"live"`
 	Interval  time.Duration `yaml:"interval" desc:"Time between rounds when the speed is custom" ui:"extras" reload:"live"`
+	// Types limits backfill to these content types; empty means every type an
+	// agent looks up. Set on the Lookup backlog card.
+	Types []string `yaml:"types" desc:"Content types the backlog looks up (empty: all)" ui:"custom" reload:"live"`
+}
+
+// Selected returns the types to backfill out of those that can be: the chosen
+// ones, or all of them when none are chosen.
+func (c Config) Selected(eligible []string) []string {
+	if len(c.Types) == 0 {
+		return eligible
+	}
+
+	ok := map[string]bool{}
+	for _, t := range eligible {
+		ok[t] = true
+	}
+
+	var out []string
+
+	for _, t := range c.Types {
+		if ok[t] {
+			out = append(out, t)
+		}
+	}
+
+	return out
 }
 
 func NewDefaultConfig() Config {

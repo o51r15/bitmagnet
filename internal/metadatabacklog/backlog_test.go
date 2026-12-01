@@ -103,9 +103,18 @@ func TestStoreLifecycle(t *testing.T) {
 		t.Errorf("all preview = %d, want 1", c)
 	}
 
-	due, err := s.Due(ctx, 10)
+	due, err := s.Due(ctx, 10, []string{"movie", "tv_show"})
 	if err != nil || len(due) != 2 {
 		t.Fatalf("due: %v %v", due, err)
+	}
+
+	// Only the chosen types are taken.
+	if onlyTV, _ := s.Due(ctx, 10, []string{"tv_show"}); len(onlyTV) != 1 || onlyTV[0] != hash(2) {
+		t.Fatalf("TV only: %v", onlyTV)
+	}
+
+	if none, _ := s.Due(ctx, 10, nil); len(none) != 0 {
+		t.Fatalf("no types chosen takes nothing: %v", none)
 	}
 
 	// hash(1) gets matched by the lookup; hash(2) does not.

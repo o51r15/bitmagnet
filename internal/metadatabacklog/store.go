@@ -131,11 +131,15 @@ WHERE state = 'no_match'`)
 	return added, nil
 }
 
-// Due returns up to n torrents whose next lookup is due, in title order, so
-// all the torrents of one title come up together and are asked about once
-// (see metadataagents: shared lookups and remembered misses). Torrents not
-// keyed yet come last.
-func (s Store) Due(ctx context.Context, n int) ([]protocol.ID, error) {
+// Due returns up to n torrents of the given content types whose next lookup is
+// due, biggest title groups first and each title's torrents together, so one
+// lookup covers as many torrents as possible (see metadataagents: shared
+// lookups and remembered misses). Torrents not grouped yet come last.
+func (s Store) Due(ctx context.Context, n int, types []string) ([]protocol.ID, error) {
+	if len(types) == 0 {
+		return nil, nil
+	}
+
 	db, err := s.DB.Get()
 	if err != nil {
 		return nil, err
@@ -143,9 +147,9 @@ func (s Store) Due(ctx context.Context, n int) ([]protocol.ID, error) {
 
 	var rows []struct{ InfoHash protocol.ID }
 	err = db.WithContext(ctx).Raw(`SELECT info_hash FROM metadata_backlog
-WHERE state = 'waiting' AND next_attempt_at <= now()
-ORDER BY title_key NULLS LAST, next_attempt_at
-LIMIT ?`, n).Scan(&rows).Error
+WHERE state = 'waiting' AND next_attempt_at <= now() AND content_type IN ?
+ORDER BY group_size DESC NULLS LAST, title_key, next_attempt_at
+LIMIT ?`, types, n).Scan(&rows).Error
 
 	out := make([]protocol.ID, 0, len(rows))
 	for _, r := range rows {

@@ -63,7 +63,12 @@ export const settingsSections: SettingsSection[] = [
 ];
 
 /** Edited on their own pages, not here. */
-const elsewhere = new Set(["rss.feeds", "tmdb.enabled"]);
+const elsewhere = new Set([
+  "rss.feeds",
+  "tmdb.enabled",
+  // set with the type checkboxes on the Lookup backlog card
+  "metadata_backlog.types",
+]);
 const EXTRAS_KEY = "bitmagnet-settings-extras";
 
 export function sectionOf(path: string): string {

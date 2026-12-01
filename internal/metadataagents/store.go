@@ -30,7 +30,8 @@ type Row struct {
 	Enabled       bool      `gorm:"column:enabled" json:"enabled"`
 	Position      int       `gorm:"column:position" json:"position"`
 	RatePerSecond int       `gorm:"column:rate_per_second" json:"ratePerSecond"`
-	DailyCap      int       `gorm:"column:daily_cap" json:"dailyCap"`
+	DailyCap      int       `gorm:"column:daily_cap" json:"dailyCap"`                 // calls a day for new torrents; 0 = no limit
+	BacklogCap    int       `gorm:"column:backlog_daily_cap" json:"backlogDailyCap"` // calls a day for backfill; 0 = no limit
 	TrustScore    bool      `gorm:"column:trust_server_score" json:"trustServerScore"`
 	CreatedAt     time.Time `gorm:"column:created_at;<-:create" json:"createdAt"`
 	UpdatedAt     time.Time `gorm:"column:updated_at" json:"updatedAt"`
@@ -151,6 +152,7 @@ func (s Store) Update(ctx context.Context, row Row, keepToken bool) error {
 		"enabled":            row.Enabled,
 		"rate_per_second":    row.RatePerSecond,
 		"daily_cap":          row.DailyCap,
+		"backlog_daily_cap":  row.BacklogCap,
 		"trust_server_score": row.TrustScore,
 		"updated_at":         time.Now(),
 	}
@@ -199,11 +201,13 @@ func (s Store) Reorder(ctx context.Context, ids []int) error {
 	})
 }
 
-// Usage is one agent's counters for one day.
+// Usage is one agent's counters for one day. Requests are for new torrents,
+// BacklogRequests for backfill; each has its own daily limit.
 type Usage struct {
-	Requests int64 `json:"requests"`
-	Lookups  int64 `json:"lookups"`
-	Matches  int64 `json:"matches"`
+	Requests        int64 `json:"requests"`
+	BacklogRequests int64 `json:"backlogRequests"`
+	Lookups         int64 `json:"lookups"`
+	Matches         int64 `json:"matches"`
 }
 
 // UsageOn loads every agent's counters for a day.
@@ -214,18 +218,19 @@ func (s Store) UsageOn(ctx context.Context, day string) (map[int]Usage, error) {
 	}
 
 	var rows []struct {
-		AgentID  int
-		Requests int64
-		Lookups  int64
-		Matches  int64
+		AgentID         int
+		Requests        int64
+		BacklogRequests int64
+		Lookups         int64
+		Matches         int64
 	}
 
-	err = db.WithContext(ctx).Raw(`SELECT agent_id, requests, lookups, matches
+	err = db.WithContext(ctx).Raw(`SELECT agent_id, requests, backlog_requests, lookups, matches
 FROM metadata_agent_usage WHERE day = ?`, day).Scan(&rows).Error
 
 	out := make(map[int]Usage, len(rows))
 	for _, r := range rows {
-		out[r.AgentID] = Usage{Requests: r.Requests, Lookups: r.Lookups, Matches: r.Matches}
+		out[r.AgentID] = Usage{Requests: r.Requests, BacklogRequests: r.BacklogRequests, Lookups: r.Lookups, Matches: r.Matches}
 	}
 
 	return out, err
@@ -244,10 +249,11 @@ func (s Store) SaveUsage(ctx context.Context, day string, usage map[int]Usage) e
 
 	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for id, u := range usage {
-			if err := tx.Exec(`INSERT INTO metadata_agent_usage (agent_id, day, requests, lookups, matches)
-SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM metadata_agents WHERE id = ?)
-ON CONFLICT (agent_id, day) DO UPDATE SET requests = EXCLUDED.requests, lookups = EXCLUDED.lookups, matches = EXCLUDED.matches`,
-				id, day, u.Requests, u.Lookups, u.Matches, id).Error; err != nil {
+			if err := tx.Exec(`INSERT INTO metadata_agent_usage (agent_id, day, requests, backlog_requests, lookups, matches)
+SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM metadata_agents WHERE id = ?)
+ON CONFLICT (agent_id, day) DO UPDATE SET requests = EXCLUDED.requests, backlog_requests = EXCLUDED.backlog_requests,
+  lookups = EXCLUDED.lookups, matches = EXCLUDED.matches`,
+				id, day, u.Requests, u.BacklogRequests, u.Lookups, u.Matches, id).Error; err != nil {
 				return err
 			}
 		}

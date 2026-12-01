@@ -157,16 +157,22 @@ func TestDailyCapWaits(t *testing.T) {
 		t.Fatalf("second lookup: %v", err)
 	}
 
-	// A is at 2 of 3 now: the next lookup must wait, not fall through to B.
-	bBefore := hitsB.Load()
+	// A is at 2 of 3 now: it is passed over and B, below it, still answers.
+	aBefore := hitsA.Load()
 
-	_, err := chain.Search(ctx, NewQuery(movie, "Heat", 1995))
-	if w, ok := AsWait(err); !ok || w.Agent != "A" || w.Until.IsZero() {
-		t.Fatalf("want a wait for A, got %v", err)
+	if c, err := chain.Search(ctx, NewQuery(movie, "Heat", 1995)); err != nil || c.Source != "b" {
+		t.Fatalf("B should answer while A is at its limit: %+v %v", c, err)
 	}
 
-	if hitsB.Load() != bBefore {
-		t.Error("B was asked while A was waiting")
+	if hitsA.Load() != aBefore {
+		t.Error("A was asked past its limit")
+	}
+
+	// When nobody else matches, the torrent waits for A's reset instead of
+	// counting as a miss.
+	_, err := chain.Search(ctx, NewQuery(movie, "Something Only A Knows", 0))
+	if w, ok := AsWait(err); !ok || w.Agent != "A" || w.Until.IsZero() {
+		t.Fatalf("want a wait for A, got %v", err)
 	}
 
 	st, _ := chain.Statuses(ctx)

@@ -1,4 +1,4 @@
-import { HttpClient } from "@angular/common/http";
+import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,11 +8,12 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { DecimalPipe } from "@angular/common";
+import { DatePipe, DecimalPipe } from "@angular/common";
 import { TranslocoDirective } from "@jsverse/transloco";
 import { catchError, of, switchMap, timer } from "rxjs";
 import { SectionCardComponent } from "../ui/section-card.component";
 import { TimeAgoPipe } from "../pipes/time-ago.pipe";
+import { SettingsService } from "./settings.service";
 
 export interface BacklogStatus {
   waiting: number;
@@ -28,7 +29,17 @@ export interface BacklogStatus {
   perDay: number;
   daysLeft?: number;
   enqueuing: boolean;
+  /** Types chosen for backfill; empty means all of `eligible`. */
+  types: string[];
+  /** Types an enabled metadata server looks up. */
+  eligible: string[];
+  byType: { type: string; waiting: number; titles: number }[];
+  /** Chosen types held back: every server for them is at its backfill limit or paused. */
+  blocked: { type: string; agents: string[]; until: string; reason: string }[];
 }
+
+/** Saved when every type is unticked: Selected() then matches nothing. */
+const NO_TYPES = ["none"];
 
 type Scope = "imports" | "all";
 
@@ -38,7 +49,13 @@ type Scope = "imports" | "all";
  */
 @Component({
   selector: "app-backlog-panel",
-  imports: [TranslocoDirective, SectionCardComponent, DecimalPipe, TimeAgoPipe],
+  imports: [
+    TranslocoDirective,
+    SectionCardComponent,
+    DecimalPipe,
+    DatePipe,
+    TimeAgoPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ng-container *transloco="let t; prefix: 'settings.backlog'">
@@ -91,6 +108,45 @@ type Scope = "imports" | "all";
           @if (s.enqueuing) {
             <p class="line muted">{{ t("enqueuing") }}</p>
           }
+
+          <div class="types">
+            <span class="types-title">{{ t("types_title") }}</span>
+            <span class="hint">{{ t("types_hint") }}</span>
+            @for (ty of s.eligible; track ty) {
+              <label class="type">
+                <input
+                  type="checkbox"
+                  [checked]="chosen(s, ty)"
+                  [disabled]="saving()"
+                  (change)="toggle(s, ty, $any($event.target).checked)"
+                />
+                <span class="type-name">{{ t("type." + ty) }}</span>
+                @if (count(s, ty); as c) {
+                  <span class="hint">{{
+                    t("type_counts", {
+                      waiting: (c.waiting | number),
+                      titles: (c.titles | number),
+                    })
+                  }}</span>
+                }
+              </label>
+            }
+            @for (b of s.blocked; track b.type) {
+              <p class="line warn">
+                <span class="bm-dot bm-dot-warn"></span>
+                {{
+                  t("blocked_" + b.reason, {
+                    type: t("type." + b.type),
+                    agents: b.agents.join(", "),
+                    time: (b.until | date: "shortTime"),
+                  })
+                }}
+              </p>
+            }
+            @if (saveError()) {
+              <span class="err">{{ saveError() }}</span>
+            }
+          </div>
         } @else if (failed()) {
           <p class="err">{{ t("unavailable") }}</p>
         }
@@ -190,6 +246,31 @@ type Scope = "imports" | "all";
       color: var(--text-muted);
       font-size: var(--fs-xs);
     }
+    .types {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: var(--space-3) 0;
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border);
+    }
+    .types-title {
+      font-weight: 600;
+      font-size: var(--fs-sm);
+    }
+    .type {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--fs-sm);
+      cursor: pointer;
+    }
+    .type-name {
+      min-width: 110px;
+    }
+    .warn {
+      color: var(--warn-fg, var(--text));
+    }
   `,
 })
 export class BacklogPanelComponent implements OnInit {
@@ -202,20 +283,70 @@ export class BacklogPanelComponent implements OnInit {
   readonly pending = signal<Scope | null>(null);
   readonly preview = signal<number | null>(null);
   readonly busy = signal(false);
+  readonly saving = signal(false);
+  readonly saveError = signal<string | null>(null);
+
+  private settings = inject(SettingsService);
 
   ngOnInit(): void {
     timer(0, 10_000)
       .pipe(
-        switchMap(() =>
-          this.http
-            .get<BacklogStatus>("/api/metadata/backlog")
-            .pipe(catchError(() => of(null))),
-        ),
+        switchMap(() => this.fetch()),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((s) => {
-        this.failed.set(s === null);
-        if (s) this.status.set(s);
+      .subscribe((s) => this.show(s));
+  }
+
+  private fetch() {
+    return this.http
+      .get<BacklogStatus>("/api/metadata/backlog")
+      .pipe(catchError(() => of(null)));
+  }
+
+  private show(s: BacklogStatus | null): void {
+    this.failed.set(s === null);
+    if (s) this.status.set(s);
+  }
+
+  /** Whether a type is ticked: no choice saved means every type. */
+  chosen(s: BacklogStatus, type: string): boolean {
+    return !s.types?.length || s.types.includes(type);
+  }
+
+  count(s: BacklogStatus, type: string) {
+    return s.byType?.find((c) => c.type === type);
+  }
+
+  /** Saves the ticked types; all ticked is saved as "all" (empty). */
+  toggle(s: BacklogStatus, type: string, on: boolean): void {
+    const ticked = s.eligible.filter((ty) =>
+      ty === type ? on : this.chosen(s, ty),
+    );
+    const types =
+      ticked.length === s.eligible.length
+        ? []
+        : ticked.length === 0
+          ? NO_TYPES
+          : ticked;
+
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.settings
+      .apply({ set: { "metadata_backlog.types": types } })
+      .pipe(switchMap(() => this.fetch()))
+      .subscribe({
+        next: (fresh) => {
+          this.saving.set(false);
+          this.show(fresh);
+        },
+        error: (e: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(
+            e instanceof HttpErrorResponse
+              ? ((e.error as { error?: string } | null)?.error ?? e.message)
+              : String(e),
+          );
+        },
       });
   }
 

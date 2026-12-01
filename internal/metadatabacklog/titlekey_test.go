@@ -64,7 +64,15 @@ func TestDueInTitleOrder(t *testing.T) {
 		t.Fatalf("keys are filled once, keyed %d again", n)
 	}
 
-	due, err := s.Due(ctx, 10)
+	if n, err := s.SizeGroups(ctx, 100); err != nil || n != 2 {
+		t.Fatalf("sized %d titles: %v (want 2)", n, err)
+	}
+
+	if n, _ := s.SizeGroups(ctx, 100); n != 0 {
+		t.Fatalf("groups are sized once, sized %d again", n)
+	}
+
+	due, err := s.Due(ctx, 10, []string{"tv_show"})
 	if err != nil || len(due) != 5 {
 		t.Fatalf("due: %v %v", due, err)
 	}
@@ -74,12 +82,30 @@ func TestDueInTitleOrder(t *testing.T) {
 		pos[h] = i
 	}
 
-	// Each show's torrents come up next to each other.
+	// Each show's torrents come up next to each other, the bigger group first.
 	guy := []int{pos[hash(1)], pos[hash(3)], pos[hash(5)]}
 	simpsons := []int{pos[hash(2)], pos[hash(4)]}
 
-	if spread(guy) != 2 || spread(simpsons) != 1 {
-		t.Errorf("torrents of one show should be adjacent: order %v", due)
+	if spread(guy) != 2 || spread(simpsons) != 1 || max(guy[0], guy[1], guy[2]) > min(simpsons[0], simpsons[1]) {
+		t.Errorf("Family Guy (3) should come before The Simpsons (2), each together: order %v", due)
+	}
+
+	// A torrent joining a title later re-sizes that whole group.
+	mustExec(t, db, `INSERT INTO torrents (info_hash, name, size, private, created_at, updated_at) VALUES (?, 'The.Simpsons.S01E03.720p', 1, false, now(), now())`, hash(6))
+	mustExec(t, db, `INSERT INTO torrent_contents (info_hash, content_type, created_at, updated_at) VALUES (?, 'tv_show', now(), now())`, hash(6))
+	mustExec(t, db, `INSERT INTO metadata_backlog (info_hash, content_type, reason) VALUES (?, 'tv_show', 'recheck')`, hash(6))
+
+	_, _ = s.KeyPending(ctx, 100)
+	_, _ = s.SizeGroups(ctx, 100)
+
+	var size int
+	if err := db.Raw(`SELECT group_size FROM metadata_backlog WHERE info_hash = ?`, hash(2)).Scan(&size).Error; err != nil || size != 3 {
+		t.Errorf("The Simpsons should now count 3: %d %v", size, err)
+	}
+
+	byType, err := s.CountsByType(ctx)
+	if err != nil || len(byType) != 1 || byType[0].Waiting != 6 || byType[0].Titles != 2 {
+		t.Errorf("counts by type: %+v %v", byType, err)
 	}
 }
 
