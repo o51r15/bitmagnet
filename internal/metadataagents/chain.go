@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -57,15 +58,36 @@ type searcher interface {
 	search(ctx context.Context, q Query, countRequest func()) (model.Content, error)
 }
 
-// WaitError means the agent that should answer has reached its daily cap.
+// WaitError means a lookup could not be completed now: an agent that should
+// answer is at its daily cap, failing, or paused after repeated failures. The
+// torrent stays unmatched and is looked up again from Until.
 type WaitError struct {
 	Agent string
 	Until time.Time
+	// Unavailable is true when the agent failed or is paused, false for a daily cap.
+	Unavailable bool
 }
 
 func (e WaitError) Error() string {
+	if e.Unavailable {
+		return fmt.Sprintf("metadata agent %s unavailable; looking up again from %s", e.Agent, e.Until.Format(time.RFC3339))
+	}
+
 	return fmt.Sprintf("metadata agent %q reached its daily limit; waiting until %s", e.Agent, e.Until.Format(time.RFC3339))
 }
+
+// After an agent error the torrent is looked up again after retryAfterError.
+// pauseAfter errors in a row pause the agent: pauseBase the first time,
+// doubling each time it fails again on its return, up to pauseMax.
+const (
+	retryAfterError = 15 * time.Minute
+	pauseAfter      = 5
+	pauseBase       = 10 * time.Minute
+	pauseMax        = time.Hour
+)
+
+// nowFunc is the clock; tests replace it.
+var nowFunc = time.Now
 
 // AsWait returns the wait when err is one.
 func AsWait(err error) (WaitError, bool) {
@@ -83,6 +105,49 @@ type liveAgent struct {
 	lookups  atomic.Int64
 	matches  atomic.Int64
 	lastErr  atomic.Value // string
+
+	// failures counts errors in a row; pausedUntil (unix nanoseconds, 0 = not
+	// paused) and pauses (pauses in a row, for the back-off) follow from it.
+	failures    atomic.Int64
+	pausedUntil atomic.Int64
+	pauses      atomic.Int64
+}
+
+// paused reports whether the agent is resting after repeated errors.
+func (a *liveAgent) paused(now time.Time) (time.Time, bool) {
+	until := a.pausedUntil.Load()
+	if until == 0 || now.UnixNano() >= until {
+		return time.Time{}, false
+	}
+
+	return time.Unix(0, until), true
+}
+
+// healthy records an answer (a match or a clean "no match").
+func (a *liveAgent) healthy() {
+	a.failures.Store(0)
+	a.pauses.Store(0)
+	a.pausedUntil.Store(0)
+}
+
+// failed records an error and returns when the torrent should be looked up
+// again, and whether this error paused the agent.
+func (a *liveAgent) failed(now time.Time) (time.Time, bool) {
+	if a.failures.Add(1) < pauseAfter {
+		return now.Add(retryAfterError), false
+	}
+
+	a.failures.Store(0)
+
+	d := pauseBase << min(a.pauses.Add(1)-1, 6)
+	if d > pauseMax {
+		d = pauseMax
+	}
+
+	until := now.Add(d)
+	a.pausedUntil.Store(until.UnixNano())
+
+	return until, true
 }
 
 // Chain holds the agents in order and runs lookups through them.
@@ -171,6 +236,18 @@ func (c *Chain) Reload(ctx context.Context) error {
 			a.requests.Store(prev.requests.Load())
 			a.lookups.Store(prev.lookups.Load())
 			a.matches.Store(prev.matches.Load())
+
+			// A pause carries over unless the address or key changed: that is
+			// usually the fix, so the agent is tried again at once.
+			if prev.row.URL == r.URL && prev.row.Token == r.Token {
+				a.failures.Store(prev.failures.Load())
+				a.pausedUntil.Store(prev.pausedUntil.Load())
+				a.pauses.Store(prev.pauses.Load())
+
+				if e, ok := prev.lastErr.Load().(string); ok {
+					a.lastErr.Store(e)
+				}
+			}
 		} else if u, ok := usage[r.ID]; ok {
 			a.requests.Store(u.Requests)
 			a.lookups.Store(u.Lookups)
@@ -255,9 +332,17 @@ func atCap(a *liveAgent) bool {
 	return a.row.DailyCap > 0 && a.requests.Load()+2 > int64(a.row.DailyCap)
 }
 
-// Search asks the agents in order. The first match wins. An agent at its
-// daily cap stops the search with a WaitError instead of passing the torrent
-// on, so its torrents wait for it rather than falling to a lower agent.
+// Search asks the agents in order. The first match wins.
+//
+// An agent at its daily cap stops the search with a WaitError instead of
+// passing the torrent on, so its torrents wait for it rather than falling to
+// a lower agent.
+//
+// An agent that fails, or is paused after failing repeatedly, is passed over:
+// the agents after it are still asked, and a match from one of them is kept.
+// When none matches, the search ends with a WaitError (Unavailable) so the
+// torrent is saved unmatched and looked up again later, instead of failing
+// its whole classification job.
 func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 	if err := c.ensureLoaded(ctx); err != nil {
 		return model.Content{}, err
@@ -269,6 +354,19 @@ func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 	agents := c.agents
 	c.mu.RUnlock()
 
+	var (
+		skipped []string
+		retry   time.Time
+	)
+
+	skip := func(a *liveAgent, until time.Time) {
+		skipped = append(skipped, a.row.Name)
+
+		if retry.IsZero() || until.Before(retry) {
+			retry = until
+		}
+	}
+
 	for _, a := range agents {
 		if !c.active(a.row) || !a.row.Supports(string(q.ContentType)) {
 			continue
@@ -278,14 +376,36 @@ func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 			return model.Content{}, WaitError{Agent: a.row.Name, Until: nextMidnight()}
 		}
 
+		if until, ok := a.paused(nowFunc()); ok {
+			skip(a, until)
+			continue
+		}
+
 		content, err := c.run(ctx, a, q)
 		if err == nil {
 			return content, nil
 		}
 
-		if !errors.Is(err, classification.ErrUnmatched) {
-			return model.Content{}, fmt.Errorf("metadata agent %q: %w", a.row.Name, err)
+		if errors.Is(err, classification.ErrUnmatched) {
+			continue
 		}
+
+		if ctx.Err() != nil {
+			// Shutting down or out of time: not the agent's fault.
+			return model.Content{}, ctx.Err()
+		}
+
+		until, paused := a.failed(nowFunc())
+		if paused {
+			c.logger.Warnw("metadata agent paused after repeated errors; its torrents will be looked up again",
+				"agent", a.row.Name, "until", until.Format(time.RFC3339), "error", err)
+		}
+
+		skip(a, until)
+	}
+
+	if len(skipped) > 0 {
+		return model.Content{}, WaitError{Agent: strings.Join(skipped, ", "), Until: retry, Unavailable: true}
 	}
 
 	return model.Content{}, classification.ErrUnmatched
@@ -308,8 +428,10 @@ func (c *Chain) run(ctx context.Context, a *liveAgent, q Query) (model.Content, 
 	case err == nil:
 		a.matches.Add(1)
 		a.lastErr.Store("")
+		a.healthy()
 	case errors.Is(err, classification.ErrUnmatched):
 		a.lastErr.Store("")
+		a.healthy()
 	default:
 		a.lastErr.Store(err.Error())
 	}
@@ -343,7 +465,9 @@ type Status struct {
 	Active    bool       `json:"active"`
 	Today     Usage      `json:"today"`
 	WaitUntil *time.Time `json:"waitUntil,omitempty"`
-	LastError string     `json:"lastError,omitempty"`
+	// PausedUntil is set while the agent rests after repeated errors.
+	PausedUntil *time.Time `json:"pausedUntil,omitempty"`
+	LastError   string     `json:"lastError,omitempty"`
 }
 
 func (c *Chain) Statuses(ctx context.Context) ([]Status, error) {
@@ -374,6 +498,10 @@ func (c *Chain) Statuses(ctx context.Context) ([]Status, error) {
 		if atCap(a) {
 			until := nextMidnight()
 			s.WaitUntil = &until
+		}
+
+		if until, ok := a.paused(nowFunc()); ok {
+			s.PausedUntil = &until
 		}
 
 		if e, ok := a.lastErr.Load().(string); ok {

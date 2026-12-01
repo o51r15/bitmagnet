@@ -53,6 +53,12 @@
               <span class="bm-dot bm-dot-{{ tone(a) }}"></span>
               @if (!a.active) {
                 {{ t("state.off") }}
+              } @else if (a.pausedUntil) {
+                {{
+                  t("state.paused", {
+                    time: (a.pausedUntil | date: "shortTime"),
+                  })
+                }}
               } @else if (a.waitUntil) {
                 {{
                   t("state.waiting", { time: (a.waitUntil | date: "short") })

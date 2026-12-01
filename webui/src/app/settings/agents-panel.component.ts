@@ -36,6 +36,7 @@ export interface Agent {
   active: boolean;
   today: AgentUsage;
   waitUntil?: string;
+  pausedUntil?: string;
   lastError?: string;
 }
 
@@ -196,6 +197,7 @@ export class AgentsPanelComponent implements OnInit {
 
   tone(a: Agent): string {
     if (!a.active) return "neutral";
+    if (a.pausedUntil) return "warn";
     if (a.lastError) return "danger";
     if (a.waitUntil) return "warn";
     return "ok";

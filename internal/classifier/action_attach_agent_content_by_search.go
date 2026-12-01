@@ -65,8 +65,9 @@ func (attachAgentContentBySearchAction) compileAction(ctx compilerContext) (acti
 			content, err := ctx.agents.Search(ctx.Context, q)
 			if err != nil {
 				if wait, ok := metadataagents.AsWait(err); ok {
-					// The agent that should answer is at its daily limit: keep the
-					// torrent unmatched for now and look it up again later.
+					// An agent that should answer is at its daily limit, failing or
+					// paused: keep the torrent unmatched for now and look it up
+					// again later, rather than failing its classification.
 					cl.WaitUntil = wait.Until
 					return cl, nil
 				}

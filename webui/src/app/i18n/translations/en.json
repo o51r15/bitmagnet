@@ -824,7 +824,8 @@
       "state": {
         "on": "On",
         "off": "Off",
-        "waiting": "Daily limit reached; its torrents wait until {{time}}"
+        "waiting": "Daily limit reached; its torrents wait until {{time}}",
+        "paused": "Paused after repeated errors until {{time}}; its torrents are looked up again then"
       },
       "today": "{{looked}} looked up today, {{matched}} matched",
       "requests_cap": "{{used}} of {{cap}} requests",
