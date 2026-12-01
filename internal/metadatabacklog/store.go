@@ -115,6 +115,9 @@ ON CONFLICT (info_hash) DO NOTHING`, reason, metadataagents.EligibleTypes())
 	added := res.RowsAffected
 
 	if reason == ReasonRecheck {
+		// Ask the agents again rather than answer from remembered misses.
+		metadataagents.ForgetMisses()
+
 		re := db.WithContext(ctx).Exec(`UPDATE metadata_backlog
 SET state = 'waiting', attempts = 0, next_attempt_at = now()
 WHERE state = 'no_match'`)
@@ -128,7 +131,10 @@ WHERE state = 'no_match'`)
 	return added, nil
 }
 
-// Due returns up to n torrents whose next lookup is due, oldest first.
+// Due returns up to n torrents whose next lookup is due, in title order, so
+// all the torrents of one title come up together and are asked about once
+// (see metadataagents: shared lookups and remembered misses). Torrents not
+// keyed yet come last.
 func (s Store) Due(ctx context.Context, n int) ([]protocol.ID, error) {
 	db, err := s.DB.Get()
 	if err != nil {
@@ -138,7 +144,7 @@ func (s Store) Due(ctx context.Context, n int) ([]protocol.ID, error) {
 	var rows []struct{ InfoHash protocol.ID }
 	err = db.WithContext(ctx).Raw(`SELECT info_hash FROM metadata_backlog
 WHERE state = 'waiting' AND next_attempt_at <= now()
-ORDER BY next_attempt_at, added_at
+ORDER BY title_key NULLS LAST, next_attempt_at
 LIMIT ?`, n).Scan(&rows).Error
 
 	out := make([]protocol.ID, 0, len(rows))
@@ -224,21 +230,32 @@ func (s Store) RetrySoon(ctx context.Context, hashes []protocol.ID) error {
 WHERE info_hash IN ?`, hashes).Error
 }
 
-// LiveWorkWaiting is true when the normal classification queue has jobs that
-// are due. The backlog gives way to them.
+// liveWaitGrace is how long a due classification job may sit before the
+// backlog gives way to it: a job that just arrived is usually picked up
+// within seconds.
+const liveWaitGrace = 30 * time.Second
+
+// LiveWorkWaiting is true when the normal classification queue has a job that
+// has been due for liveWaitGrace and is not running yet: the live workers are
+// all busy, so the backlog gives way.
+//
+// A running job keeps status 'pending' and is held with FOR UPDATE by the
+// queue server until it finishes. FOR KEY SHARE SKIP LOCKED passes over those
+// rows, so a job that is already running does not count as waiting. (KEY
+// SHARE is the weakest row lock and is held only for this statement.)
 func (s Store) LiveWorkWaiting(ctx context.Context) (bool, error) {
 	db, err := s.DB.Get()
 	if err != nil {
 		return false, err
 	}
 
-	var busy bool
-	err = db.WithContext(ctx).Raw(`SELECT EXISTS (
-  SELECT 1 FROM queue_jobs
-  WHERE queue = 'process_torrent' AND status IN ('pending', 'retry') AND run_after <= now()
-)`).Scan(&busy).Error
+	var found []int
+	err = db.WithContext(ctx).Raw(`SELECT 1 FROM queue_jobs
+WHERE queue = 'process_torrent' AND status IN ('pending', 'retry') AND run_after <= now() - ?::interval
+LIMIT 1
+FOR KEY SHARE SKIP LOCKED`, fmt.Sprintf("%d seconds", int(liveWaitGrace.Seconds()))).Scan(&found).Error
 
-	return busy, err
+	return len(found) > 0, err
 }
 
 // Counts summarises the backlog.

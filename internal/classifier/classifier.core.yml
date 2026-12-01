@@ -44,6 +44,27 @@ workflows:
                 if_action:
                   set_content_type: music
                 else_action: unmatched
+            # spoken word in compressed formats (fork): three or more audio files averaging 15 MB or more -
+            # chapters of half an hour and up - are audiobooks far more often than albums (production sample, 2026-11).
+            - if_else:
+                condition:
+                  and:
+                    - "torrent.files.filter(f, f.extension in extensions.audio).size() >= 3"
+                    - "torrent.files.map(f, f.extension in extensions.audio ? f.size : - f.size).sum() > 0"
+                    - "torrent.files.filter(f, f.extension in extensions.audio).map(f, f.size).sum() >= 15*mb * torrent.files.filter(f, f.extension in extensions.audio).size()"
+                if_action:
+                  set_content_type: audiobook
+                else_action: unmatched
+            # match albums in compressed formats (fork): three or more audio files, mostly audio by size.
+            # Audiobooks are caught by the rules above this one; flac/ape albums by the one before.
+            - if_else:
+                condition:
+                  and:
+                    - "torrent.files.filter(f, f.extension in extensions.audio).size() >= 3"
+                    - "torrent.files.map(f, f.extension in extensions.audio ? f.size : - f.size).sum() > 0"
+                if_action:
+                  set_content_type: music
+                else_action: unmatched
             # match software:
             - if_else:
                 condition: "torrent.files.map(f, f.extension in extensions.software ? f.size : - f.size).sum() > 0"
@@ -56,6 +77,16 @@ workflows:
                   and:
                     - "torrent.files.map(f, (f.extension in extensions.video || f.extension in extensions.image) ? f.size : - f.size).sum() > 0"
                     - "([torrent.baseName] + torrent.files.map(f, f.basePath)).join(' ').matches(keywords.xxx)"
+                if_action:
+                  set_content_type: xxx
+                else_action: unmatched
+            # adult releases named by studio code (fork): "IPZZ-980", "[site] HUNTC-448-C", "site.cc@MFYD-167J",
+            # "(uncensored) ATID-183 ..." - an upper-case code at the start, with video or images.
+            - if_else:
+                condition:
+                  and:
+                    - "torrent.files.map(f, (f.extension in extensions.video || f.extension in extensions.image) ? f.size : - f.size).sum() > 0"
+                    - 'torrent.name.matches(r"^(\[[^\]]*\]\s*|\([^)]*\)\s*|\S+@)*[A-Z]{2,6}-\d{3,5}([A-Z]|-[A-Z]{1,2})?(\s|\.|_|$)")'
                 if_action:
                   set_content_type: xxx
                 else_action: unmatched
@@ -157,19 +188,22 @@ workflows:
                 condition: "flags.apis_enabled && flags.tmdb_enabled"
                 if_action: attach_tmdb_content_by_id
                 else_action: unmatched
-    # parse video-related attributes for video torrents (including the base title, needed for the next step):
+    # parse video-related attributes for video torrents (including the base title, needed for the next step).
+    # Sports broadcasts are not films: an untyped torrent named for a league or series is left as it is (fork).
     - if_else:
         condition:
-          or:
-            - "result.contentType in [contentType.movie, contentType.tv_show]"
-            - "torrent.files.map(f, f.extension in extensions.video ? f.size : - f.size).sum() > 100*mb"
-            # name-only torrents (fork): parse the name if it looks like a video release
-            - and:
-                - "torrent.files.map(f, f.size).sum() == 0"
-                - "result.contentType == contentType.unknown"
-                - or:
-                    - "torrent.name.matches(keywords.name_video)"
-                    - "torrent.name.matches(keywords.name_episode)"
+          and:
+            - "!(result.contentType == contentType.unknown && torrent.baseName.matches(keywords.sports) && !torrent.baseName.matches(keywords.name_episode))"
+            - or:
+                - "result.contentType in [contentType.movie, contentType.tv_show]"
+                - "torrent.files.map(f, f.extension in extensions.video ? f.size : - f.size).sum() > 100*mb"
+                # name-only torrents (fork): parse the name if it looks like a video release
+                - and:
+                    - "torrent.files.map(f, f.size).sum() == 0"
+                    - "result.contentType == contentType.unknown"
+                    - or:
+                        - "torrent.name.matches(keywords.name_video)"
+                        - "torrent.name.matches(keywords.name_episode)"
         if_action:
           find_match:
             # parse video-related attributes from the torrent name;
@@ -337,6 +371,24 @@ keywords:
     - "*wank*"
     - "*xxx*"
     - nsfw
+  # leagues and series whose broadcasts are not films (fork). Wrestling is left out on purpose:
+  # its weekly shows (WWE Raw, AEW Dynamite) are TV shows the agents can match.
+  sports:
+    - nba
+    - nhl
+    - nfl
+    - mlb
+    - ncaa
+    - ufc
+    - formula ?1
+    - motogp
+    - nascar
+    - premier ?league
+    - champions ?league
+    - la ?liga
+    - bundesliga
+    - euroleague
+    - chempionat
   banned:
     - pa?edo(fil*|phil*)?
     - preteen

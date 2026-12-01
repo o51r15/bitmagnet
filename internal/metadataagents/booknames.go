@@ -71,6 +71,17 @@ func BookGuesses(name string) []BookGuess {
 	raw = bookBrackets.ReplaceAllString(raw, " ")
 	raw = bookParens.ReplaceAllString(raw, " ")
 
+	// A trailing part that is only a format word ("Stephen King - Joyland -
+	// Epub", "Macbeth - William Shakespeare - Ebook") is not the title.
+	for {
+		i := strings.LastIndex(raw, " - ")
+		if i <= 0 || cleanBookPart(raw[i+3:]) != "" {
+			break
+		}
+
+		raw = strings.TrimSpace(raw[:i])
+	}
+
 	var out []BookGuess
 
 	number := volumeNumber(raw)

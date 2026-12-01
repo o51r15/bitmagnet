@@ -22,6 +22,9 @@ func TestBookGuesses(t *testing.T) {
 		"Kalzara - Cultivation Is a Game, Bk.1":                            {Title: "Cultivation Is a Game", Author: "Kalzara", Number: 1},
 		"Brisingr.m4b":                                                     {Title: "Brisingr"},
 		"Ladyfish (Unabridged).m4b":                                        {Title: "Ladyfish"},
+		// A trailing format word is not the title.
+		"Stephen King - Joyland - Epub":         {Title: "Joyland", Author: "Stephen King"},
+		"Macbeth - William Shakespeare - Ebook": {Title: "William Shakespeare", Author: "Macbeth"},
 	}
 	for in, want := range cases {
 		got := BookGuesses(in)

@@ -14,6 +14,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
 	"github.com/bitmagnet-io/bitmagnet/internal/tmdb"
 	"go.uber.org/zap"
+	"golang.org/x/sync/singleflight"
 )
 
 // QueryKind is what to search for.
@@ -163,6 +164,11 @@ type Chain struct {
 	day    string
 	dirty  atomic.Bool
 
+	// flight shares one lookup between identical queries running at once;
+	// misses remembers titles no agent recognised.
+	flight singleflight.Group
+	misses missMemory
+
 	stop     chan struct{}
 	stopOnce sync.Once
 }
@@ -274,6 +280,9 @@ func (c *Chain) Reload(ctx context.Context) error {
 	c.agents = agents
 	c.loaded = true
 
+	// The agents may have changed: a title one set missed, another may know.
+	c.misses.clear()
+
 	return nil
 }
 
@@ -327,9 +336,36 @@ func (c *Chain) rollDay() {
 	c.mu.Unlock()
 }
 
-// atCap is true when an agent cannot afford another lookup (two requests) today.
-func atCap(a *liveAgent) bool {
-	return a.row.DailyCap > 0 && a.requests.Load()+2 > int64(a.row.DailyCap)
+// backlogCapShare is the share (percent) of an agent's daily cap that backlog
+// lookups may use; the rest is kept for torrents arriving later in the day.
+const backlogCapShare = 70
+
+type backlogKey struct{}
+
+// ForBacklog marks lookups made for the metadata backlog, which may use only
+// backlogCapShare percent of each agent's daily cap.
+func ForBacklog(ctx context.Context) context.Context {
+	return context.WithValue(ctx, backlogKey{}, true)
+}
+
+func isBacklog(ctx context.Context) bool {
+	v, _ := ctx.Value(backlogKey{}).(bool)
+	return v
+}
+
+// atCap is true when an agent cannot afford another lookup (two requests)
+// today; for the backlog, within its share of the cap.
+func atCap(a *liveAgent, backlog bool) bool {
+	limit := int64(a.row.DailyCap)
+	if limit <= 0 {
+		return false
+	}
+
+	if backlog {
+		limit = limit * backlogCapShare / 100
+	}
+
+	return a.requests.Load()+2 > limit
 }
 
 // Search asks the agents in order. The first match wins.
@@ -343,6 +379,9 @@ func atCap(a *liveAgent) bool {
 // When none matches, the search ends with a WaitError (Unavailable) so the
 // torrent is saved unmatched and looked up again later, instead of failing
 // its whole classification job.
+//
+// Identical queries running at the same time share one lookup, and a title
+// that every agent cleanly missed is remembered for a week (see misses.go).
 func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 	if err := c.ensureLoaded(ctx); err != nil {
 		return model.Content{}, err
@@ -350,6 +389,37 @@ func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 
 	c.rollDay()
 
+	key := lookupKey(q)
+	if c.misses.has(key, nowFunc()) {
+		return model.Content{}, classification.ErrUnmatched
+	}
+
+	// The key also carries whether this is backlog work: backlog and live
+	// lookups have different shares of the daily caps.
+	flightKey := key
+	if isBacklog(ctx) {
+		flightKey = "b|" + key
+	}
+
+	v, err, _ := c.flight.Do(flightKey, func() (any, error) {
+		return c.search(ctx, q)
+	})
+	if err != nil {
+		if errors.Is(err, classification.ErrUnmatched) {
+			c.misses.add(key, nowFunc())
+		}
+
+		return model.Content{}, err
+	}
+
+	return v.(model.Content), nil
+}
+
+// MissesRemembered is how many lookups were answered from remembered misses
+// since the start.
+func (c *Chain) MissesRemembered() int64 { return c.misses.hits.Load() }
+
+func (c *Chain) search(ctx context.Context, q Query) (model.Content, error) {
 	c.mu.RLock()
 	agents := c.agents
 	c.mu.RUnlock()
@@ -357,6 +427,7 @@ func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 	var (
 		skipped []string
 		retry   time.Time
+		backlog = isBacklog(ctx)
 	)
 
 	skip := func(a *liveAgent, until time.Time) {
@@ -372,7 +443,7 @@ func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 			continue
 		}
 
-		if atCap(a) {
+		if atCap(a, backlog) {
 			return model.Content{}, WaitError{Agent: a.row.Name, Until: nextMidnight()}
 		}
 
@@ -383,7 +454,7 @@ func (c *Chain) Search(ctx context.Context, q Query) (model.Content, error) {
 
 		content, err := c.run(ctx, a, q)
 		if err == nil {
-			return content, nil
+			return c.canonical(ctx, content), nil
 		}
 
 		if errors.Is(err, classification.ErrUnmatched) {
@@ -495,7 +566,7 @@ func (c *Chain) Statuses(ctx context.Context) ([]Status, error) {
 			},
 		}
 
-		if atCap(a) {
+		if atCap(a, false) {
 			until := nextMidnight()
 			s.WaitUntil = &until
 		}

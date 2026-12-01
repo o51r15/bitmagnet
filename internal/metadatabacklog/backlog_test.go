@@ -145,24 +145,4 @@ func TestStoreLifecycle(t *testing.T) {
 	}
 }
 
-func TestLiveWorkWaiting(t *testing.T) {
-	db := pgtest.New(t).Gorm
-	s := Store{DB: lazy.New(func() (*gorm.DB, error) { return db, nil })}
-	ctx := context.Background()
-
-	if busy, err := s.LiveWorkWaiting(ctx); err != nil || busy {
-		t.Fatalf("empty queue: %v %v", busy, err)
-	}
-
-	mustExec(t, db, `INSERT INTO queue_jobs (id, fingerprint, queue, status, payload, priority, retries, max_retries, run_after, created_at, archival_duration)
-VALUES (gen_random_uuid(), 'x', 'import_classify', 'pending', '{}', 0, 0, 2, now(), now(), '1 day')`)
-	if busy, _ := s.LiveWorkWaiting(ctx); busy {
-		t.Fatal("an import job is not live work")
-	}
-
-	mustExec(t, db, `INSERT INTO queue_jobs (id, fingerprint, queue, status, payload, priority, retries, max_retries, run_after, created_at, archival_duration)
-VALUES (gen_random_uuid(), 'y', 'process_torrent', 'pending', '{}', 0, 0, 2, now(), now(), '1 day')`)
-	if busy, _ := s.LiveWorkWaiting(ctx); !busy {
-		t.Fatal("a due process_torrent job is live work")
-	}
-}
+// TestLiveWorkWaiting is in trickle_test.go.

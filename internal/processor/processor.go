@@ -95,6 +95,7 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 		errs               []error
 		idsToDelete        []string
 		infoHashesToDelete []protocol.ID
+		unchanged          int
 	)
 
 	tcs := make([]model.TorrentContent, 0, len(searchResult.Torrents))
@@ -156,7 +157,12 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 					}
 				}
 
-				tcs = append(tcs, torrentContent)
+				// A re-check that gives the same result writes nothing.
+				if !sameAsStored(torrent.Contents, tcID, torrentContent) {
+					tcs = append(tcs, torrentContent)
+				} else {
+					unchanged++
+				}
 
 				if len(cl.Tags) > 0 {
 					tagsToAdd[torrent.InfoHash] = cl.Tags
@@ -172,7 +178,7 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 	wg.Wait()
 
 	if len(failedHashes) > 0 {
-		if len(tcs) == 0 {
+		if len(tcs)+unchanged == 0 {
 			return errors.Join(errs...)
 		}
 
@@ -193,17 +199,15 @@ func (c processor) Process(ctx context.Context, params MessageParams) error {
 		}
 	}
 
-	if len(tcs) == 0 {
-		return nil
-	}
-
-	if err := c.persist(ctx, persistPayload{
-		torrentContents:  tcs,
-		deleteIDs:        idsToDelete,
-		deleteInfoHashes: infoHashesToDelete,
-		addTags:          tagsToAdd,
-	}); err != nil {
-		return err
+	if len(tcs)+len(idsToDelete)+len(infoHashesToDelete)+len(tagsToAdd) > 0 {
+		if err := c.persist(ctx, persistPayload{
+			torrentContents:  tcs,
+			deleteIDs:        idsToDelete,
+			deleteInfoHashes: infoHashesToDelete,
+			addTags:          tagsToAdd,
+		}); err != nil {
+			return err
+		}
 	}
 
 	if c.waiting != nil {

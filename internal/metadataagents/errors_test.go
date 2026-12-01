@@ -3,6 +3,7 @@ package metadataagents
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -165,5 +166,46 @@ func TestCancelledLookupIsNotAnAgentError(t *testing.T) {
 
 	if chain.agents[0].failures.Load() != 0 {
 		t.Error("a cancelled lookup must not count against the agent")
+	}
+}
+
+func TestBacklogKeepsAReserveOfTheDailyCap(t *testing.T) {
+	var failing atomic.Bool
+
+	var hits atomic.Int64
+
+	a := flakyProvider(t, &failing, &hits) // healthy: every lookup is one request, no match
+	defer a.Close()
+
+	chain := testChain(Row{ID: 1, Kind: KindPlex, Name: "A", URL: a.URL, Source: "a", ContentTypes: "movie", Enabled: true, RatePerSecond: 50, DailyCap: 10})
+	movie := model.NewNullContentType(model.ContentTypeMovie)
+	backlog := ForBacklog(context.Background())
+
+	// The backlog may use 70% of 10: it stops once another lookup (2 requests)
+	// would pass 7.
+	for i := 0; ; i++ {
+		// A different title each time: a repeated miss is answered from memory.
+		_, err := chain.Search(backlog, NewQuery(movie, fmt.Sprintf("Nothing %d", i), 0))
+		if _, ok := AsWait(err); ok {
+			break
+		}
+
+		if i > 20 {
+			t.Fatal("backlog never stopped at its share of the cap")
+		}
+	}
+
+	if got := chain.agents[0].requests.Load(); got != 6 {
+		t.Fatalf("backlog should stop at 6 of 10 requests, used %d", got)
+	}
+
+	// New torrents still have the rest of the day's cap.
+	if _, err := chain.Search(context.Background(), NewQuery(movie, "Something Else", 0)); !errors.Is(err, classification.ErrUnmatched) {
+		t.Fatalf("live lookups should still run on the reserve, got %v", err)
+	}
+
+	st, _ := chain.Statuses(context.Background())
+	if st[0].WaitUntil != nil {
+		t.Error("the agent is not at its full cap; the status must not say it is waiting")
 	}
 }
