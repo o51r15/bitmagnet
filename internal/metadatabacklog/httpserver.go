@@ -22,30 +22,52 @@ type httpOption struct {
 
 	// Counting every type of a large backlog takes a second or two: cached.
 	typesMu   sync.Mutex
-	typesAt   time.Time
-	typesMemo []TypeCount
+	typesAt       time.Time
+	typesMemo     []TypeCount
+	typesCounting bool
 }
 
 // typeCountsTTL is how long the per-type counts are reused.
 const typeCountsTTL = 2 * time.Minute
 
-func (o *httpOption) typeCounts(ctx context.Context, types []string) []TypeCount {
+// typeCountsTimeout caps one background count.
+const typeCountsTimeout = 5 * time.Minute
+
+// typeCounts returns the last per-type counts at once and, when they are stale
+// or for other types, recounts in the background. Counting a large backlog
+// takes several seconds: done in the request, a page polling every few seconds
+// would cancel it each time and never get an answer.
+func (o *httpOption) typeCounts(types []string) []TypeCount {
 	o.typesMu.Lock()
 	defer o.typesMu.Unlock()
 
-	if time.Since(o.typesAt) < typeCountsTTL && sameTypes(o.typesMemo, types) {
-		return o.typesMemo
+	fresh := time.Since(o.typesAt) < typeCountsTTL && sameTypes(o.typesMemo, types)
+	if !fresh && !o.typesCounting {
+		o.typesCounting = true
+
+		go o.countTypes(append([]string{}, types...))
 	}
 
+	return o.typesMemo
+}
+
+func (o *httpOption) countTypes(types []string) {
+	ctx, cancel := context.WithTimeout(context.Background(), typeCountsTimeout)
+	defer cancel()
+
 	counts, err := o.store.CountsByType(ctx, types)
+
+	o.typesMu.Lock()
+	defer o.typesMu.Unlock()
+
+	o.typesCounting = false
+
 	if err != nil {
 		o.logger.Warnw("metadata backlog: could not count by type", "error", err)
-		return o.typesMemo
+		return
 	}
 
 	o.typesMemo, o.typesAt = counts, time.Now()
-
-	return counts
 }
 
 // forgetTypeCounts makes the next status count again, after torrents were added.
@@ -144,7 +166,7 @@ func (o *httpOption) Apply(e *gin.Engine) error {
 			Enqueuing: o.running.Load(),
 			Types:     append([]string{}, cfg.Types...),
 			Eligible:  eligible,
-			ByType:    o.typeCounts(c.Request.Context(), eligible),
+			ByType:    o.typeCounts(eligible),
 			Blocked:   []metadataagents.BacklogBlock{},
 		}
 

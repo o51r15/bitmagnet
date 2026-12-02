@@ -833,7 +833,8 @@
         "ebook": "Ebooks",
         "audiobook": "Audiobooks",
         "comic": "Comics"
-      }
+      },
+      "counting": "Counting each type; this takes a few seconds on a large backlog."
     },
     "agents": {
       "title": "Metadata agents",

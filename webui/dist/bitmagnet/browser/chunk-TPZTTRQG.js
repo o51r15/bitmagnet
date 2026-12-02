@@ -1,0 +1,1 @@
+import{k as n}from"./chunk-A4XVDGHL.js";import{j as o}from"./chunk-BHPH5QHV.js";import{Db as i,na as e}from"./chunk-Z6PCVPSW.js";var l=(()=>{class t{constructor(){this.transloco=e(o)}transform(r){return n(r,this.transloco.getActiveLang())}static{this.\u0275fac=function(s){return new(s||t)}}static{this.\u0275pipe=i({name:"timeAgo",type:t,pure:!1})}}return t})();export{l as a};

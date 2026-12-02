@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { DatePipe, DecimalPipe } from "@angular/common";
 import { TranslocoDirective } from "@jsverse/transloco";
-import { catchError, of, switchMap, timer } from "rxjs";
+import { catchError, exhaustMap, of, switchMap, timer } from "rxjs";
 import { SectionCardComponent } from "../ui/section-card.component";
 import { TimeAgoPipe } from "../pipes/time-ago.pipe";
 import { SettingsService } from "./settings.service";
@@ -170,14 +170,20 @@ type Action = "queue" | "retry";
                       {{ t("type." + ty) }}
                     </label>
                   </td>
-                  <td class="n">
-                    {{ c.waiting | number }}
-                    <span class="hint">{{
-                      t("titles", { titles: (c.titles | number) })
-                    }}</span>
-                  </td>
-                  <td class="n">{{ c.notQueued | number }}</td>
-                  <td class="n">{{ c.noMatch | number }}</td>
+                  @if (c) {
+                    <td class="n">
+                      {{ c.waiting | number }}
+                      <span class="hint">{{
+                        t("titles", { titles: (c.titles | number) })
+                      }}</span>
+                    </td>
+                    <td class="n">{{ c.notQueued | number }}</td>
+                    <td class="n">{{ c.noMatch | number }}</td>
+                  } @else {
+                    <td class="n muted" [attr.title]="t('counting')">…</td>
+                    <td class="n muted">…</td>
+                    <td class="n muted">…</td>
+                  }
                   <td>
                     @let b = blockedFor(s, ty);
                     @if (!chosen(s, ty)) {
@@ -205,7 +211,9 @@ type Action = "queue" | "retry";
               }
             </tbody>
           </table>
-          <p class="hint">{{ t("counts_note") }}</p>
+          <p class="hint">
+            {{ s.byType?.length ? t("counts_note") : t("counting") }}
+          </p>
           @if (saveError()) {
             <p class="err">{{ saveError() }}</p>
           }
@@ -400,9 +408,10 @@ export class BacklogPanelComponent implements OnInit {
   readonly saveError = signal<string | null>(null);
 
   ngOnInit(): void {
+    // exhaustMap: a slow answer is waited for, not cancelled by the next poll.
     timer(0, 10_000)
       .pipe(
-        switchMap(() => this.fetch()),
+        exhaustMap(() => this.fetch()),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((s) => this.show(s));
@@ -428,16 +437,9 @@ export class BacklogPanelComponent implements OnInit {
     return s.eligible.filter((ty) => this.chosen(s, ty));
   }
 
-  count(s: BacklogStatus, type: string): TypeCount {
-    return (
-      s.byType?.find((c) => c.type === type) ?? {
-        type,
-        waiting: 0,
-        titles: 0,
-        noMatch: 0,
-        notQueued: 0,
-      }
-    );
+  /** The type's counts, or null while they are still being counted. */
+  count(s: BacklogStatus, type: string): TypeCount | null {
+    return s.byType?.find((c) => c.type === type) ?? null;
   }
 
   blockedFor(s: BacklogStatus, type: string) {
