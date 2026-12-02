@@ -475,7 +475,8 @@
     "remove_filter": "Remove filter: {{name}}",
     "no_results": "No torrents match",
     "no_results_hint": "Try fewer words or remove a filter.",
-    "results": "results"
+    "results": "results",
+    "searching": "searching…"
   },
   "version": {
     "bitmagnet_version": "bitmagnet version {{version}}",

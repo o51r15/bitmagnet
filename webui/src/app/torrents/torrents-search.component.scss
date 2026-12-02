@@ -375,3 +375,12 @@ $detail-w: 460px;
   padding: var(--space-3) var(--space-4) var(--space-4);
   scrollbar-width: thin;
 }
+
+// While a new search runs, the previous results stay but are dimmed, so they
+// are not mistaken for the new filter's results.
+.table-card.loading {
+  opacity: 0.45;
+  pointer-events: none;
+  // only once a search takes a moment, so quick ones do not flicker
+  transition: opacity 0.15s 0.25s;
+}

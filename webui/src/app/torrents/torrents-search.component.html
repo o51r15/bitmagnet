@@ -270,7 +270,11 @@
             }}</strong>
             {{ t("torrents.results") }}</span
           >
-          @if (elapsedMs() !== null) {
+          @if (dataSource.loading$ | async) {
+            <span class="bm-dim searching"
+              >· {{ t("torrents.searching") }}</span
+            >
+          } @else if (elapsedMs() !== null) {
             <span class="bm-dim"
               >· {{ t("torrents.took_ms", { ms: elapsedMs() }) }}</span
             >
@@ -318,7 +322,11 @@
         </div>
       }
 
-      <div class="bm-card bm-card-flush table-card">
+      <div
+        class="bm-card bm-card-flush table-card"
+        [class.loading]="dataSource.loading$ | async"
+        [attr.aria-busy]="(dataSource.loading$ | async) ? true : null"
+      >
         <app-torrents-table
           [dataSource]="dataSource"
           [controller]="controller"
