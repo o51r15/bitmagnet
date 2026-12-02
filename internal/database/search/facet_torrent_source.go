@@ -51,15 +51,22 @@ func (torrentSourceFacet) Criteria(filter query.FacetFilter) []query.Criteria {
 	}
 }
 
-// TorrentSourceCriteria matches torrents with any of the given sources.
-//
-// Besides the source check it bounds published_at by the oldest and newest
-// torrent of those sources (from torrent_source_published, kept by triggers).
-// The bound never excludes a match, but it lets a newest-first search start at
-// the source's newest torrent: without it Postgres walks every newer torrent
-// (millions of DHT finds for an old import) checking each one's sources.
+// ItemsOnlyCriteria bounds published_at by the oldest and newest torrent of
+// the filtered sources (from torrent_source_published, kept by triggers). The
+// bound never excludes a match, but it lets a newest-first search start at the
+// sources' newest torrent: without it Postgres walks every newer torrent
+// (millions of DHT finds for an old import) checking each one's sources. It is
+// left out of counts, whose estimates it would shrink.
+func (torrentSourceFacet) ItemsOnlyCriteria(filter query.FacetFilter) []query.Criteria {
+	if len(filter) == 0 {
+		return nil
+	}
+
+	return []query.Criteria{publishedBounds(filter.Values())}
+}
+
 func TorrentSourceCriteria(keys ...string) query.Criteria {
-	exists := query.GenCriteria(func(ctx query.DBContext) (query.Criteria, error) {
+	return query.GenCriteria(func(ctx query.DBContext) (query.Criteria, error) {
 		q := ctx.Query()
 
 		return query.RawCriteria{
@@ -71,12 +78,6 @@ func TorrentSourceCriteria(keys ...string) query.Criteria {
 			),
 		}, nil
 	})
-
-	if len(keys) == 0 {
-		return exists
-	}
-
-	return query.And(exists, publishedBounds(keys))
 }
 
 // publishedBounds is "published_at BETWEEN oldest AND newest" over the given

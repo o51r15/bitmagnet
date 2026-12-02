@@ -661,7 +661,19 @@ func (b optionBuilder) applyPre(sq SubQuery, withOrderJoins bool) error {
 
 	requiredJoins.SetEntries(rawAggC.Joins.Entries()...)
 
+	var itemsOnly RawCriteria
+
 	if withOrderJoins {
+		if cs := b.createItemsOnlyCriteria(); len(cs) > 0 {
+			raw, rawErr := AndCriteria{cs}.Raw(b)
+			if rawErr != nil {
+				return rawErr
+			}
+
+			itemsOnly = raw
+			requiredJoins.SetEntries(raw.Joins.Entries()...)
+		}
+
 		for _, ob := range b.orderBy {
 			for _, j := range ob.RequiredJoins {
 				requiredJoins.Set(j, struct{}{})
@@ -676,6 +688,10 @@ func (b optionBuilder) applyPre(sq SubQuery, withOrderJoins bool) error {
 
 	applyJoins(sq, joins...)
 	sq.UnderlyingDB().Where(rawAggC.Query, rawAggC.Args...)
+
+	if itemsOnly.Query != nil {
+		sq.UnderlyingDB().Where(itemsOnly.Query, itemsOnly.Args...)
+	}
 
 	if len(b.groupBy) > 0 {
 		sq.UnderlyingDB().Clauses(clause.GroupBy{

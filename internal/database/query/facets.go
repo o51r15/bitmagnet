@@ -231,6 +231,26 @@ func (b optionBuilder) createFacetsFilterCriteria() (c Criteria, err error) {
 	return AndCriteria{cs}, nil
 }
 
+// ItemsOnlyFacet is a facet whose filter has extra conditions that never change
+// which rows match, but help Postgres fetch ordered items fast. They are added
+// only when fetching items: in counts and aggregations they would skew the
+// planner's row estimates, which those report when counting exactly is too costly.
+type ItemsOnlyFacet interface {
+	ItemsOnlyCriteria(filter FacetFilter) []Criteria
+}
+
+func (b optionBuilder) createItemsOnlyCriteria() []Criteria {
+	var cs []Criteria
+
+	for _, facet := range b.facets {
+		if f, ok := facet.(ItemsOnlyFacet); ok {
+			cs = append(cs, f.ItemsOnlyCriteria(facet.Filter())...)
+		}
+	}
+
+	return cs
+}
+
 // when aggregating with or logic the current facet's filter should be ignored
 func withCurrentFacet(facetKey string) Option {
 	return func(b OptionBuilder) (OptionBuilder, error) {
