@@ -103,8 +103,10 @@ func TestDueInTitleOrder(t *testing.T) {
 		t.Errorf("The Simpsons should now count 3: %d %v", size, err)
 	}
 
-	byType, err := s.CountsByType(ctx)
-	if err != nil || len(byType) != 1 || byType[0].Waiting != 6 || byType[0].Titles != 2 {
+	// Every asked-for type is listed, in order, even with nothing waiting.
+	byType, err := s.CountsByType(ctx, []string{"movie", "tv_show"})
+	if err != nil || len(byType) != 2 || byType[0].Type != "movie" || byType[0].Waiting != 0 ||
+		byType[1].Waiting != 6 || byType[1].Titles != 2 || byType[1].NoMatch != 0 {
 		t.Errorf("counts by type: %+v %v", byType, err)
 	}
 }

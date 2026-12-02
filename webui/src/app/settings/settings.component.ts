@@ -39,14 +39,8 @@ export const settingsSections: SettingsSection[] = [
   {
     key: "metadata",
     icon: "travel_explore",
-    // TMDB key, backlog speed and pause, then the advanced fields
-    prefixes: [
-      "tmdb.",
-      "metadata_backlog.speed",
-      "metadata_backlog.paused",
-      "metadata_agents.",
-      "metadata_backlog.",
-    ],
+    // TMDB key, then the advanced fields (backlog speed and pause are on its card)
+    prefixes: ["tmdb.", "metadata_agents.", "metadata_backlog."],
   },
   {
     key: "storage",
@@ -66,8 +60,10 @@ export const settingsSections: SettingsSection[] = [
 const elsewhere = new Set([
   "rss.feeds",
   "tmdb.enabled",
-  // set with the type checkboxes on the Lookup backlog card
+  // set on the Lookup backlog card: type checkboxes, Start/Pause, Speed
   "metadata_backlog.types",
+  "metadata_backlog.paused",
+  "metadata_backlog.speed",
 ]);
 const EXTRAS_KEY = "bitmagnet-settings-extras";
 

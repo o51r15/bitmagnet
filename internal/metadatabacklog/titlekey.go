@@ -117,24 +117,64 @@ WHERE b.title_key = g.title_key`, keys).Error
 	return len(keys), err
 }
 
-// TypeCount is the backlog of one content type.
+// TypeCount is the backlog of one content type: torrents waiting and their
+// distinct titles, torrents parked as no_match, and unmatched torrents not in
+// the backlog yet.
 type TypeCount struct {
-	Type    string `json:"type"`
-	Waiting int64  `json:"waiting"`
-	Titles  int64  `json:"titles"`
+	Type      string `json:"type"`
+	Waiting   int64  `json:"waiting"`
+	Titles    int64  `json:"titles"`
+	NoMatch   int64  `json:"noMatch"`
+	NotQueued int64  `json:"notQueued"`
 }
 
-// CountsByType counts waiting torrents and distinct titles per content type.
-func (s Store) CountsByType(ctx context.Context) ([]TypeCount, error) {
+// CountsByType counts the backlog of each of the given types, in that order,
+// including types with nothing in it.
+func (s Store) CountsByType(ctx context.Context, types []string) ([]TypeCount, error) {
+	out := make([]TypeCount, 0, len(types))
+	if len(types) == 0 {
+		return out, nil
+	}
+
 	db, err := s.DB.Get()
 	if err != nil {
 		return nil, err
 	}
 
-	var out []TypeCount
-	err = db.WithContext(ctx).Raw(`SELECT content_type AS type, count(*) AS waiting, count(DISTINCT title_key) AS titles
-FROM metadata_backlog WHERE state = 'waiting'
-GROUP BY content_type ORDER BY content_type`).Scan(&out).Error
+	var held []TypeCount
+	if err := db.WithContext(ctx).Raw(`SELECT content_type AS type,
+  count(*) FILTER (WHERE state = 'waiting') AS waiting,
+  count(DISTINCT title_key) FILTER (WHERE state = 'waiting') AS titles,
+  count(*) FILTER (WHERE state = 'no_match') AS no_match
+FROM metadata_backlog WHERE content_type IN ?
+GROUP BY content_type`, types).Scan(&held).Error; err != nil {
+		return nil, err
+	}
 
-	return out, err
+	var loose []struct {
+		Type string
+		N    int64
+	}
+	if err := db.WithContext(ctx).Raw(`SELECT c.content_type AS type, count(DISTINCT c.info_hash) AS n`+
+		unmatchedSQL+notQueuedSQL+`
+GROUP BY c.content_type`, types).Scan(&loose).Error; err != nil {
+		return nil, err
+	}
+
+	for _, t := range types {
+		tc := TypeCount{Type: t}
+		for _, h := range held {
+			if h.Type == t {
+				tc.Waiting, tc.Titles, tc.NoMatch = h.Waiting, h.Titles, h.NoMatch
+			}
+		}
+		for _, l := range loose {
+			if l.Type == t {
+				tc.NotQueued = l.N
+			}
+		}
+		out = append(out, tc)
+	}
+
+	return out, nil
 }

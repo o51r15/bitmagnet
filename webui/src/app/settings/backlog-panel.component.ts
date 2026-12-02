@@ -15,7 +15,16 @@ import { SectionCardComponent } from "../ui/section-card.component";
 import { TimeAgoPipe } from "../pipes/time-ago.pipe";
 import { SettingsService } from "./settings.service";
 
+export interface TypeCount {
+  type: string;
+  waiting: number;
+  titles: number;
+  noMatch: number;
+  notQueued: number;
+}
+
 export interface BacklogStatus {
+  /** Waiting, due and no-match counts cover the ticked types only. */
   waiting: number;
   due: number;
   noMatch: number;
@@ -26,26 +35,27 @@ export interface BacklogStatus {
   matchedToday: number;
   speed: string;
   paused: boolean;
+  /** Pace at this speed when running, paused or not. */
   perDay: number;
   daysLeft?: number;
   enqueuing: boolean;
-  /** Types chosen for backfill; empty means all of `eligible`. */
+  /** Types chosen for lookups; empty means all of `eligible`. */
   types: string[];
   /** Types an enabled metadata server looks up. */
   eligible: string[];
-  byType: { type: string; waiting: number; titles: number }[];
-  /** Chosen types held back: every server for them is at its backfill limit or paused. */
+  byType: TypeCount[];
+  /** Ticked types held back: every server for them is at its backfill limit or paused. */
   blocked: { type: string; agents: string[]; until: string; reason: string }[];
 }
 
 /** Saved when every type is unticked: Selected() then matches nothing. */
 const NO_TYPES = ["none"];
 
-type Scope = "imports" | "all";
+type Action = "queue" | "retry";
 
 /**
- * The metadata lookup backlog: how much is waiting, how fast it goes, and the
- * buttons that add torrents to it (backfill of old imports, re-check).
+ * The metadata lookup backlog, one row per type: tick what to look up, start
+ * or pause, and queue or retry torrents of the ticked types.
  */
 @Component({
   selector: "app-backlog-panel",
@@ -65,6 +75,43 @@ type Scope = "imports" | "all";
         icon="hourglass_top"
       >
         @if (status(); as s) {
+          <div class="controls">
+            @if (running(s)) {
+              <button
+                type="button"
+                class="bm-btn bm-btn-sm"
+                [disabled]="saving()"
+                (click)="setRunning(s, false)"
+              >
+                <span class="bm-ico bm-ico-sm">pause</span>{{ t("pause") }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="bm-btn bm-btn-primary bm-btn-sm"
+                [disabled]="saving()"
+                (click)="setRunning(s, true)"
+              >
+                <span class="bm-ico bm-ico-sm">play_arrow</span>{{ t("start") }}
+              </button>
+            }
+            <label class="speed">
+              {{ t("speed_label") }}
+              <select
+                class="bm-select"
+                [value]="s.speed"
+                [disabled]="saving()"
+                (change)="setSpeed($any($event.target).value)"
+              >
+                @for (sp of speeds(s); track sp) {
+                  <option [value]="sp" [selected]="sp === s.speed">
+                    {{ t("speed." + sp) }}
+                  </option>
+                }
+              </select>
+            </label>
+          </div>
+
           <div class="stats">
             <div>
               <span class="num">{{ s.waiting | number }}</span><span
@@ -73,29 +120,21 @@ type Scope = "imports" | "all";
               >
             </div>
             <div>
+              <span class="num">{{
+                s.perDay ? (s.perDay | number) : "—"
+              }}</span><span class="lbl">{{ t("per_day") }}</span>
+            </div>
+            <div>
               <span class="num">{{ s.noMatch | number }}</span><span
                 class="lbl"
                 >{{ t("no_match") }}</span
               >
             </div>
-            <div>
-              <span class="num">{{ s.matchedToday | number }}</span><span
-                class="lbl"
-                >{{
-                  t("matched_today", { looked: (s.lookedToday | number) })
-                }}</span
-              >
-            </div>
-            <div>
-              <span class="num">{{
-                s.perDay ? (s.perDay | number) : "—"
-              }}</span><span class="lbl">{{ t("per_day") }}</span>
-            </div>
           </div>
           <p class="line">
             <span class="bm-dot bm-dot-{{ tone(s) }}"></span>
             {{ t("status." + s.status) }}
-            @if (s.daysLeft && s.waiting > 0 && s.perDay > 0) {
+            @if (s.daysLeft && s.waiting > 0) {
               · {{ t("days_left", { days: (s.daysLeft | number: "1.0-1") }) }}
             }
             @if (s.lastRound) {
@@ -105,91 +144,142 @@ type Scope = "imports" | "all";
               <span class="err">{{ s.error }}</span>
             }
           </p>
-          @if (s.enqueuing) {
-            <p class="line muted">{{ t("enqueuing") }}</p>
+
+          <table class="types">
+            <thead>
+              <tr>
+                <th>{{ t("col_lookup") }}</th>
+                <th class="n">{{ t("col_queued") }}</th>
+                <th class="n">{{ t("col_not_queued") }}</th>
+                <th class="n">{{ t("col_no_match") }}</th>
+                <th>{{ t("col_status") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ty of s.eligible; track ty) {
+                @let c = count(s, ty);
+                <tr [class.off]="!chosen(s, ty)">
+                  <td>
+                    <label class="type">
+                      <input
+                        type="checkbox"
+                        [checked]="chosen(s, ty)"
+                        [disabled]="saving()"
+                        (change)="toggle(s, ty, $any($event.target).checked)"
+                      />
+                      {{ t("type." + ty) }}
+                    </label>
+                  </td>
+                  <td class="n">
+                    {{ c.waiting | number }}
+                    <span class="hint">{{
+                      t("titles", { titles: (c.titles | number) })
+                    }}</span>
+                  </td>
+                  <td class="n">{{ c.notQueued | number }}</td>
+                  <td class="n">{{ c.noMatch | number }}</td>
+                  <td>
+                    @let b = blockedFor(s, ty);
+                    @if (!chosen(s, ty)) {
+                      <span class="muted">{{ t("row.off") }}</span>
+                    } @else if (b) {
+                      <span class="warn">
+                        <span class="bm-dot bm-dot-warn"></span>
+                        {{
+                          t("row." + b.reason, {
+                            agents: b.agents.join(", "),
+                            time: (b.until | date: "shortTime"),
+                          })
+                        }}
+                      </span>
+                    } @else if (running(s)) {
+                      <span
+                        ><span class="bm-dot bm-dot-ok"></span>
+                        {{ t("row.running") }}</span
+                      >
+                    } @else {
+                      <span class="muted">{{ t("row.paused") }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="hint">{{ t("counts_note") }}</p>
+          @if (saveError()) {
+            <p class="err">{{ saveError() }}</p>
           }
 
-          <div class="types">
-            <span class="types-title">{{ t("types_title") }}</span>
-            <span class="hint">{{ t("types_hint") }}</span>
-            @for (ty of s.eligible; track ty) {
-              <label class="type">
-                <input
-                  type="checkbox"
-                  [checked]="chosen(s, ty)"
-                  [disabled]="saving()"
-                  (change)="toggle(s, ty, $any($event.target).checked)"
-                />
-                <span class="type-name">{{ t("type." + ty) }}</span>
-                @if (count(s, ty); as c) {
-                  <span class="hint">{{
-                    t("type_counts", {
-                      waiting: (c.waiting | number),
-                      titles: (c.titles | number),
+          <div class="actions">
+            @if (s.enqueuing) {
+              <p class="line muted">{{ t("enqueuing") }}</p>
+            } @else if (pending(); as p) {
+              <span>
+                @if (preview() === null) {
+                  …
+                } @else if (preview() === 0) {
+                  {{ t("nothing", { types: typeNames(s, t) }) }}
+                } @else {
+                  {{
+                    t("confirm_" + p, {
+                      count: (preview() | number),
+                      types: typeNames(s, t),
                     })
-                  }}</span>
+                  }}
                 }
-              </label>
-            }
-            @for (b of s.blocked; track b.type) {
-              <p class="line warn">
-                <span class="bm-dot bm-dot-warn"></span>
-                {{
-                  t("blocked_" + b.reason, {
-                    type: t("type." + b.type),
-                    agents: b.agents.join(", "),
-                    time: (b.until | date: "shortTime"),
-                  })
-                }}
-              </p>
-            }
-            @if (saveError()) {
-              <span class="err">{{ saveError() }}</span>
-            }
-          </div>
-        } @else if (failed()) {
-          <p class="err">{{ t("unavailable") }}</p>
-        }
-
-        <div class="actions">
-          @for (scope of scopes; track scope) {
-            <div class="action">
-              @if (pending() === scope) {
-                <span>{{
-                  t("confirm_" + scope, { count: (preview() ?? 0 | number) })
-                }}</span>
+              </span>
+              @if (preview()) {
                 <button
                   type="button"
                   class="bm-btn bm-btn-primary bm-btn-sm"
-                  [disabled]="!preview() || busy()"
-                  (click)="run(scope)"
+                  [disabled]="busy()"
+                  (click)="run(s, p)"
                 >
                   {{ t("add") }}
                 </button>
-                <button
-                  type="button"
-                  class="bm-btn bm-btn-ghost bm-btn-sm"
-                  (click)="pending.set(null)"
-                >
-                  {{ t("cancel") }}
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  class="bm-btn bm-btn-sm"
-                  [disabled]="busy() || status()?.enqueuing"
-                  (click)="ask(scope)"
-                >
-                  <span class="bm-ico bm-ico-sm">{{
-                    scope === "imports" ? "history" : "refresh"
-                  }}</span>
-                  {{ t("button_" + scope) }}
-                </button>
-                <span class="hint">{{ t("hint_" + scope) }}</span>
               }
-            </div>
-          }
-        </div>
+              <button
+                type="button"
+                class="bm-btn bm-btn-ghost bm-btn-sm"
+                (click)="pending.set(null)"
+              >
+                {{ t("cancel") }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="bm-btn bm-btn-sm"
+                [disabled]="busy() || !ticked(s).length"
+                (click)="ask(s, 'queue')"
+              >
+                <span class="bm-ico bm-ico-sm">playlist_add</span>
+                {{ t("button_queue") }}
+              </button>
+              <button
+                type="button"
+                class="bm-btn bm-btn-sm"
+                [disabled]="busy() || !ticked(s).length"
+                (click)="ask(s, 'retry')"
+              >
+                <span class="bm-ico bm-ico-sm">refresh</span>
+                {{ t("button_retry") }}
+              </button>
+              <span class="hint">{{
+                ticked(s).length ? t("hint_actions") : t("no_types")
+              }}</span>
+            }
+          </div>
+          <p class="line muted">
+            {{
+              t("today", {
+                matched: (s.matchedToday | number),
+                looked: (s.lookedToday | number),
+              })
+            }}
+          </p>
+        } @else if (failed()) {
+          <p class="err">{{ t("unavailable") }}</p>
+        }
       </app-section-card>
     </ng-container>
   `,
@@ -198,11 +288,24 @@ type Scope = "imports" | "all";
       display: block;
       margin-bottom: var(--space-4);
     }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: var(--space-3);
       margin-bottom: var(--space-3);
+    }
+    .speed {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--fs-sm);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: var(--space-3);
+      margin-bottom: var(--space-2);
     }
     .num {
       display: block;
@@ -229,64 +332,72 @@ type Scope = "imports" | "all";
     .err {
       color: var(--danger-fg);
     }
-    .actions {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin-top: var(--space-3);
-    }
-    .action {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--fs-sm);
+    .warn {
+      color: var(--warn-fg, var(--text));
     }
     .hint {
       color: var(--text-muted);
       font-size: var(--fs-xs);
     }
-    .types {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin: var(--space-3) 0;
-      padding-top: var(--space-3);
-      border-top: 1px solid var(--border);
-    }
-    .types-title {
-      font-weight: 600;
+    table.types {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: var(--space-3);
       font-size: var(--fs-sm);
+    }
+    .types th {
+      text-align: left;
+      font-weight: 600;
+      font-size: var(--fs-xs);
+      color: var(--text-muted);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .types td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .types .n {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .types td.n .hint {
+      display: block;
+    }
+    .types tr.off td {
+      color: var(--text-muted);
     }
     .type {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      font-size: var(--fs-sm);
       cursor: pointer;
+      white-space: nowrap;
     }
-    .type-name {
-      min-width: 110px;
-    }
-    .warn {
-      color: var(--warn-fg, var(--text));
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin: var(--space-3) 0 var(--space-2);
+      font-size: var(--fs-sm);
     }
   `,
 })
 export class BacklogPanelComponent implements OnInit {
   private http = inject(HttpClient);
   private destroyRef = inject(DestroyRef);
+  private settings = inject(SettingsService);
 
-  readonly scopes: Scope[] = ["imports", "all"];
   readonly status = signal<BacklogStatus | null>(null);
   readonly failed = signal(false);
-  readonly pending = signal<Scope | null>(null);
+  readonly pending = signal<Action | null>(null);
   readonly preview = signal<number | null>(null);
   readonly busy = signal(false);
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
-
-  private settings = inject(SettingsService);
 
   ngOnInit(): void {
     timer(0, 10_000)
@@ -313,8 +424,40 @@ export class BacklogPanelComponent implements OnInit {
     return !s.types?.length || s.types.includes(type);
   }
 
-  count(s: BacklogStatus, type: string) {
-    return s.byType?.find((c) => c.type === type);
+  ticked(s: BacklogStatus): string[] {
+    return s.eligible.filter((ty) => this.chosen(s, ty));
+  }
+
+  count(s: BacklogStatus, type: string): TypeCount {
+    return (
+      s.byType?.find((c) => c.type === type) ?? {
+        type,
+        waiting: 0,
+        titles: 0,
+        noMatch: 0,
+        notQueued: 0,
+      }
+    );
+  }
+
+  blockedFor(s: BacklogStatus, type: string) {
+    return s.blocked?.find((b) => b.type === type) ?? null;
+  }
+
+  running(s: BacklogStatus): boolean {
+    return !s.paused && s.speed !== "off";
+  }
+
+  /** Speeds to offer; "off" only while it is the saved speed. */
+  speeds(s: BacklogStatus): string[] {
+    const all = ["slow", "normal", "custom"];
+    return s.speed === "off" ? ["off", ...all] : all;
+  }
+
+  typeNames(s: BacklogStatus, t: (key: string) => string): string {
+    return this.ticked(s)
+      .map((ty) => t("type." + ty))
+      .join(", ");
   }
 
   /** Saves the ticked types; all ticked is saved as "all" (empty). */
@@ -329,10 +472,26 @@ export class BacklogPanelComponent implements OnInit {
           ? NO_TYPES
           : ticked;
 
+    this.pending.set(null);
+    this.save({ "metadata_backlog.types": types });
+  }
+
+  /** Start unpauses, and turns a speed of "off" into normal. */
+  setRunning(s: BacklogStatus, on: boolean): void {
+    const set: Record<string, unknown> = { "metadata_backlog.paused": !on };
+    if (on && s.speed === "off") set["metadata_backlog.speed"] = "normal";
+    this.save(set);
+  }
+
+  setSpeed(speed: string): void {
+    this.save({ "metadata_backlog.speed": speed });
+  }
+
+  private save(set: Record<string, unknown>): void {
     this.saving.set(true);
     this.saveError.set(null);
     this.settings
-      .apply({ set: { "metadata_backlog.types": types } })
+      .apply({ set })
       .pipe(switchMap(() => this.fetch()))
       .subscribe({
         next: (fresh) => {
@@ -341,11 +500,7 @@ export class BacklogPanelComponent implements OnInit {
         },
         error: (e: unknown) => {
           this.saving.set(false);
-          this.saveError.set(
-            e instanceof HttpErrorResponse
-              ? ((e.error as { error?: string } | null)?.error ?? e.message)
-              : String(e),
-          );
+          this.saveError.set(errorText(e));
         },
       });
   }
@@ -365,31 +520,48 @@ export class BacklogPanelComponent implements OnInit {
     }
   }
 
-  ask(scope: Scope): void {
-    this.pending.set(scope);
+  ask(s: BacklogStatus, action: Action): void {
+    this.pending.set(action);
     this.preview.set(null);
     this.http
       .post<{ count: number }>("/api/metadata/backlog/enqueue", {
-        scope,
+        action,
+        types: this.ticked(s),
         preview: true,
       })
       .subscribe({
         next: (r) => this.preview.set(r.count),
-        error: () => this.pending.set(null),
+        error: (e: unknown) => {
+          this.pending.set(null);
+          this.saveError.set(errorText(e));
+        },
       });
   }
 
-  run(scope: Scope): void {
+  run(s: BacklogStatus, action: Action): void {
     this.busy.set(true);
     this.http
-      .post("/api/metadata/backlog/enqueue", { scope, preview: false })
+      .post("/api/metadata/backlog/enqueue", {
+        action,
+        types: this.ticked(s),
+        preview: false,
+      })
       .subscribe({
         next: () => {
           this.busy.set(false);
           this.pending.set(null);
-          this.status.update((s) => (s ? { ...s, enqueuing: true } : s));
+          this.status.update((st) => (st ? { ...st, enqueuing: true } : st));
         },
-        error: () => this.busy.set(false),
+        error: (e: unknown) => {
+          this.busy.set(false);
+          this.saveError.set(errorText(e));
+        },
       });
   }
+}
+
+function errorText(e: unknown): string {
+  return e instanceof HttpErrorResponse
+    ? ((e.error as { error?: string } | null)?.error ?? e.message)
+    : String(e);
 }

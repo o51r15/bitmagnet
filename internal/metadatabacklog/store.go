@@ -55,28 +55,15 @@ ON CONFLICT (info_hash) DO NOTHING`, reason, metadataagents.EligibleTypes(), has
 	return res.RowsAffected, res.Error
 }
 
-// Scope of a bulk enqueue.
-const (
-	ScopeImports = "imports" // torrents with at least one database-import source
-	ScopeAll     = "all"     // every unmatched torrent
-)
+// notQueuedSQL narrows unmatchedSQL to torrents not in the backlog yet.
+const notQueuedSQL = `
+  AND NOT EXISTS (SELECT 1 FROM metadata_backlog b WHERE b.info_hash = c.info_hash)`
 
-func scopeSQL(scope string) (string, error) {
-	switch scope {
-	case ScopeImports:
-		return ` AND EXISTS (SELECT 1 FROM torrents_torrent_sources s WHERE s.info_hash = c.info_hash AND s.source LIKE 'import-%')`, nil
-	case ScopeAll:
-		return "", nil
-	default:
-		return "", fmt.Errorf("unknown scope %q", scope)
-	}
-}
-
-// CountUnmatched reports how many torrents a bulk enqueue would add.
-func (s Store) CountUnmatched(ctx context.Context, scope string) (int64, error) {
-	extra, err := scopeSQL(scope)
-	if err != nil {
-		return 0, err
+// CountNotQueued reports how many unmatched torrents of the given types are
+// not in the backlog yet: what QueueUnmatched would add.
+func (s Store) CountNotQueued(ctx context.Context, types []string) (int64, error) {
+	if len(types) == 0 {
+		return 0, nil
 	}
 
 	db, err := s.DB.Get()
@@ -85,18 +72,16 @@ func (s Store) CountUnmatched(ctx context.Context, scope string) (int64, error) 
 	}
 
 	var n int64
-	err = db.WithContext(ctx).Raw(`SELECT count(DISTINCT c.info_hash)`+unmatchedSQL+extra+`
-  AND NOT EXISTS (SELECT 1 FROM metadata_backlog b WHERE b.info_hash = c.info_hash)`, metadataagents.EligibleTypes()).Scan(&n).Error
+	err = db.WithContext(ctx).Raw(`SELECT count(DISTINCT c.info_hash)`+unmatchedSQL+notQueuedSQL, types).Scan(&n).Error
 
 	return n, err
 }
 
-// EnqueueUnmatched adds every unmatched torrent in scope, and puts torrents
-// parked as no_match back in line.
-func (s Store) EnqueueUnmatched(ctx context.Context, scope, reason string) (int64, error) {
-	extra, err := scopeSQL(scope)
-	if err != nil {
-		return 0, err
+// QueueUnmatched adds every unmatched torrent of the given types that is not
+// in the backlog yet.
+func (s Store) QueueUnmatched(ctx context.Context, types []string, reason string) (int64, error) {
+	if len(types) == 0 {
+		return 0, nil
 	}
 
 	db, err := s.DB.Get()
@@ -106,29 +91,50 @@ func (s Store) EnqueueUnmatched(ctx context.Context, scope, reason string) (int6
 
 	res := db.WithContext(ctx).Exec(`
 INSERT INTO metadata_backlog (info_hash, content_type, reason)
-SELECT DISTINCT ON (c.info_hash) c.info_hash, c.content_type, ?`+unmatchedSQL+extra+`
-ON CONFLICT (info_hash) DO NOTHING`, reason, metadataagents.EligibleTypes())
-	if res.Error != nil {
-		return 0, res.Error
+SELECT DISTINCT ON (c.info_hash) c.info_hash, c.content_type, ?`+unmatchedSQL+notQueuedSQL+`
+ON CONFLICT (info_hash) DO NOTHING`, reason, types)
+
+	return res.RowsAffected, res.Error
+}
+
+// CountNoMatch reports how many torrents of the given types are parked as
+// no_match: what RetryNoMatch would put back in line.
+func (s Store) CountNoMatch(ctx context.Context, types []string) (int64, error) {
+	if len(types) == 0 {
+		return 0, nil
 	}
 
-	added := res.RowsAffected
+	db, err := s.DB.Get()
+	if err != nil {
+		return 0, err
+	}
 
-	if reason == ReasonRecheck {
-		// Ask the agents again rather than answer from remembered misses.
-		metadataagents.ForgetMisses()
+	var n int64
+	err = db.WithContext(ctx).Raw(`SELECT count(*) FROM metadata_backlog
+WHERE state = 'no_match' AND content_type IN ?`, types).Scan(&n).Error
 
-		re := db.WithContext(ctx).Exec(`UPDATE metadata_backlog
+	return n, err
+}
+
+// RetryNoMatch puts torrents of the given types parked as no_match back in
+// line, and has the agents ask again rather than answer from remembered misses.
+func (s Store) RetryNoMatch(ctx context.Context, types []string) (int64, error) {
+	if len(types) == 0 {
+		return 0, nil
+	}
+
+	db, err := s.DB.Get()
+	if err != nil {
+		return 0, err
+	}
+
+	metadataagents.ForgetMisses()
+
+	res := db.WithContext(ctx).Exec(`UPDATE metadata_backlog
 SET state = 'waiting', attempts = 0, next_attempt_at = now()
-WHERE state = 'no_match'`)
-		if re.Error != nil {
-			return added, re.Error
-		}
+WHERE state = 'no_match' AND content_type IN ?`, types)
 
-		added += re.RowsAffected
-	}
-
-	return added, nil
+	return res.RowsAffected, res.Error
 }
 
 // Due returns up to n torrents of the given content types whose next lookup is
@@ -262,14 +268,18 @@ FOR KEY SHARE SKIP LOCKED`, fmt.Sprintf("%d seconds", int(liveWaitGrace.Seconds(
 	return len(found) > 0, err
 }
 
-// Counts summarises the backlog.
+// Counts summarises the backlog of the given types.
 type Counts struct {
 	Waiting int64 `json:"waiting"`
 	Due     int64 `json:"due"`
 	NoMatch int64 `json:"noMatch"`
 }
 
-func (s Store) Counts(ctx context.Context) (Counts, error) {
+func (s Store) Counts(ctx context.Context, types []string) (Counts, error) {
+	if len(types) == 0 {
+		return Counts{}, nil
+	}
+
 	db, err := s.DB.Get()
 	if err != nil {
 		return Counts{}, err
@@ -280,7 +290,7 @@ func (s Store) Counts(ctx context.Context) (Counts, error) {
   count(*) FILTER (WHERE state = 'waiting') AS waiting,
   count(*) FILTER (WHERE state = 'waiting' AND next_attempt_at <= now()) AS due,
   count(*) FILTER (WHERE state = 'no_match') AS no_match
-FROM metadata_backlog`).Scan(&c).Error
+FROM metadata_backlog WHERE content_type IN ?`, types).Scan(&c).Error
 
 	return c, err
 }

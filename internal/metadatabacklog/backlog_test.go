@@ -95,12 +95,16 @@ func TestStoreLifecycle(t *testing.T) {
 		t.Fatalf("a torrent is held once, got %d new rows", n)
 	}
 
-	// Backfill of imports finds nothing new; re-check of everything adds the DHT one.
-	if c, _ := s.CountUnmatched(ctx, ScopeImports); c != 0 {
-		t.Errorf("imports preview = %d, want 0", c)
+	// Only the DHT torrent is not queued yet, and only when movies are asked for.
+	both := []string{"movie", "tv_show"}
+	if c, _ := s.CountNotQueued(ctx, both); c != 1 {
+		t.Errorf("not queued (movies, TV) = %d, want 1", c)
 	}
-	if c, _ := s.CountUnmatched(ctx, ScopeAll); c != 1 {
-		t.Errorf("all preview = %d, want 1", c)
+	if c, _ := s.CountNotQueued(ctx, []string{"tv_show"}); c != 0 {
+		t.Errorf("not queued (TV) = %d, want 0", c)
+	}
+	if c, _ := s.CountNotQueued(ctx, nil); c != 0 {
+		t.Errorf("not queued (no types) = %d, want 0", c)
 	}
 
 	due, err := s.Due(ctx, 10, []string{"movie", "tv_show"})
@@ -125,7 +129,7 @@ func TestStoreLifecycle(t *testing.T) {
 		t.Fatalf("settle: %d %v", matched, err)
 	}
 
-	c, _ := s.Counts(ctx)
+	c, _ := s.Counts(ctx, both)
 	if c.Waiting != 1 || c.Due != 0 || c.NoMatch != 0 {
 		t.Fatalf("after first settle: %+v (want 1 waiting, retry in 7 days)", c)
 	}
@@ -138,18 +142,38 @@ func TestStoreLifecycle(t *testing.T) {
 		}
 	}
 
-	if c, _ := s.Counts(ctx); c.NoMatch != 1 || c.Waiting != 0 {
+	if c, _ := s.Counts(ctx, both); c.NoMatch != 1 || c.Waiting != 0 {
 		t.Fatalf("after three misses: %+v (want 1 no_match)", c)
 	}
 
-	added, err := s.EnqueueUnmatched(ctx, ScopeAll, ReasonRecheck)
-	if err != nil || added != 2 {
-		t.Fatalf("re-check: %d %v (want hash(5) added + hash(2) back)", added, err)
+	// Retrying movies leaves the parked TV show alone.
+	if n, _ := s.CountNoMatch(ctx, []string{"movie"}); n != 0 {
+		t.Fatalf("no-match movies = %d, want 0", n)
+	}
+	if n, _ := s.RetryNoMatch(ctx, []string{"movie"}); n != 0 {
+		t.Fatalf("retry movies moved %d, want 0", n)
+	}
+	if n, _ := s.CountNoMatch(ctx, []string{"tv_show"}); n != 1 {
+		t.Fatalf("no-match TV = %d, want 1", n)
+	}
+	if n, err := s.RetryNoMatch(ctx, []string{"tv_show"}); err != nil || n != 1 {
+		t.Fatalf("retry TV: %d %v (want 1)", n, err)
+	}
+
+	if n, err := s.QueueUnmatched(ctx, []string{"tv_show"}, ReasonBackfill); err != nil || n != 0 {
+		t.Fatalf("queue TV: %d %v (want 0)", n, err)
+	}
+	if n, err := s.QueueUnmatched(ctx, both, ReasonBackfill); err != nil || n != 1 {
+		t.Fatalf("queue movies and TV: %d %v (want hash(5))", n, err)
+	}
+
+	if c, _ := s.Counts(ctx, []string{"movie"}); c.Waiting != 1 {
+		t.Fatalf("movie counts: %+v (want hash(5) waiting)", c)
 	}
 
 	// A deleted torrent leaves the backlog with it.
 	mustExec(t, db, `DELETE FROM torrents WHERE info_hash = ?`, hash(5))
-	if c, _ := s.Counts(ctx); c.Waiting != 1 {
+	if c, _ := s.Counts(ctx, both); c.Waiting != 1 {
 		t.Fatalf("after delete: %+v (want 1 waiting)", c)
 	}
 }

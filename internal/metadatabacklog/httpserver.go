@@ -29,15 +29,15 @@ type httpOption struct {
 // typeCountsTTL is how long the per-type counts are reused.
 const typeCountsTTL = 2 * time.Minute
 
-func (o *httpOption) typeCounts(ctx context.Context) []TypeCount {
+func (o *httpOption) typeCounts(ctx context.Context, types []string) []TypeCount {
 	o.typesMu.Lock()
 	defer o.typesMu.Unlock()
 
-	if time.Since(o.typesAt) < typeCountsTTL {
+	if time.Since(o.typesAt) < typeCountsTTL && sameTypes(o.typesMemo, types) {
 		return o.typesMemo
 	}
 
-	counts, err := o.store.CountsByType(ctx)
+	counts, err := o.store.CountsByType(ctx, types)
 	if err != nil {
 		o.logger.Warnw("metadata backlog: could not count by type", "error", err)
 		return o.typesMemo
@@ -48,59 +48,109 @@ func (o *httpOption) typeCounts(ctx context.Context) []TypeCount {
 	return counts
 }
 
+// forgetTypeCounts makes the next status count again, after torrents were added.
+func (o *httpOption) forgetTypeCounts() {
+	o.typesMu.Lock()
+	o.typesAt = time.Time{}
+	o.typesMu.Unlock()
+}
+
+func sameTypes(counts []TypeCount, types []string) bool {
+	if len(counts) != len(types) {
+		return false
+	}
+
+	for i, c := range counts {
+		if c.Type != types[i] {
+			return false
+		}
+	}
+
+	return true
+}
+
 func (*httpOption) Key() string { return "metadata_backlog_api" }
 
 type statusResponse struct {
+	// Counts cover the chosen types only: what lookups are working through.
 	Counts
 	Snapshot
-	Speed     string  `json:"speed"`
-	Paused    bool    `json:"paused"`
+	Speed  string `json:"speed"`
+	Paused bool   `json:"paused"`
+	// PerDay is the pace at this speed when running, paused or not.
 	PerDay    int     `json:"perDay"`
 	DaysLeft  float64 `json:"daysLeft,omitempty"`
 	Enqueuing bool    `json:"enqueuing"`
-	// Types are the content types chosen for backfill (empty: all); Eligible
-	// those an enabled agent looks up; ByType the backlog of each type.
+	// Types are the content types chosen for lookups (empty: all); Eligible
+	// those an enabled agent looks up; ByType the backlog of each eligible type.
 	Types    []string                      `json:"types"`
 	Eligible []string                      `json:"eligible"`
 	ByType   []TypeCount                   `json:"byType"`
 	Blocked  []metadataagents.BacklogBlock `json:"blocked"`
 }
 
+// Bulk actions on the backlog.
+const (
+	ActionQueue = "queue" // add unmatched torrents not in the backlog yet
+	ActionRetry = "retry" // put torrents parked as no_match back in line
+)
+
 type enqueueRequest struct {
-	// Scope: "imports" (backfill database imports) or "all" (re-check every unmatched torrent).
-	Scope string `json:"scope"`
-	// Preview only counts; nothing is added.
+	Action string `json:"action"`
+	// Types to act on; each must be one an agent looks up.
+	Types []string `json:"types"`
+	// Preview only counts; nothing changes.
 	Preview bool `json:"preview"`
+}
+
+// eligibleOnly keeps the requested types an agent looks up.
+func eligibleOnly(requested, eligible []string) []string {
+	out := []string{}
+	for _, t := range requested {
+		for _, e := range eligible {
+			if t == e {
+				out = append(out, t)
+				break
+			}
+		}
+	}
+
+	return out
 }
 
 func (o *httpOption) Apply(e *gin.Engine) error {
 	g := e.Group("/api/metadata/backlog")
 
 	g.GET("", func(c *gin.Context) {
-		counts, err := o.store.Counts(c.Request.Context())
+		cfg := o.trickle.Config()
+		eligible := metadataagents.EligibleTypes()
+		selected := cfg.Selected(eligible)
+
+		counts, err := o.store.Counts(c.Request.Context(), selected)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 
-		cfg := o.trickle.Config()
-		eligible := metadataagents.EligibleTypes()
+		running := cfg
+		running.Paused = false
+
 		resp := statusResponse{
 			Counts:    counts,
 			Snapshot:  o.trickle.Snapshot(),
 			Speed:     cfg.Speed,
 			Paused:    cfg.Paused,
-			PerDay:    cfg.PerDay(),
+			PerDay:    running.PerDay(),
 			Enqueuing: o.running.Load(),
 			Types:     append([]string{}, cfg.Types...),
 			Eligible:  eligible,
-			ByType:    o.typeCounts(c.Request.Context()),
+			ByType:    o.typeCounts(c.Request.Context(), eligible),
 			Blocked:   []metadataagents.BacklogBlock{},
 		}
 
 		if o.chain != nil {
-			blocked := o.chain.BacklogBlocked(c.Request.Context(), cfg.Selected(eligible))
-			for _, t := range cfg.Selected(eligible) {
+			blocked := o.chain.BacklogBlocked(c.Request.Context(), selected)
+			for _, t := range selected {
 				if b, ok := blocked[t]; ok {
 					resp.Blocked = append(resp.Blocked, b)
 				}
@@ -116,13 +166,24 @@ func (o *httpOption) Apply(e *gin.Engine) error {
 
 	g.POST("/enqueue", func(c *gin.Context) {
 		var req enqueueRequest
-		if err := c.ShouldBindJSON(&req); err != nil || (req.Scope != ScopeImports && req.Scope != ScopeAll) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "scope must be \"imports\" or \"all\""})
+		if err := c.ShouldBindJSON(&req); err != nil || (req.Action != ActionQueue && req.Action != ActionRetry) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "action must be \"queue\" or \"retry\""})
+			return
+		}
+
+		types := eligibleOnly(req.Types, metadataagents.EligibleTypes())
+		if len(types) == 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "choose at least one type a metadata server looks up"})
 			return
 		}
 
 		if req.Preview {
-			n, err := o.store.CountUnmatched(c.Request.Context(), req.Scope)
+			count := o.store.CountNotQueued
+			if req.Action == ActionRetry {
+				count = o.store.CountNoMatch
+			}
+
+			n, err := count(c.Request.Context(), types)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 				return
@@ -138,22 +199,27 @@ func (o *httpOption) Apply(e *gin.Engine) error {
 			return
 		}
 
-		reason := ReasonBackfill
-		if req.Scope == ScopeAll {
-			reason = ReasonRecheck
-		}
-
 		// Millions of rows can take a while: run it in the background.
 		go func() {
 			defer o.running.Store(false)
+			defer o.forgetTypeCounts()
 
-			n, err := o.store.EnqueueUnmatched(context.Background(), req.Scope, reason)
+			var (
+				n   int64
+				err error
+			)
+			if req.Action == ActionRetry {
+				n, err = o.store.RetryNoMatch(context.Background(), types)
+			} else {
+				n, err = o.store.QueueUnmatched(context.Background(), types, ReasonBackfill)
+			}
+
 			if err != nil {
-				o.logger.Errorw("metadata backlog: enqueue failed", "scope", req.Scope, "error", err)
+				o.logger.Errorw("metadata backlog: bulk action failed", "action", req.Action, "types", types, "error", err)
 				return
 			}
 
-			o.logger.Infow("metadata backlog: torrents added", "scope", req.Scope, "added", n)
+			o.logger.Infow("metadata backlog: torrents added", "action", req.Action, "types", types, "added", n)
 		}()
 
 		c.JSON(http.StatusAccepted, gin.H{"status": "started"})
