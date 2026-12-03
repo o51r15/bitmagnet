@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"slices"
 	"sync"
@@ -139,16 +140,8 @@ func (m *manager) flush(ctx context.Context) error {
 		if nullOid.Valid {
 			oid = uint32(nullOid.Int32)
 
-			obj, err := lobs.Open(ctx, oid, pgx.LargeObjectModeRead)
-			if err != nil {
-				return fmt.Errorf("failed to open large object for reading: %w", err)
-			}
-
-			_, err = bf.ReadFrom(obj)
-			obj.Close()
-
-			if err != nil {
-				return fmt.Errorf("failed to read current bloom filter: %w", err)
+			if err := readFilter(ctx, lobs, oid, bf); err != nil {
+				return err
 			}
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
@@ -164,8 +157,8 @@ func (m *manager) flush(ctx context.Context) error {
 		}
 	}
 
-	for _, hash := range hashes {
-		bf.Add(hash[:])
+	if err := addHashes(bf, hashes); err != nil {
+		return err
 	}
 
 	obj, err := lobs.Open(ctx, oid, pgx.LargeObjectModeWrite)
@@ -209,4 +202,53 @@ func (m *manager) flush(ctx context.Context) error {
 
 func (m *manager) shouldFlush() bool {
 	return len(m.buffer) >= m.maxBufferSize || time.Since(m.lastFlushedAt) >= m.maxFlushWait
+}
+
+// readFilter loads the saved filter into bf. It fails unless the whole object
+// was read: a filter loaded only in part (its header but not its cells, say
+// when the connection drops during shutdown) panics on the next Add, and
+// writing it back would replace the saved blocklist.
+func readFilter(ctx context.Context, lobs pgx.LargeObjects, oid uint32, bf *bloom.StableBloomFilter) error {
+	obj, err := lobs.Open(ctx, oid, pgx.LargeObjectModeRead)
+	if err != nil {
+		return fmt.Errorf("failed to open large object for reading: %w", err)
+	}
+	defer obj.Close()
+
+	size, err := obj.Seek(0, io.SeekEnd)
+	if err != nil {
+		return fmt.Errorf("failed to size the saved bloom filter: %w", err)
+	}
+
+	if _, err := obj.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("failed to rewind the saved bloom filter: %w", err)
+	}
+
+	n, err := bf.ReadFrom(obj)
+	if err != nil {
+		return fmt.Errorf("failed to read current bloom filter: %w", err)
+	}
+
+	if n != size || bf.Cells() == 0 {
+		return fmt.Errorf("saved bloom filter is incomplete: read %d of %d bytes, %d cells", n, size, bf.Cells())
+	}
+
+	return nil
+}
+
+// addHashes adds the hashes to bf, turning a panic inside the filter library
+// (an inconsistent filter) into an error so a flush fails instead of crashing
+// the process, and nothing is written back.
+func addHashes(bf *bloom.StableBloomFilter, hashes []protocol.ID) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("bloom filter is inconsistent: %v", r)
+		}
+	}()
+
+	for _, hash := range hashes {
+		bf.Add(hash[:])
+	}
+
+	return nil
 }

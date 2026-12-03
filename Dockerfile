@@ -19,10 +19,13 @@ FROM alpine:3.24
 RUN apk --update add \
     curl \
     iproute2-ss \
+    tini \
     && rm -rf /var/cache/apk/*
 
 COPY --from=build /build/bitmagnet /usr/bin/bitmagnet
 
-ENTRYPOINT ["bitmagnet"]
+# tini runs as PID 1 and reaps exited child processes (health checks and the
+# like); bitmagnet as PID 1 left them as zombies until the pids limit was hit.
+ENTRYPOINT ["/sbin/tini", "--", "bitmagnet"]
 # Starts the workers.enabled set (env WORKERS_ENABLED); pass --keys to choose explicitly.
 CMD ["worker", "run"]

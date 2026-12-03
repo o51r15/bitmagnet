@@ -30,7 +30,7 @@ type Row struct {
 	Enabled       bool      `gorm:"column:enabled" json:"enabled"`
 	Position      int       `gorm:"column:position" json:"position"`
 	RatePerSecond int       `gorm:"column:rate_per_second" json:"ratePerSecond"`
-	DailyCap      int       `gorm:"column:daily_cap" json:"dailyCap"`                 // calls a day for new torrents; 0 = no limit
+	DailyCap      int       `gorm:"column:daily_cap" json:"dailyCap"`                // calls a day for new torrents; 0 = no limit
 	BacklogCap    int       `gorm:"column:backlog_daily_cap" json:"backlogDailyCap"` // calls a day for backfill; 0 = no limit
 	TrustScore    bool      `gorm:"column:trust_server_score" json:"trustServerScore"`
 	CreatedAt     time.Time `gorm:"column:created_at;<-:create" json:"createdAt"`

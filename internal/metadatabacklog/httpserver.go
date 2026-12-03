@@ -21,7 +21,7 @@ type httpOption struct {
 	running atomic.Bool
 
 	// Counting every type of a large backlog takes a second or two: cached.
-	typesMu   sync.Mutex
+	typesMu       sync.Mutex
 	typesAt       time.Time
 	typesMemo     []TypeCount
 	typesCounting bool

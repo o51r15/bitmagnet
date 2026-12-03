@@ -30,11 +30,13 @@ func TestSameAsStored(t *testing.T) {
 		"matched to a title": func(tc *model.TorrentContent) {
 			tc.ContentSource, tc.ContentID = model.NewNullString("tmdb"), model.NewNullString("456")
 		},
-		"seeders changed":     func(tc *model.TorrentContent) { tc.Seeders = model.NewNullUint(11) },
-		"files arrived":       func(tc *model.TorrentContent) { tc.Size, tc.FilesCount = 2000, model.NewNullUint(3) },
-		"another episode":     func(tc *model.TorrentContent) { tc.Episodes = model.Episodes{1: {3: {}}} },
-		"language added":      func(tc *model.TorrentContent) { tc.Languages[model.Language("fr")] = struct{}{} },
-		"resolution parsed":   func(tc *model.TorrentContent) { tc.VideoResolution = model.NewNullVideoResolution(model.VideoResolutionV1080p) },
+		"seeders changed": func(tc *model.TorrentContent) { tc.Seeders = model.NewNullUint(11) },
+		"files arrived":   func(tc *model.TorrentContent) { tc.Size, tc.FilesCount = 2000, model.NewNullUint(3) },
+		"another episode": func(tc *model.TorrentContent) { tc.Episodes = model.Episodes{1: {3: {}}} },
+		"language added":  func(tc *model.TorrentContent) { tc.Languages[model.Language("fr")] = struct{}{} },
+		"resolution parsed": func(tc *model.TorrentContent) {
+			tc.VideoResolution = model.NewNullVideoResolution(model.VideoResolutionV1080p)
+		},
 		"published moved":     func(tc *model.TorrentContent) { tc.PublishedAt = tc.PublishedAt.Add(time.Hour) },
 		"release group found": func(tc *model.TorrentContent) { tc.ReleaseGroup = model.NewNullString("NTb") },
 	}

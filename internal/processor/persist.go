@@ -1,8 +1,12 @@
 package processor
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"database/sql/driver"
+	"slices"
+	"strings"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/database/dao"
 	"github.com/bitmagnet-io/bitmagnet/internal/model"
@@ -49,6 +53,8 @@ func (c processor) persist(ctx context.Context, payload persistPayload) error {
 			})
 		}
 	}
+
+	sortForPersist(contentsPtr, torrentContentsPtr, torrentTagsPtr, payload.deleteInfoHashes)
 
 	if len(payload.deleteInfoHashes) > 0 {
 		if blockErr := c.blockingManager.Block(ctx, payload.deleteInfoHashes, false); blockErr != nil {
@@ -107,5 +113,43 @@ func (c processor) persist(ctx context.Context, payload persistPayload) error {
 		}
 
 		return nil
+	})
+}
+
+// sortForPersist puts every row in key order before the transaction. Jobs
+// run concurrently and often share content (the same show for many episodes)
+// and torrents; written in classification order (and tags in map order, which
+// is random), two jobs could each hold a row the other needed: a deadlock. In
+// one fixed order a transaction only ever waits on rows ahead of those it holds.
+func sortForPersist(
+	contents []*model.Content,
+	torrentContents []*model.TorrentContent,
+	tags []*model.TorrentTag,
+	deleteInfoHashes []protocol.ID,
+) {
+	slices.SortFunc(contents, func(a, b *model.Content) int {
+		return cmp.Or(
+			strings.Compare(a.Type.String(), b.Type.String()),
+			strings.Compare(a.Source, b.Source),
+			strings.Compare(a.ID, b.ID),
+		)
+	})
+	slices.SortFunc(torrentContents, func(a, b *model.TorrentContent) int {
+		return cmp.Or(
+			bytes.Compare(a.InfoHash[:], b.InfoHash[:]),
+			strings.Compare(a.ID, b.ID),
+			strings.Compare(a.ContentType.ContentType.String(), b.ContentType.ContentType.String()),
+			strings.Compare(a.ContentSource.String, b.ContentSource.String),
+			strings.Compare(a.ContentID.String, b.ContentID.String),
+		)
+	})
+	slices.SortFunc(tags, func(a, b *model.TorrentTag) int {
+		return cmp.Or(
+			bytes.Compare(a.InfoHash[:], b.InfoHash[:]),
+			strings.Compare(a.Name, b.Name),
+		)
+	})
+	slices.SortFunc(deleteInfoHashes, func(a, b protocol.ID) int {
+		return bytes.Compare(a[:], b[:])
 	})
 }

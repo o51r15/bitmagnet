@@ -1,9 +1,11 @@
 package importer
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -306,6 +308,8 @@ func (i *activeImport) persistItems(items ...Item) error {
 		infoHashes = append(infoHashes, item.InfoHash)
 	}
 
+	sortForInsert(sources, torrents, torrentHints, torrentsTorrentSources)
+
 	newJob := processor.NewQueueJob
 	if i.info.NameOnly {
 		newJob = processor.NewImportQueueJob
@@ -473,4 +477,33 @@ func (i *activeImport) Close() error {
 	}
 
 	return i.errors.OrNil()
+}
+
+// sortForInsert puts every row in key order before the transaction. Imports
+// run concurrently (one per indexer, plus RSS and database imports), often with
+// the same torrents; written in arrival order, two of them could each hold a
+// row the other was waiting for, and Postgres aborted one as a deadlock. In one
+// fixed order a transaction can only wait on rows ahead of everything it holds.
+func sortForInsert(
+	sources []*model.TorrentSource,
+	torrents []*model.Torrent,
+	hints []*model.TorrentHint,
+	links []*model.TorrentsTorrentSource,
+) {
+	slices.SortFunc(sources, func(a, b *model.TorrentSource) int {
+		return strings.Compare(a.Key, b.Key)
+	})
+	slices.SortFunc(torrents, func(a, b *model.Torrent) int {
+		return bytes.Compare(a.InfoHash[:], b.InfoHash[:])
+	})
+	slices.SortFunc(hints, func(a, b *model.TorrentHint) int {
+		return bytes.Compare(a.InfoHash[:], b.InfoHash[:])
+	})
+	slices.SortFunc(links, func(a, b *model.TorrentsTorrentSource) int {
+		if c := bytes.Compare(a.InfoHash[:], b.InfoHash[:]); c != 0 {
+			return c
+		}
+
+		return strings.Compare(a.Source, b.Source)
+	})
 }
