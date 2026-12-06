@@ -3,6 +3,10 @@
 // main does all the writing. Set MAIN_URL and NODE_TOKEN (from Settings ›
 // Network › DHT nodes on the main).
 //
+// Behind a VPN that forwards a port (Gluetun), set DHT_SERVER_PORT_FILE to the
+// file holding it and the node listens there, so other DHT nodes can reach it;
+// it restarts itself if the VPN forwards a different port.
+//
 // The node follows the main's settings. When the main pauses it or changes
 // its crawl speed, the node sends what it has buffered and exits, and the
 // container's restart policy starts it again with the new settings.
@@ -12,6 +16,7 @@ import (
 	"context"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/bitmagnet-io/bitmagnet/internal/app/cli/hooks"
@@ -22,6 +27,7 @@ import (
 	"github.com/bitmagnet-io/bitmagnet/internal/logging/loggingfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/dhtfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/ktable"
+	"github.com/bitmagnet-io/bitmagnet/internal/protocol/dht/server"
 	"github.com/bitmagnet-io/bitmagnet/internal/protocol/metainfo/metainfofx"
 	"github.com/bitmagnet-io/bitmagnet/internal/validation/validationfx"
 	"github.com/bitmagnet-io/bitmagnet/internal/version"
@@ -44,16 +50,71 @@ type Env struct {
 	MainURL string
 	Token   string
 	Buffer  int
+	// PortFile, when set (DHT_SERVER_PORT_FILE), names a file holding the
+	// port to listen on: a VPN's forwarded port, such as Gluetun's
+	// /tmp/gluetun/forwarded_port. Port is the port read from it at start.
+	PortFile string
+	Port     uint16
 }
 
 func ReadEnv() Env {
-	e := Env{MainURL: os.Getenv("MAIN_URL"), Token: os.Getenv("NODE_TOKEN"), Buffer: dhtnodes.DefaultBuffer}
+	e := Env{
+		MainURL:  os.Getenv("MAIN_URL"),
+		Token:    os.Getenv("NODE_TOKEN"),
+		Buffer:   dhtnodes.DefaultBuffer,
+		PortFile: os.Getenv("DHT_SERVER_PORT_FILE"),
+	}
 	if n, err := strconv.Atoi(os.Getenv("NODE_BUFFER")); err == nil && n > 0 {
 		e.Buffer = n
 	}
 
 	return e
 }
+
+// readPort reads a port from path: the file's digits, 1-65535. A missing or
+// empty file (Gluetun empties it while it renews the forwarding) is not a port.
+func readPort(path string) (uint16, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false
+	}
+
+	n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || n < 1 || n > 65535 {
+		return 0, false
+	}
+
+	return uint16(n), true
+}
+
+// waitForPort waits up to timeout for path to hold a port.
+func waitForPort(path string, timeout, every time.Duration) (uint16, bool) {
+	deadline := time.Now().Add(timeout)
+
+	for {
+		if p, ok := readPort(path); ok {
+			return p, true
+		}
+
+		if time.Now().After(deadline) {
+			return 0, false
+		}
+
+		time.Sleep(every)
+	}
+}
+
+// portChanged reports a port in path other than current; an empty or
+// unreadable file is no change.
+func portChanged(path string, current uint16) (uint16, bool) {
+	p, ok := readPort(path)
+
+	return p, ok && p != current
+}
+
+// portWatchInterval is how often a node listening on a forwarded port checks
+// whether the VPN forwarded a different one.
+const portWatchInterval = 30 * time.Second
 
 func Version() string {
 	switch {
@@ -89,6 +150,14 @@ func options(env Env) fx.Option {
 			dhtcrawler.NewDiscoveredNodes,
 			dhtcrawler.New,
 		),
+		// Listen on the VPN's forwarded port, when the node is given one.
+		fx.Decorate(func(c server.Config) server.Config {
+			if env.Port != 0 {
+				c.Port = env.Port
+			}
+
+			return c
+		}),
 		fx.Decorate(func(c logging.Config) logging.Config {
 			if os.Getenv("LOG_LEVEL") == "" {
 				c.Level = "info"
@@ -164,6 +233,7 @@ type runParams struct {
 	KTable     ktable.Table
 	Logger     *zap.SugaredLogger
 	Hooks      hooks.AttachedHooks
+	Env        Env
 }
 
 // fatalDelay is how long a refused node waits before exiting.
@@ -216,6 +286,12 @@ func run(p runParams) {
 			}()
 
 			go heartbeat(ctx, p, log, started, crawling, stop)
+
+			if p.Env.PortFile != "" {
+				log.Infow("listening on the forwarded port", "port", p.Env.Port, "file", p.Env.PortFile)
+
+				go watchPort(ctx, p.Env, stop)
+			}
 
 			return nil
 		},
@@ -297,6 +373,24 @@ func heartbeat(
 	}
 }
 
+// watchPort restarts the node when the VPN forwards a different port: it sends
+// its buffer and exits, and the container's restart policy starts it on the
+// new port (as for a change of crawl speed).
+func watchPort(ctx context.Context, env Env, stop func(int, string, ...any)) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(portWatchInterval):
+		}
+
+		if p, changed := portChanged(env.PortFile, env.Port); changed {
+			stop(0, "the forwarded port changed; restarting to listen on it", "from", env.Port, "to", p)
+			return
+		}
+	}
+}
+
 // Main runs node mode and exits.
 func Main() {
 	env := ReadEnv()
@@ -304,6 +398,17 @@ func Main() {
 		_, _ = os.Stderr.WriteString("bitmagnet dht-node: set MAIN_URL (the main install, e.g. http://192.168.1.10:3333) " +
 			"and NODE_TOKEN (from Settings › Network › DHT nodes on the main)\n")
 		os.Exit(2)
+	}
+
+	if env.PortFile != "" {
+		p, ok := waitForPort(env.PortFile, 5*time.Minute, 2*time.Second)
+		if !ok {
+			_, _ = os.Stderr.WriteString("bitmagnet dht-node: no port in DHT_SERVER_PORT_FILE " + env.PortFile +
+				" after 5 minutes; is the VPN forwarding a port?\n")
+			os.Exit(1)
+		}
+
+		env.Port = p
 	}
 
 	New(env).Run()
