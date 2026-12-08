@@ -32,14 +32,53 @@ func retryAfter(_ *resty.Client, r *resty.Response) (time.Duration, error) {
 	return 0, nil
 }
 
+// lazyRetryAfter is how long a failed setup (e.g. a DNS hiccup while the API key is checked)
+// is answered from memory before setup is tried again.
+const lazyRetryAfter = time.Minute
+
 // requesterLazy defers instantiation of the requester (and possible failure) until the first request is made,
-// avoiding failure when the TMDB client is not needed.
+// avoiding failure when the TMDB client is not needed. Only a successful setup is kept: a failed one is
+// retried after lazyRetryAfter, so a network blip at startup doesn't disable TMDB until the next restart.
 type requesterLazy struct {
-	once      sync.Once
+	mu        sync.Mutex
 	config    Config
 	logger    *zap.SugaredLogger
 	err       error
+	retryAt   time.Time
 	requester Requester
+}
+
+func (r *requesterLazy) get(ctx context.Context) (Requester, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.requester != nil {
+		return r.requester, nil
+	}
+
+	if r.err != nil && time.Now().Before(r.retryAt) {
+		return nil, r.err
+	}
+
+	requester, err := newRequester(ctx, r.config, r.logger)
+	if err != nil {
+		if r.err == nil {
+			r.logger.Warnw("TMDB setup failed; will try again", "error", err, "retryIn", lazyRetryAfter)
+		}
+
+		r.err = err
+		r.retryAt = time.Now().Add(lazyRetryAfter)
+
+		return nil, err
+	}
+
+	if r.err != nil {
+		r.logger.Infow("TMDB setup succeeded after an earlier failure")
+	}
+
+	r.requester, r.err = requester, nil
+
+	return requester, nil
 }
 
 func (r *requesterLazy) Request(
@@ -48,15 +87,12 @@ func (r *requesterLazy) Request(
 	queryParams map[string]string,
 	result interface{},
 ) (*resty.Response, error) {
-	r.once.Do(func() {
-		r.requester, r.err = newRequester(ctx, r.config, r.logger)
-	})
-
-	if r.err != nil {
-		return nil, r.err
+	requester, err := r.get(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	return r.requester.Request(ctx, path, queryParams, result)
+	return requester.Request(ctx, path, queryParams, result)
 }
 
 func newRequester(ctx context.Context, config Config, logger *zap.SugaredLogger) (Requester, error) {
