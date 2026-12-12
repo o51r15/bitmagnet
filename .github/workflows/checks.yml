@@ -53,9 +53,6 @@ jobs:
   golangci:
     name: golangci-lint (new issues)
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,9 +67,9 @@ jobs:
           # Built with the Go above, so it understands this module's Go version.
           install-mode: goinstall
           version: v2.16.0
-          # About 290 older style issues are still open (ROADMAP); fail only on new ones.
-          only-new-issues: true
-          args: --timeout=15m
+          # About 290 older style issues are still open (ROADMAP). Fail only on issues in
+          # code changed since the 1.0.0 baseline (c554b14); move it forward as they are fixed.
+          args: --timeout=15m --new-from-rev=c554b14f78154e3d1cf0d2062d13f25a0a8cb44b
 
   webui:
     name: Web UI build, tests and lint
