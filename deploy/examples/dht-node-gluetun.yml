@@ -22,9 +22,13 @@ services:
       WIREGUARD_PRIVATE_KEY: "your-key"
       # Lets the node reach the main: your LAN and Tailscale's range.
       FIREWALL_OUTBOUND_SUBNETS: "192.168.1.0/24,100.64.0.0/10"
-      # If your provider forwards a port, put it here and set
-      # DHT_SERVER_PORT on the node to the same number.
-      # FIREWALL_VPN_INPUT_PORTS: "3334"
+      # If your provider forwards a port (ProtonVPN, PIA and others), turn it
+      # on: gluetun writes the port to a file, the node listens on it and
+      # other DHT peers can reach it. Also set DHT_SERVER_PORT_FILE below.
+      # VPN_PORT_FORWARDING: "on"
+      # VPN_PORT_FORWARDING_STATUS_FILE: "/tmp/gluetun/forwarded_port"
+    volumes:
+      - gluetun_data:/tmp/gluetun
 
   bitmagnet-dht-node:
     image: ghcr.io/o51r15/bitmagnet:latest
@@ -37,3 +41,11 @@ services:
     environment:
       MAIN_URL: "http://192.168.1.10:3333"
       NODE_TOKEN: "paste-the-node-token-here"
+      # With port forwarding on: listen on the forwarded port, and restart on
+      # the new one when the VPN changes it.
+      # DHT_SERVER_PORT_FILE: "/tmp/gluetun/forwarded_port"
+    volumes:
+      - gluetun_data:/tmp/gluetun:ro
+
+volumes:
+  gluetun_data:

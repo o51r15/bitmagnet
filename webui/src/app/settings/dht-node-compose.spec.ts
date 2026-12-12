@@ -52,6 +52,13 @@ describe("DHT node compose generator", () => {
     expect(y).toContain(tokenPlaceholder);
     // the node publishes no ports of its own behind the VPN
     expect(y).not.toContain("/udp");
+    // the forwarded port reaches the node through gluetun's shared folder
+    expect(y).toContain("- gluetun_data:/tmp/gluetun\n");
+    expect(y).toContain("- gluetun_data:/tmp/gluetun:ro");
+    expect(y).toContain(
+      '# DHT_SERVER_PORT_FILE: "/tmp/gluetun/forwarded_port"',
+    );
+    expect(y).not.toContain("FIREWALL_VPN_INPUT_PORTS");
   });
 
   it("guesses the main URL from the page", () => {
