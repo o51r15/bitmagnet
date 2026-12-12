@@ -919,6 +919,13 @@ restart.
 - **Bulk writes with COPY** for imports. Imports run at about 2,000 rows a second today; Postgres
   COPY into a staging table could be several times faster for dumps of tens of millions of rows.
 - **Second-opinion matching**: optionally ask a second agent to confirm a match before keeping it.
+- **CI: code generation check.** The pinned gqlgen (v0.17.64) and mockery (v2.52.1) crash under
+  Go 1.27 ("package without types"), so the job that regenerated code and checked nothing changed
+  is off. Upgrade both (and protoc-gen-go), regenerate, and turn the job back on.
+- **CI: golangci-lint backlog.** About 290 older issues (2026-12): mostly paralleltest, goconst,
+  tagalign and wsl style; a few dead functions (classifier Levenshtein helpers, dbimport `busy`).
+  None found that changes behaviour. CI fails only on new issues until they are cleared. The
+  config still enables `wsl`, deprecated in golangci-lint 2.2 for `wsl_v5`.
 
 - **Resource monitor** — show RAM, CPU and disk I/O next to Crawl speed and on the System page, so
   it is easy to tell when the crawler is set too high. The main app can read its own container's

@@ -31,6 +31,14 @@ module.exports = function (config) {
     },
     reporters: ["progress", "kjhtml"],
     browsers: ["ChromeHeadless"],
+    // CI runners (Ubuntu 24.04) don't allow Chrome's sandbox; `npm test --
+    // --browsers=ChromeHeadlessCI` there.
+    customLaunchers: {
+      ChromeHeadlessCI: {
+        base: "ChromeHeadless",
+        flags: ["--no-sandbox"],
+      },
+    },
     restartOnFileChange: true,
   });
 };
