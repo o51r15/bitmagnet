@@ -32,7 +32,9 @@ describe("shared UI blocks", () => {
   });
 
   it("page header shows title, subtitle and projected actions", () => {
-    expect(el.querySelector(".bm-page-title")?.textContent).toContain("Sources");
+    expect(el.querySelector(".bm-page-title")?.textContent).toContain(
+      "Sources",
+    );
     expect(el.querySelector(".bm-page-sub")?.textContent).toContain(
       "Where torrents",
     );

@@ -11,6 +11,8 @@ export type Tone = "ok" | "warn" | "danger" | "info" | "neutral" | "violet";
 @Component({
   selector: "app-status-chip",
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // No whitespace between the badge, its dot and the content.
+  // prettier-ignore
   template: `<span class="bm-badge bm-badge-{{ tone() }}"
     >@if (dot()) {
       <span class="bm-dot bm-dot-{{ tone() }}"></span>
