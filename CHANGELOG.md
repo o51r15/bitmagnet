@@ -7,8 +7,61 @@ and the commit that implements the fix.
 
 ## [Unreleased]
 
-Modernization phases 0–6: safety net, toolchain, zero-config boot, settings in the UI, login,
-setup wizard, a redesigned web UI, and settings that apply without a restart.
+## [1.0.0] — 2026-12-12
+
+The first release of the modernized fork: modernization phases 0–6 (safety net, toolchain,
+zero-config boot, settings in the UI, login, setup wizard, a redesigned web UI, live settings),
+metadata agents and a rebuilt import, remote DHT nodes, and a round of stability fixes found by
+running it in production.
+
+### Stability, search and metadata (late 2026)
+
+#### Fixed
+
+- **Zombie processes.** The image runs `tini` as PID 1, so the processes left by health checks
+  are reaped instead of piling up until the container hits its process limit.
+- **Deadlocks between imports and the classifier.** Imports and the queue processor now write
+  rows in key order, and the source triggers write in source order, so two writers can no longer
+  lock the same rows in opposite orders and abort each other.
+- **Block list flush.** A flush never panics, and a saved filter that reads back short or empty is
+  no longer written over the good one.
+- **Shutdown.** Metadata usage counts are saved before the database pool closes.
+- **Slow queries on small sources.** Postgres planned some queries once for all values; "newest
+  torrents from a small source" became a minutes-long walk of every torrent and froze the UI.
+  Every query is now planned with its actual values (`plan_cache_mode=force_custom_plan`).
+- **Settings that reverted.** After a save the Settings page showed the value from startup, and
+  its next save wrote that old value back (RSS feeds vanished, edits reverted). Values are now
+  reported as stored, and importing `config.yml` no longer overwrites values saved since startup.
+  An RSS feed dialog saves only its own change onto the current list.
+- **Metadata agent errors no longer fail classification.** The chain skips a failing agent and
+  still asks the ones after it; an unmatched torrent is looked up again in 15 minutes. Five errors
+  in a row pause the agent (10 minutes, doubling to an hour), shown under Settings › Metadata.
+- **TMDB after a network blip.** A failed TMDB setup is retried after a minute instead of leaving
+  TMDB off until the next restart.
+- **Torznab capabilities** answer without the API key, so bitmagnet recognises its own feed in
+  Prowlarr and never offers it as a source.
+- A DHT node clears its last error once the main answers again. Workers chosen with
+  `worker run --keys` show as locked in Settings.
+
+#### Added
+
+- **DHT nodes behind a forwarded VPN port.** Set `DHT_SERVER_PORT_FILE` to the file where gluetun
+  writes its forwarded port; the node listens there, so other DHT peers can reach it, and restarts
+  on the new port when the VPN changes it. The generated gluetun compose file and
+  `deploy/examples/dht-node-gluetun.yml` include it.
+- **Fast source-filtered search.** Each source keeps its torrents' published dates, so a search
+  limited to a source scans only its own range; small sources get exact counts.
+- **Lookup backlog by content type**: per-type counts on a redesigned card (counted in the
+  background, so the card loads at once), Start/Pause and speed on the card, backfill by type,
+  and per-server daily limits.
+- Classification and title matching improvements from a review of real unmatched torrents.
+- Metadata agents show whether a key is saved and can remove it.
+
+#### Changed
+
+- One switch for this container's DHT crawler, under Sources › DHT.
+- The language picker is hidden and the UI is English until the translations cover this fork's
+  pages (the files are kept).
 
 ### This fork's own identity, and UI fixes (2026)
 

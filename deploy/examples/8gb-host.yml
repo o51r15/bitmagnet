@@ -1,5 +1,5 @@
-# Tuned example for an 8 GB host running bitmagnet alongside other services
-# (the fork author's production layout). For a first install use the plain
+# Tuned example for an 8 GB host running bitmagnet alongside other services.
+# For a first install use the plain
 # docker-compose.yml in the repository root instead.
 
 services:
