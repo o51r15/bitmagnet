@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in this fork doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This tracker is for the o51r15/bitmagnet fork, which has diverged a lot from the original project. Please report problems here and not to upstream or its Discord.
+
+        Before pasting logs or screenshots, remove info hashes, torrent names, API keys, node tokens and anything else you wouldn't want public.
+  - type: checkboxes
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues for this problem
+          required: true
+        - label: I removed info hashes, tokens and keys from anything I attached
+          required: true
+  - type: textarea
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What you expected
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See ...
+  - type: input
+    attributes:
+      label: bitmagnet version
+      description: From the System page, or the image tag you run.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Setup
+      description: How it runs (compose, behind a VPN, with DHT nodes), your browser for web UI problems, and any settings you changed that might matter (Settings › Advanced lists them).
+  - type: textarea
+    attributes:
+      label: Logs
+      description: From System › Logs or `docker logs bitmagnet`. Redact first.
+      render: text

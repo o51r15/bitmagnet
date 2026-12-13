@@ -1,48 +1,30 @@
-<div align="center">
-
-<img src=".github/assets/bitmagnet-mark.svg" alt="bitmagnet" width="120">
-
 # bitmagnet
 
-**Your own torrent search engine: crawl the BitTorrent DHT, identify what you find, search it from a web UI or Prowlarr.**
+A self-hosted torrent search engine. It crawls the BitTorrent DHT, works out what each torrent is, and lets you search the results from a web UI or from Prowlarr, Sonarr and Radarr as a Torznab indexer.
 
-A stability-hardened, actively developed fork of [bitmagnet](https://github.com/bitmagnet-io/bitmagnet), set up entirely from the web UI.
+This is a fork of [bitmagnet-io/bitmagnet](https://github.com/bitmagnet-io/bitmagnet). Upstream is alpha software that tends to lock up its host under sustained load; this fork started by fixing that and has since added setup from the web UI, more torrent sources and more metadata providers. It is not affiliated with the upstream project, so please report problems [here](https://github.com/o51r15/bitmagnet/issues) rather than there. [Fork Changes](https://github.com/o51r15/bitmagnet/wiki/Fork-Changes) on the wiki lists everything that differs.
 
-[![GitHub last commit](https://img.shields.io/github/last-commit/o51r15/bitmagnet)](https://github.com/o51r15/bitmagnet)
-[![Latest Release](https://img.shields.io/github/v/release/o51r15/bitmagnet?color=indigo)](https://github.com/o51r15/bitmagnet/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Go](https://img.shields.io/badge/go-1.27-blue.svg)](https://go.dev/)
+<!-- screenshots -->
 
-</div>
+## What it does
 
----
+bitmagnet joins the DHT, the peer-to-peer network torrent clients use to find each other, and collects the torrents people are sharing. It classifies each one (movie, episode, ebook, music, software and so on), matches it against TMDB and other metadata services, and stores the result in a Postgres database you own. Prowlarr indexers, RSS feeds and old database dumps can feed the same index.
 
-> **Active fork.** Upstream bitmagnet is alpha software that tends to lock up its host under sustained load. This fork fixed that first, then kept going: setup in the browser, Prowlarr and RSS sources, bulk imports, metadata from servers you choose, and DHT crawling from other machines. It is not affiliated with the upstream project; report problems [here](https://github.com/o51r15/bitmagnet/issues), not there. See [Fork Changes](https://github.com/o51r15/bitmagnet/wiki/Fork-Changes) for the full list.
+What the fork adds:
 
-## What It Does
+- Stability fixes for the upstream lockups: indexed queue polling, a cap on DHT queries in flight, queue backpressure, network recovery, ordered writes so importers and the classifier can't deadlock, zombie process reaping and a database size limit.
+- A first-run wizard (login, TMDB key, storage, Prowlarr) and a Settings page for everything else. Most settings apply as soon as you save.
+- Prowlarr in both directions: crawl your Prowlarr indexers into the local index, and add bitmagnet to Prowlarr in one click.
+- RSS and Torznab feeds polled on a schedule.
+- Bulk import of RARBG, Pirate Bay, magnetico and other dumps (CSV, JSON, SQL, SQLite, gzip or bzip2) from the web UI, with a preview and a way to remove an import later.
+- Metadata from TMDB plus Plex-format and Audiobookshelf-format servers (TheTVDB, ThePornDB, Goodreads, Audible and others), in the order you choose, with per-server rate and daily limits. Imported torrents are looked up slowly in the background so a large import doesn't flood a metadata service.
+- Remote DHT nodes, so the crawler can run on another machine, behind a VPN or over Tailscale. The main install keeps the only database.
+- Storage controls: a database size limit and per-source trim rules with a dry run.
+- An optional login and API key, a reworked web UI with light and dark themes that works on a phone, a log viewer that masks secrets, and a notice when a new image is available.
 
-bitmagnet joins the BitTorrent DHT, the peer-to-peer network torrent clients use to find each other, and collects the torrents people are sharing. It works out what each one is (a movie, an episode, an ebook, music, software), matches it to TMDB and other metadata services, and keeps it all in your own searchable index.
+## Quick start
 
-You search it in the web UI, or add it to Prowlarr, Sonarr and Radarr as a Torznab indexer that no one can take down. Prowlarr indexers, RSS feeds and old database dumps can feed the same index.
-
-## Features
-
-- **Runs for months, not hours** — the upstream crash-and-lockup cycle is fixed: indexed queue polling, a UDP query cap, queue backpressure, DHT network recovery, no deadlocks between writers, zombie reaping, and a database size guard
-- **Set up in the browser** — a first-run wizard (login, TMDB key, storage, Prowlarr), and every common setting on one Settings page; most apply the moment you save
-- **Prowlarr in both directions** — crawl your Prowlarr indexers into a local index that survives indexer outages, and add bitmagnet to Prowlarr in one click
-- **RSS and Torznab feeds** — polled on a schedule; info hashes found in magnets, Torznab attributes, ezRSS blocks or bare GUIDs
-- **Bulk import** — RARBG, Pirate Bay, magnetico and other dumps (CSV, JSON, SQL, SQLite, gzip/bzip2) from the web UI, with a preview, progress, history and one-click removal
-- **Metadata agents** — TMDB plus Plex-format and Audiobookshelf-format servers (TheTVDB, ThePornDB, Goodreads, Audible…) in the order you choose, with per-server speed and daily limits
-- **A gentle lookup backlog** — imported torrents are named at once and looked up slowly in the background, so millions of rows never flood a metadata service
-- **Remote DHT nodes** — crawl from other machines, behind a VPN or over Tailscale, with forwarded-port support for gluetun; the main install keeps the only database
-- **Storage you control** — a size limit, per-source trim rules with a dry run, and protection for Prowlarr and imported torrents
-- **Built for people, not just operators** — optional login and API key, a redesigned UI with dark and light themes that works on a phone, a log viewer with secrets masked, and a notice when a new image is out
-
-## Quick Start
-
-### Docker Compose (recommended)
-
-1. Save this as `docker-compose.yml` (it is also [in the repository](docker-compose.yml)):
+1. Save this as `docker-compose.yml` (the same file is [in the repository](docker-compose.yml)):
 
 ```yaml
 services:
@@ -89,66 +71,50 @@ services:
 docker compose up -d
 ```
 
-3. Open **http://localhost:3333**. The setup wizard walks you through a login, a TMDB key, storage and Prowlarr; every step can be skipped. Torrents from the DHT start appearing within minutes.
+3. Open `http://localhost:3333`. The setup wizard asks for a login, a TMDB key, storage limits and your Prowlarr details; you can skip any step. Torrents from the DHT start showing up within a few minutes.
 
-No config file and no `command:` are needed. Database migrations run on start.
+No config file or `command:` is needed, and database migrations run on start.
 
-> **Updating:** `docker compose pull && docker compose up -d`. Pin a release with `ghcr.io/o51r15/bitmagnet:v1.0.0`.
+To update, run `docker compose pull && docker compose up -d`. To stay on a release, pin the image tag, for example `ghcr.io/o51r15/bitmagnet:v1.0.0`.
 
-> **Crawling the DHT shows your IP address to other peers.** To crawl through a VPN, run the crawler as a [DHT node behind gluetun](https://github.com/o51r15/bitmagnet/wiki/Remote-DHT-Nodes).
+Crawling the DHT shows your IP address to other peers, the same as any torrent client. To crawl through a VPN, run the crawler as a [DHT node behind gluetun](https://github.com/o51r15/bitmagnet/wiki/Remote-DHT-Nodes).
 
-## Backup & Restore
+## Backup and restore
 
-Everything bitmagnet knows lives in Postgres, settings included. Back up with `pg_dump` from the database container:
+Everything bitmagnet knows, settings included, is in Postgres. Back it up with `pg_dump` from the database container:
 
 ```bash
 docker exec bitmagnet-postgres pg_dump -U postgres -Fc bitmagnet > bitmagnet.dump
 ```
 
-Stop bitmagnet before a restore. Restoring, scheduling and moving to a new host are covered in [Backup and Restore](https://github.com/o51r15/bitmagnet/wiki/Backup-and-Restore).
+Stop bitmagnet before restoring. Restores, scheduled backups and moving to a new host are covered in [Backup and Restore](https://github.com/o51r15/bitmagnet/wiki/Backup-and-Restore).
 
 ## Configuration
 
-Most settings live in the app (**Settings**). These are the Docker environment variables you are most likely to need:
+Most settings are in the app under Settings. These are the environment variables you are most likely to need:
 
-| Setting                           | Required | Default            | Description                                                            |
-| --------------------------------- | -------- | ------------------ | ---------------------------------------------------------------------- |
-| `POSTGRES_HOST`                   | **Yes**  | `localhost`        | Postgres hostname (`postgres` in the compose file above)               |
-| `POSTGRES_PASSWORD`               | **Yes**  | —                  | Must match the Postgres container's password                           |
-| `TZ`                              | No       | —                  | `UTC` keeps timestamps in the UI correct                               |
-| `TMDB_API_KEY`                    | No       | shared key         | Your own free key from themoviedb.org gives faster, steadier matching |
-| `STORAGE_GUARD_MAX_DATABASE_SIZE` | No       | `0` (off)          | e.g. `200GB`: pause new DHT torrents at this database size             |
-| `LOG_LEVEL`                       | No       | `warn`             | `info` for everyday detail, `debug` when troubleshooting               |
-| `WORKERS_ENABLED`                 | No       | all six workers    | Which parts run in this container; leave out `dht_crawler` to crawl only from DHT nodes |
-| `AUTH_METHOD`                     | No       | —                  | `none` turns the login off, for a forgotten password                   |
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `POSTGRES_HOST` | yes | `localhost` | Postgres hostname (`postgres` in the compose file above) |
+| `POSTGRES_PASSWORD` | yes | | Must match the Postgres container's password |
+| `TZ` | no | | `UTC` keeps timestamps in the UI correct |
+| `TMDB_API_KEY` | no | shared key | Your own free key from themoviedb.org gives faster, steadier matching |
+| `STORAGE_GUARD_MAX_DATABASE_SIZE` | no | `0` (off) | For example `200GB`: stop adding DHT torrents at this database size |
+| `LOG_LEVEL` | no | `warn` | `info` for everyday detail, `debug` when troubleshooting |
+| `WORKERS_ENABLED` | no | all six workers | Which parts run in this container; leave out `dht_crawler` to crawl only from DHT nodes |
+| `AUTH_METHOD` | no | | `none` turns the login off, for a forgotten password |
 
-Every setting has an environment variable, and a value set there is locked in the UI. The full list, with defaults and which settings apply without a restart, is in [Configuration](https://github.com/o51r15/bitmagnet/wiki/Configuration).
-
-## Roadmap
-
-See the [Roadmap](https://github.com/o51r15/bitmagnet/wiki/Roadmap) on the wiki for planned features.
-
-## Documentation
-
-The **[Wiki](https://github.com/o51r15/bitmagnet/wiki)** has everything else, including:
-
-- [Installation](https://github.com/o51r15/bitmagnet/wiki/Installation) and [FAQ](https://github.com/o51r15/bitmagnet/wiki/FAQ)
-- [Fork Changes](https://github.com/o51r15/bitmagnet/wiki/Fork-Changes) — what differs from upstream bitmagnet, and switching an upstream install
-- [Prowlarr Integration](https://github.com/o51r15/bitmagnet/wiki/Prowlarr-Integration), [RSS Feeds](https://github.com/o51r15/bitmagnet/wiki/RSS-Feeds) and [Database Import](https://github.com/o51r15/bitmagnet/wiki/Database-Import)
-- [Metadata Agents](https://github.com/o51r15/bitmagnet/wiki/Metadata-Agents) and the [Lookup Backlog](https://github.com/o51r15/bitmagnet/wiki/Lookup-Backlog)
-- [Remote DHT Nodes](https://github.com/o51r15/bitmagnet/wiki/Remote-DHT-Nodes) — crawling through a VPN
-- [Storage and Trimming](https://github.com/o51r15/bitmagnet/wiki/Storage-and-Trimming) and [Performance Tuning](https://github.com/o51r15/bitmagnet/wiki/Performance-Tuning)
-- [Troubleshooting](https://github.com/o51r15/bitmagnet/wiki/Troubleshooting)
+Every setting has an environment variable, and a value set there is locked in the UI. [Configuration](https://github.com/o51r15/bitmagnet/wiki/Configuration) on the wiki has the full list, with defaults and which settings need a restart.
 
 ## Requirements
 
-- A Docker host with Docker Compose (amd64 or arm64)
-- About 1 GB RAM for bitmagnet and 2 GB for Postgres to start; more Postgres memory as the index grows
-- Disk for the database: roughly 4 GB per million torrents, depending on how many files you keep per torrent (a database size limit and trim rules keep it in check)
+- A Docker host with Docker Compose, amd64 or arm64
+- About 1 GB of RAM for bitmagnet and 2 GB for Postgres to start with, and more for Postgres as the index grows
+- Disk for the database, roughly 4 GB per million torrents depending on how many files are kept per torrent. The size limit and trim rules keep this in check.
 
-## Tech Stack
+## Documentation
 
-Go 1.27, PostgreSQL 16, Angular 21, GraphQL (gqlgen), Docker images for amd64 and arm64
+The [wiki](https://github.com/o51r15/bitmagnet/wiki) covers installation, every setting, Prowlarr, RSS feeds, imports, metadata agents, remote DHT nodes, storage, performance tuning and troubleshooting. Planned work is on the [Roadmap](https://github.com/o51r15/bitmagnet/wiki/Roadmap) page and released changes are in the [changelog](CHANGELOG.md).
 
 ## Credits
 
@@ -156,4 +122,4 @@ bitmagnet was created by [mgdigital](https://github.com/mgdigital) and the [bitm
 
 ## License
 
-[MIT](LICENSE) — original project by [bitmagnet-io](https://github.com/bitmagnet-io/bitmagnet).
+[MIT](LICENSE), as with the original project.

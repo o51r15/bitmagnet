@@ -7,7 +7,7 @@ and the commit that implements the fix.
 
 ## [Unreleased]
 
-## [1.0.0] — 2026-12-12
+## [1.0.0] - 2026-12-12
 
 The first release of the modernized fork: modernization phases 0–6 (safety net, toolchain,
 zero-config boot, settings in the UI, login, setup wizard, a redesigned web UI, live settings),
@@ -201,14 +201,14 @@ Settings › Metadata.
 
 ### Fixed
 
-- **Queue jobs now actually run concurrently** (`e08844b`). The poller only looked for the next job
+- **Queue jobs now actually run concurrently** (`525df7c`). The poller only looked for the next job
   after the current one finished, so every queue was serial whatever its concurrency setting.
-- **Processor concurrency cannot starve the database pool** (`c28e79e`). Each running job holds a
+- **Processor concurrency cannot starve the database pool** (`f1253fe`). Each running job holds a
   pooled connection; at concurrency >= pool size the whole app stalled. Effective concurrency is now
   capped at half the pool, with a warning.
-- **Bloom filter flush race** (`6b1e35d`). Two processes flushing at once caused `tuple concurrently
+- **Bloom filter flush race** (`966773c`). Two processes flushing at once caused `tuple concurrently
   updated` and a first-run duplicate key; now serialized with a Postgres advisory lock.
-- **Prowlarr self-loop** (`f9153b4`). Indexers pointing back at bitmagnet (bitmagnet definition,
+- **Prowlarr self-loop** (`5b4043a`). Indexers pointing back at bitmagnet (bitmagnet definition,
   own address, or a Torznab server titled "bitmagnet") are skipped instead of re-importing our own results.
 
 ### Added
@@ -226,7 +226,7 @@ Settings › Metadata.
 - `scripts/fresh-install-test.sh`: brings up an empty instance, sets it up through the wizard API and
   checks that searches through Prowlarr return results.
 
-- **Optional login and API key** (phase 3, `8cbbab6`). Set a password in Settings › Security and every
+- **Optional login and API key** (phase 3, `1f8a139`). Set a password in Settings › Security and every
   page and API needs a session or the API key; Torznab takes `?apikey=` (what Prowlarr sends).
   With no password set nothing changes, so upgrades never lock anyone out. `AUTH_METHOD=none` turns
   login off for a forgotten password. Optional bypass for the local network.
@@ -274,7 +274,7 @@ Settings › Metadata.
 
 - **Secrets are masked in logs.** API keys, passkeys and passwords in URLs (query values and
   `user:pass@`) are replaced with `***` in every log line, on stdout and in the log viewer.
-- **Safer HTTP defaults** (`a4d028e`). `pprof` is no longer enabled by `http_server.options: ["*"]`
+- **Safer HTTP defaults** (`0dde7b1`). `pprof` is no longer enabled by `http_server.options: ["*"]`
   (list it to opt in); browser cross-origin requests are refused unless
   `http_server.cors.allowed_origins` allows them (`["*"]` restores the old behaviour);
   `X-Forwarded-For` is ignored unless the sender is in the new `http_server.trusted_proxies`.
@@ -288,36 +288,36 @@ Settings › Metadata.
 
 ---
 
-## [0.2.0] — 2026-06-25
+## [0.2.0] - 2026-06-25
 
 All v1 stability milestones complete. This release addresses the remaining crash and lockup
-patterns not covered by v0.1.0 — focusing on UDP connection safety, network recovery, queue
+patterns not covered by v0.1.0, focusing on UDP connection safety, network recovery, queue
 management, disk protection, and deployment reliability.
 
 ### Fixed
 
-- **Global UDP query semaphore** (`e62c755`) — M0.3
+- **Global UDP query semaphore** (`e62c755`, M0.3)
   Added `MaxConcurrentQueries int64` (default 512) to the DHT server and a global weighted
   semaphore acquired before every `Query()` send and released on return. Without this, at
   `scaling_factor: 10` up to 1,010 goroutines could simultaneously block on UDP operations.
   The semaphore adds hard backpressure without touching channel sizing or pipeline architecture.
 
-- **DHT network recovery — reseed interval wired from config** (`9757191`) — M0.4 part 1
+- **DHT network recovery: reseed interval wired from config** (`9757191`, M0.4 part 1)
   `ReseedBootstrapNodesInterval` was hardcoded to 10 minutes in `factory.go`, silently ignoring
   the config field. Now reads from `params.Config.ReseedBootstrapNodesInterval`. Config default
   is 1 minute, so the effective recovery window dropped from 10 minutes to 1 minute immediately.
 
-- **DHT network recovery — ktable health monitor** (`9757191`) — M0.4 part 2
+- **DHT network recovery: ktable health monitor** (`9757191`, M0.4 part 2)
   Added `runKtableHealthMonitor` goroutine to `bootstrap.go`. Checks `GetNodesForSampleInfoHashes`
   every 10 seconds. Three consecutive empty results (30 seconds with no routing table nodes)
   triggers an emergency bootstrap reseed directly, without waiting for the interval timer.
   Addresses Issue [#359](https://github.com/bitmagnet-io/bitmagnet/issues/359).
 
-- **Queue backpressure valve** (`b06a191`) — M0.5
+- **Queue backpressure valve** (`b06a191`, M0.5)
   Added `MaxQueueDepth: 50000` config default and `runQueueDepthMonitor` goroutine that caches
   the pending+retry job count every 30 seconds. When depth exceeds the threshold,
   `flushHashesToClassify` skips adding new classification jobs until the queue drains. Torrents
-  are still persisted to the DB — only queue insertion is held back. Prevents unbounded
+  are still persisted to the DB; only queue insertion is held back. Prevents unbounded
   `queue_jobs` table growth under TMDB rate limits.
 
 - **Padding file threshold counting** (`932fa52`)
@@ -332,12 +332,12 @@ management, disk protection, and deployment reliability.
   Added `BuildTime` variable to `internal/version/version.go`, injected via `-ldflags` at CI
   build time. The GraphQL version resolver now returns `built YYYY-MM-DD` for fork builds instead
   of `v-unknown`. Falls back to `dev` for local builds without ldflags. GitTag is only returned
-  if it looks like a real semver tag (starts with `v`) — branch names like `main` are ignored.
+  if it looks like a real semver tag (starts with `v`); branch names like `main` are ignored.
 
-- **Disk usage guardian script** (`3048dd5`) — M0.6
+- **Disk usage guardian script** (`3048dd5`, M0.6)
   Added `scripts/disk-check.sh`. Checks disk usage of the Postgres data volume and stops the
   bitmagnet container at a configurable threshold (default 85%). Designed to run as a host cron
-  job. Stops only the crawler — Postgres keeps running to avoid WAL corruption.
+  job. Stops only the crawler; Postgres keeps running to avoid WAL corruption.
   Addresses Issue [#187](https://github.com/bitmagnet-io/bitmagnet/issues/187) /
   [#495](https://github.com/bitmagnet-io/bitmagnet/issues/495).
 
@@ -361,7 +361,7 @@ management, disk protection, and deployment reliability.
 
 ---
 
-## [0.1.0] — 2026-06-23
+## [0.1.0] - 2026-06-23
 
 Initial stability release. Five fixes applied addressing the primary root causes of the 24-hour
 crash/lockup cycle.
@@ -403,9 +403,9 @@ crash/lockup cycle.
   Tuned for 8GB host: `1GB` bitmagnet limit, `2GB` Postgres limit with `shared_buffers=512MB`,
   `work_mem=8MB`, `max_connections=50`, aggressive autovacuum, SSD-optimised `random_page_cost`.
 
-- **`ROADMAP.md`** — full diagnostic and attack plan for all known remaining issues
+- **`ROADMAP.md`**: full diagnostic and attack plan for all known remaining issues
 
-- **`CHANGELOG.md`** — this file
+- **`CHANGELOG.md`**: this file
 
 ### Infrastructure
 

@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest something for this fork
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [Roadmap](https://github.com/o51r15/bitmagnet/wiki/Roadmap) lists what is already planned or being considered.
+  - type: checkboxes
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues and the Roadmap for this idea
+          required: true
+  - type: textarea
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Alternatives you have considered
+  - type: textarea
+    attributes:
+      label: Anything else
