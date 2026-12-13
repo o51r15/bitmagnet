@@ -4,7 +4,11 @@ A self-hosted torrent search engine. It crawls the BitTorrent DHT, works out wha
 
 This is a fork of [bitmagnet-io/bitmagnet](https://github.com/bitmagnet-io/bitmagnet). Upstream is alpha software that tends to lock up its host under sustained load; this fork started by fixing that and has since added setup from the web UI, more torrent sources and more metadata providers. It is not affiliated with the upstream project, so please report problems [here](https://github.com/o51r15/bitmagnet/issues) rather than there. [Fork Changes](https://github.com/o51r15/bitmagnet/wiki/Fork-Changes) on the wiki lists everything that differs.
 
-<!-- screenshots -->
+![Search](docs/screenshots/search.png)
+
+| Overview | Prowlarr sources |
+| --- | --- |
+| ![Overview](docs/screenshots/overview.png) | ![Prowlarr sources](docs/screenshots/prowlarr.png) |
 
 ## What it does
 
