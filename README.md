@@ -120,6 +120,12 @@ Every setting has an environment variable, and a value set there is locked in th
 
 The [wiki](https://github.com/o51r15/bitmagnet/wiki) covers installation, every setting, Prowlarr, RSS feeds, imports, metadata agents, remote DHT nodes, storage, performance tuning and troubleshooting. Planned work is on the [Roadmap](https://github.com/o51r15/bitmagnet/wiki/Roadmap) page and released changes are in the [changelog](CHANGELOG.md).
 
+## Related projects
+
+[inspectarr](https://github.com/o51r15/inspectarr) watches your download client for bad releases and scores your Prowlarr indexers, which includes bitmagnet once it's added there.
+
+More tools for Plex, Sonarr, Radarr and home servers are on [projects.sickbot.org](https://projects.sickbot.org/).
+
 ## Credits
 
 bitmagnet was created by [mgdigital](https://github.com/mgdigital) and the [bitmagnet-io](https://github.com/bitmagnet-io/bitmagnet) contributors. This fork builds on their work and still takes upstream fixes where they apply.
